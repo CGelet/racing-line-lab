@@ -1,0 +1,95 @@
+// End-to-end checks of the built page: time trial, race, zooming during a run, markers, challenge codes.
+const { test, expect } = require('@playwright/test');
+const path = require('path');
+const URL = 'file://' + path.join(__dirname, '..', 'dist', 'index.html');
+
+// Screen position of centerline sample `i` at the default (fit) zoom. Mirrors bounds()/camera in src/app.html.
+async function trackPoint(page, i) {
+  return page.evaluate((i) => {
+    const c = CORE.center; let a = 1e9, b = 1e9, cc = -1e9, d = -1e9;
+    for (let k = 0; k < c.n; k++) { a = Math.min(a, c.x[k]); b = Math.min(b, c.y[k]); cc = Math.max(cc, c.x[k]); d = Math.max(d, c.y[k]); }
+    const m = CORE.W + 14; a -= m; b -= m; cc += m; d += m;
+    const r = document.getElementById('cv').getBoundingClientRect(), sc = Math.min(r.width / (cc - a), r.height / (d - b));
+    return { x: r.left + (c.x[i] - (a + cc) / 2) * sc + r.width / 2, y: r.top + (c.y[i] - (b + d) / 2) * sc + r.height / 2 };
+  }, i);
+}
+function watchErrors(page) {
+  const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  page.addInitScript(() => addEventListener('error', e => { (window.__errs = window.__errs || []).push(e.message); }));
+  return async () => [...errs, ...(await page.evaluate(() => window.__errs || []))];
+}
+async function press(page, sel) { const t = test.info().project.name === 'phone'; t ? await page.tap(sel) : await page.click(sel); }
+
+test('loads and draws the circuit', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await expect(page.locator('#stats')).toContainText('Line potential');
+  const drawn = await page.evaluate(() => { const c = document.getElementById('cv'); return c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] > 0; });
+  expect(drawn).toBe(true);
+  expect(await errors()).toEqual([]);
+});
+
+test('time trial lap runs to a result', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await press(page, '[data-spd="4"]'); await press(page, '#go');
+  await expect(page.locator('#result')).toHaveClass(/on/, { timeout: 45_000 });
+  await expect(page.locator('#rT')).toContainText(/s$|DNF/);
+  expect(await errors()).toEqual([]);
+});
+
+test('one-lap race finishes with a results table', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await press(page, '[data-gm=race]'); await press(page, '[data-laps="1"]'); await press(page, '[data-spd="4"]'); await press(page, '#go');
+  await expect(page.locator('#tower')).toHaveClass(/on/);
+  await expect(page.locator('#result')).toHaveClass(/on/, { timeout: 45_000 });
+  await expect(page.locator('#rTable tr')).toHaveCount(4);
+  expect(await errors()).toEqual([]);
+});
+
+test('zooming in and then starting a run keeps the map drawn correctly', async ({ page }) => {
+  test.skip(test.info().project.name === 'phone', 'uses the mouse wheel');
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await page.locator('#stage').scrollIntoViewIfNeeded();
+  const p = await trackPoint(page, 1040); await page.mouse.move(p.x, p.y);
+  for (let k = 0; k < 4; k++) await page.mouse.wheel(0, -250);
+  await page.click('#go'); await page.waitForTimeout(600);
+  // the camera must stay valid while it follows the car (it once went NaN and shrank the map)
+  const cam = await page.evaluate(() => RLL_TEST.camera());
+  expect(Object.values(cam).every(Number.isFinite)).toBe(true);
+  expect(cam.z).toBeGreaterThan(1.15);
+  const before = cam;
+  await page.click('#zOut'); await page.waitForTimeout(200);
+  expect((await page.evaluate(() => RLL_TEST.camera())).z).toBeLessThan(before.z);
+  await page.click('#go');
+  expect(await errors()).toEqual([]);
+});
+
+test('tapping the line in corner mode opens the corner editor with projected speeds', async ({ page }) => {
+  await page.goto(URL);
+  await press(page, '[data-mode=corner]');
+  const p = await trackPoint(page, 960);
+  test.info().project.name === 'phone' ? await page.touchscreen.tap(p.x, p.y) : await page.mouse.click(p.x, p.y);
+  const editor = test.info().project.name === 'phone' ? page.locator('#sheet') : page.locator('#insp');
+  await expect(editor).toContainText('Arrive');
+  await expect(page.locator('#pL')).not.toHaveText('–');
+});
+
+test('a challenge code made in one browser loads as a ghost in another', async ({ browser }) => {
+  test.skip(test.info().project.name === 'phone', 'clipboard flow is desktop-only in this test');
+  const a = await browser.newContext(); await a.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const pa = await a.newPage(); await pa.goto(URL);
+  await pa.click('[data-car=hatch]'); await pa.fill('#pname', 'Sam <b>'); await pa.click('#copyCode');
+  const code = await pa.evaluate(() => navigator.clipboard.readText());
+  expect(code.startsWith('RLL1-')).toBe(true);
+  const b = await browser.newContext(); const pb = await b.newPage(); await pb.goto(URL);
+  await pb.fill('#codeIn', 'not a code'); await pb.click('#loadCode');
+  await expect(pb.locator('#codeMsg')).toContainText('RLL1-');
+  await pb.fill('#codeIn', code); await pb.click('#loadCode');
+  await expect(pb.locator('#chal')).toContainText("Sam <b>'s ghost");          // shown as text, never as markup
+  await expect(pb.locator('[data-car=hatch]')).toHaveAttribute('aria-pressed', 'true');
+  await a.close(); await b.close();
+});

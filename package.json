@@ -1,0 +1,20 @@
+{
+  "name": "racing-line-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Top-down racing strategy game: plan a racing line, brake points and overtakes, then watch a friction-circle physics model drive it.",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node --test \"tests/*.test.js\"",
+    "test:e2e": "npm run build && playwright test",
+    "calibrate": "node tools/calibrate.js",
+    "optimize-lines": "node tools/optimize-prolines.js",
+    "serve": "npm run build && npx --yes http-server@14.1.1 dist -p 8080 -c-1"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
