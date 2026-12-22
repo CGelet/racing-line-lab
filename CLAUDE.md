@@ -1,0 +1,40 @@
+# CLAUDE.md
+
+Guidance for working on Racing Line Lab. Read `README.md` for the overview and `docs/design.md` for the physics.
+
+## Commands
+
+- `npm run build` writes `dist/index.html` (the shipped artifact). Rebuild after every change to `src/`.
+- `npm test` runs the Node suites (physics + race). Must pass before any commit.
+- `npm run test:e2e` builds and runs Playwright on desktop and phone viewports. Set `CHROME_PATH` to use a local Chrome instead of `npx playwright install chromium`.
+- `npm run calibrate` prints medal targets and AI balance for every track and car. Run it after physics, track, car or AI changes and check gold stays reachable (a careful plan on the pro line with the best downforce should land near gold, a little above is fine).
+- `npm run optimize-lines -- --write` recomputes each track's pro line (AI line and medal reference) after track or physics changes (~20 s).
+
+## Architecture
+
+- `src/core.js` is pure simulation (no DOM). It exposes one global `CORE` (and `module.exports` in Node). Keep it deterministic: the same plan must always give the same lap time, because challenge codes rely on recomputing a friend's time from their plan.
+- `src/app.html` is the whole UI in one file: CSS, markup, then one script block in `{ }`. Keep the single-file output; it has to run from `file://`, any static host, and as a Claude artifact.
+- Global state `S` holds settings, per-track plans (`S.plans[track] = { ctrl, marks }`), bests and race results. It's saved to `localStorage` key `racing-line-lab-v1`. Bump `PHYS` in `app.html` when the physics changes enough that old best times aren't comparable (it keeps plans and drops times).
+- Rendering: `drawWorld` draws the scenery in metres under a world transform; overlays (markers, tags, labels) use screen pixels via `wx`/`wy`. The camera is `cam = { cx, cy, z }`; always go through `clampCam()`.
+- Runs (time trial and race) are fully precomputed, then replayed from frames at 60 fps (`frameAt`). Time trial frames have 6 numbers per frame; race frames have 9 (adds centerline progress, position, finished).
+
+## Invariants and gotchas (each one was a real bug)
+
+- Car position must be interpolated between the 1 m line samples (`onLine` in core). Snapping made the car jump 1 m at a time at the start line.
+- Markers in the last metre of a lap must still fire. Race laps flush remaining markers when crossing the line.
+- The replay clock must never go negative (`requestAnimationFrame` time can precede the run start). A negative frame index made the camera NaN and shrank the map. `clampCam` resets a non-finite camera.
+- Don't resize the canvas inside a `ResizeObserver` callback; defer to the next frame.
+- A map tap that opens the phone editor sheet is followed by a ghost click on the sheet; clicks within 450 ms of a canvas tap are ignored.
+- The first line handle is constrained to the start line (`CORE.snapStart`); saved and shared plans are re-snapped on load.
+- Values from challenge codes (names) are untrusted: set them with `textContent` or `esc()`, never as markup.
+- Challenge code format `RLL1-` + base64url JSON (see `docs/design.md`). Keep old codes loading; add a new prefix for breaking changes.
+
+## Claude artifact integration (optional, inert elsewhere)
+
+`<claude-share>` in the header and `window.claude?.hot` (state survives a republish) only do anything when the page runs as a Claude artifact with the `ui` capability. Elsewhere they're ignored. `window.RLL_TEST` exposes read-only hooks for the browser tests.
+
+## Ideas not built yet
+
+- Shared leaderboard. Options considered: GitHub Pages + a small serverless API (Cloudflare Worker), a GitHub Actions flow that verifies submitted challenge codes by re-simulating them, or a homelab API. Any backend should re-run the plan with `core.js` rather than trust a submitted time.
+- On phones, AI name labels overlap when cars are bunched up and you're zoomed in.
+- More tracks: add points to `TRACKS` in `core.js`, keep non-adjacent parts of the track at least ~50 m apart, then run `npm run optimize-lines -- --write`.

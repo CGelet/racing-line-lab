@@ -1,0 +1,19 @@
+services:
+  racing-line-lab:
+    image: caddy:2-alpine
+    container_name: racing-line-lab
+    restart: unless-stopped
+    ports:
+      - "8080:8080"          # change the left number if 8080 is taken on your server
+    volumes:
+      - ./site:/srv:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    # Locked down: read-only filesystem, no Linux capabilities, no privilege escalation.
+    read_only: true
+    tmpfs:
+      - /data
+      - /config
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
