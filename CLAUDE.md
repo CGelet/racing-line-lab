@@ -16,6 +16,7 @@ Guidance for working on Racing Line Lab. Read `README.md` for the overview and `
 - `src/app.html` is the whole UI in one file: CSS, markup, then one script block in `{ }`. Keep the single-file output; it has to run from `file://`, any static host, and as a Claude artifact.
 - Global state `S` holds settings, per-track plans (`S.plans[track] = { ctrl, marks }`), bests and race results. It's saved to `localStorage` key `racing-line-lab-v1`. Bump `PHYS` in `app.html` when the physics changes enough that old best times aren't comparable (it keeps plans and drops times).
 - Rendering: `drawWorld` draws the scenery in metres under a world transform; overlays (markers, tags, labels) use screen pixels via `wx`/`wy`. The camera is `cam = { cx, cy, z }`; always go through `clampCam()`.
+- During runs the camera can rotate (`cam.rot`, Chase mode). `wx`/`wy` assume an unrotated view and are only for planning; anything drawn in screen space during a run must use `w2s(x, y)`, and screen-to-world goes through `sx2w`. Cars are drawn with `poseAt` (interpolated between frames), and camera smoothing runs on elapsed time in `updateCam`.
 - Runs (time trial and race) are fully precomputed, then replayed from frames at 60 fps (`frameAt`). Time trial frames have 6 numbers per frame; race frames have 9 (adds centerline progress, position, finished).
 
 ## Invariants and gotchas (each one was a real bug)

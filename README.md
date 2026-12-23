@@ -5,6 +5,7 @@ A top-down racing strategy game. You don't drive: you plan. Shape a racing line 
 - **3 circuits:** Ardena (technical), Coastline GP (fast), Kestrel Street (tight)
 - **3 cars:** GT3, Formula, Hot hatch, each with Low / Medium / High downforce
 - **Time trial** with medal targets per track and car; **Race** mode over 1, 3 or 5 laps with slipstream, dirty air, passing and pass markers
+- **Cameras:** Follow (zooms in and looks ahead of your car), Chase (turns with the car so it always points up) and Whole track, with a minimap and a live gap to your best lap
 - **Telemetry:** projected speeds on the track, a speed trace against each corner's limit, and a corner editor that can find a working brake point
 - **Challenge codes:** share your lap as text; a friend races your ghost, with the time worked out again from your plan
 - Works on phones (pinch-zoom, touch editing) and desktops
