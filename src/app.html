@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Racing line lab</title>
 <meta name="claude:search" content="A top-down motorsport strategy game: shape a racing line on one of three circuits, place brake, throttle and overtake markers, pick a car and downforce, then run a time trial or race three AI drivers over several laps with slipstream and passing. Projected speeds, a telemetry speed trace, medals and shareable challenge codes for racing a friend's ghost. Like a racing-line puzzle, a programmable time trial or a race engineer's strategy tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -125,6 +125,35 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
 #camBtn{color:var(--acc)}
 .zoom button[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
 .zoom .t{font-size:11px;font-weight:700}
+/* full-screen map (phones): the map fills the screen, controls float over it, the speed trace is a panel you can hide */
+@media(min-width:900px){#fsBtn{display:none}}
+.fsbar,.fsgraph{display:none}
+body.fs{overflow:hidden}
+.stage.fs{position:fixed;inset:0;z-index:60;border-radius:0;border:0;box-shadow:none}
+.stage.fs .fsbar{display:flex;position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));gap:6px;align-items:stretch}
+.stage.fs.running .fsbar,.stage.fs #fsBtn{display:none}
+.fsbar button,.stage.fs .ctl .seg,.fsinfo,.fsgraph{background:rgba(12,14,17,.8);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.fsbar button{width:44px;min-height:44px;padding:0;border-radius:12px}
+.fsbar button[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
+.fsinfo{flex:1;min-width:0;border-radius:12px;padding:3px 12px;display:flex;flex-direction:column;justify-content:center}
+.fsinfo b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fsinfo span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stage.fs .zoom{top:calc(60px + env(safe-area-inset-top));bottom:auto;right:8px;flex-direction:row}
+.stage.fs.running .zoom{top:50%;flex-direction:column;transform:translateY(-50%)}
+.stage.fs .ctl{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));margin:0;gap:6px}
+.stage.fs .ctl .tools{display:none}
+.stage.fs.running .ctl .modes{display:none}
+.stage.fs .ctl #go{min-height:48px}
+.stage.fs .sheet{bottom:calc(8px + env(safe-area-inset-bottom))}
+.stage.fs .sheet.on~.ctl,.stage.fs .sheet.on~.fsgraph{display:none}
+.stage.fs.graph .fsgraph{display:block;position:absolute;left:8px;right:8px;bottom:calc(122px + env(safe-area-inset-bottom));border-radius:14px;padding:6px 8px 4px}
+.stage.fs.running .fsgraph,.stage.fs:has(.result.on) .fsgraph{display:none}
+.fsgh{display:flex;gap:8px;align-items:baseline;font-size:12px}.fsgh b{font-size:13px}.fsgh span{color:var(--mute);font-variant-numeric:tabular-nums}
+.fsgraph #trace{height:118px}
+.stage.fs .toast{top:calc(112px + env(safe-area-inset-top))}
+.stage.fs .tower{bottom:calc(70px + env(safe-area-inset-bottom))}
+.stage.fs .mmap{top:calc(8px + env(safe-area-inset-top))}
+.stage.fs .hud{top:calc(8px + env(safe-area-inset-top))}
 @media(max-width:899px){.zoom{flex-direction:row;top:auto;bottom:10px}}
 .hud{position:absolute;left:10px;top:10px;display:none;align-items:stretch;background:rgba(10,12,15,.72);border:1px solid rgba(255,255,255,.09);border-radius:14px;overflow:hidden;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .hud.on{display:flex}
@@ -197,13 +226,21 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
     <canvas class="mmap" id="mm" aria-hidden="true"></canvas>
     <div class="ticker" id="ticker" aria-live="polite"></div>
     <div class="zoom" role="group" aria-label="Map view">
+      <button type="button" id="fsBtn" aria-label="Full screen map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
       <button type="button" id="camBtn" aria-label="Follow camera"></button>
       <button type="button" id="zIn" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" id="zOut" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
       <button type="button" id="zFit" aria-label="Show whole track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button type="button" id="tags" class="t" aria-pressed="true" aria-label="Show projected speeds on the track">km/h</button>
     </div>
+    <div class="fsbar" id="fsbar">
+      <button type="button" id="fsExit" aria-label="Exit full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
+      <div class="fsinfo"><b id="fsName"></b><span id="fsTimes"></span></div>
+      <button type="button" id="fsUndo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button type="button" id="fsGr" aria-label="Speed trace" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v15h18"/><path d="m6 15 4-5 3 3 6-7"/></svg></button>
+    </div>
     <div class="sheet" id="sheet"></div>
+    <div class="fsgraph" id="fsgraph"><div class="fsgh"><b>Speed trace</b><span id="fsProbe"></span></div></div>
     <div class="toast" id="toast" role="status"><span></span><button type="button" id="toastUndo">Undo</button></div>
     <div class="secflash" id="secflash" aria-live="polite"><small id="sfL">S1</small><span id="sfT"></span><span class="dl" id="sfD"></span></div>
     <div class="result" id="result" role="dialog" aria-label="Result">
@@ -392,6 +429,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
       <li><b>Races:</b> you start last of four over 1, 3 or 5 laps. Following closely on a straight gives you a slipstream (less drag); following closely through a corner costs grip. On straights you'll pull out and pass by yourself; in corners you need a pass marker.</li>
       <li><b>Grip and downforce:</b> one grip budget for braking, accelerating and turning. Downforce adds grip that grows with speed but costs top speed. The hot hatch has almost none, so its downforce setting barely matters.</li>
       <li><b>Medals</b> are set per track and car, from the fastest lap the physics allows on a well-chosen line with the best downforce setting: gold within 4%, silver within 10%, bronze within 18%.</li>
+      <li><b>Full screen (phones):</b> the arrows button on the map fills the screen with it. Your tools float on top, and the graph button shows or hides the speed trace.</li>
       <li><b>Daily:</b> a new circuit every day at midnight, the same for everyone, numbered from Daily #1. Your plan and times are kept for that day; challenge codes made on a daily work on the same day.</li>
       <li><b>Map:</b> pinch, scroll, use + / −, or double-tap the grass to zoom. Drag empty space to move around.</li>
       <li><b>Camera:</b> the target button switches between <b>Follow</b> (zooms in and looks ahead of your car), <b>Chase</b> (turns with your car so it always points up) and <b>Whole track</b>. Zooming during a run sets how close it follows; dragging the map frees the camera, and the target button brings it back. A minimap shows everyone while you're zoomed in, and in time trials the HUD shows your gap to your best lap.</li>
@@ -549,6 +587,7 @@ function load(d) {
   if (CAMS.includes(d.cam)) S.cam = d.cam;
   if (d.intro) S.intro = 1;
   if (d.graph === true) S.graph = true;
+  if (d.fsGraph === true) S.fsGraph = true;
 }
 const uid = () => Math.random().toString(36).slice(2, 9);
 const posAt = s => { const n = line.n; return ((Math.floor(s / line.ds) % n) + n) % n; };
@@ -649,7 +688,7 @@ function screenT(c) { c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); }
 function resize() {
   const w = cv.parentElement.clientWidth; if (!w) return;
   const trackH = w * BH / BW, ih = window.innerHeight || 800;
-  const h = Math.round(mq.matches ? Math.min(Math.max(trackH, ih * 0.6), ih - 80) : Math.min(Math.max(trackH, 380), Math.max(440, ih - 120)));
+  const h = FS ? $('stage').clientHeight || ih : Math.round(mq.matches ? Math.min(Math.max(trackH, ih * 0.6), ih - 80) : Math.min(Math.max(trackH, 380), Math.max(440, ih - 120)));
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   view = { w, h, dpr, sc0: Math.min(w / BW, h / BH) }; MM = null;
   cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
@@ -1046,6 +1085,7 @@ function drawTrace() {
   plot(tr, 0, line.L, {});
   if (probe && !run) { const i = posAt(probe.s), lim = limitAt(i) * 3.6; $('probeTxt').textContent = `${Math.round(probe.s)} m · ${kmh(plan.speed[i])} km/h${lim < 400 ? ' · limit ' + Math.round(lim) : ''}`; }
   else $('probeTxt').textContent = '';
+  $('fsProbe').textContent = $('probeTxt').textContent;
 }
 
 // ---------- panels ----------
@@ -1065,6 +1105,9 @@ function renderInfo() {
     $('last').textContent = S.last[k] ? S.last[k].toFixed(2) : '—';
   }
   $('sub').textContent = `${C.trackName} · ${(C.center.L / 1000).toFixed(2)} km · ${C.CAR.name}`;
+  $('fsName').textContent = `${S.track === 'daily' ? 'Daily #' + DAY : C.trackName} · ${CAR_SHORT[S.car]}`;
+  $('fsTimes').textContent = `Last ${$('last').textContent} · Best ${$('best').textContent} · ` +
+    (plan.spins ? plan.spins + (plan.spins > 1 ? ' spins' : ' spin') : plan.slides ? plan.slides + (plan.slides > 1 ? ' slides' : ' slide') : 'clean');
   medalBar();
 }
 function medalBar() {
@@ -1149,6 +1192,23 @@ function setVal(id, v) {
   if (set) { m[set[0]] = v; $(id + 'o').textContent = v + set[1]; }
   soon();
 }
+// ---------- full-screen map ----------
+let FS = false;
+const ctlHome = { el: document.querySelector('.ctl'), after: $('chal') }, trHome = { el: $('trace'), after: $('trace').previousElementSibling };
+function setFS(on) {
+  FS = on; const st = $('stage');
+  document.body.classList.toggle('fs', on); st.classList.toggle('fs', on); st.classList.toggle('graph', on && !!S.fsGraph);
+  if (on) { st.appendChild(ctlHome.el); $('fsgraph').appendChild(trHome.el); }   // the same controls, moved onto the map
+  else { ctlHome.after.after(ctlHome.el); trHome.after.after(trHome.el); }
+  $('fsGr').setAttribute('aria-pressed', !!S.fsGraph);
+  resize(); fit(); renderInfo(); drawTrace();
+  if (!on) st.scrollIntoView({ block: 'nearest' });
+}
+$('fsBtn').addEventListener('click', () => setFS(true));
+$('fsExit').addEventListener('click', () => setFS(false));
+$('fsUndo').addEventListener('click', undo);
+$('fsGr').addEventListener('click', () => { S.fsGraph = !S.fsGraph; save(); $('fsGr').setAttribute('aria-pressed', S.fsGraph); $('stage').classList.toggle('graph', S.fsGraph); drawTrace(); });
+mq.addEventListener('change', () => { if (FS && !mq.matches) setFS(false); });
 let canvasUpT = 0;
 const COARSE = matchMedia('(pointer: coarse)'), KIND = { corner: 'corner', thr: 'throttle', pass: 'pass' };
 let toastT = 0;
@@ -1684,7 +1744,7 @@ const ro = new ResizeObserver(() => {
   requestAnimationFrame(() => {
     roPend = false;
     const w = cv.parentElement.clientWidth, h = window.innerHeight;
-    if (w !== lastW || Math.abs(h - lastH) > 120) { lastW = w; lastH = h; resize(); }
+    if (w !== lastW || Math.abs(h - lastH) > (FS ? 0 : 120)) { lastW = w; lastH = h; resize(); }
   });
 });
 ro.observe(cv.parentElement);

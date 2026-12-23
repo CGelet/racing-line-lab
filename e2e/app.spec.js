@@ -112,6 +112,24 @@ test('phone corner editing: the marker stays above the sheet, a wobbly tap does 
   expect(await errors()).toEqual([]);
 });
 
+test('phone full screen: the map fills the screen with the tools on it, the speed trace toggles, and exit puts everything back', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'phone layout');
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await press(page, '#fsBtn');
+  const vp = page.viewportSize(), box = await page.locator('#stage').boundingBox();
+  expect(Math.round(box.width)).toBe(vp.width); expect(Math.round(box.height)).toBe(vp.height);
+  expect(await page.locator('#stage .ctl #go').count()).toBe(1);               // Run lap is on the map
+  await expect(page.locator('#fsName')).toContainText('Ardena');
+  await expect(page.locator('#trace')).toBeHidden();
+  await press(page, '#fsGr');
+  await expect(page.locator('#trace')).toBeVisible();
+  await press(page, '#fsExit');
+  expect(await page.locator('#stage .ctl').count()).toBe(0);
+  expect((await page.locator('#stage').boundingBox()).height).toBeLessThan(vp.height);
+  expect(await errors()).toEqual([]);
+});
+
 test('a challenge code made in one browser loads as a ghost in another', async ({ browser }) => {
   test.skip(test.info().project.name === 'phone', 'clipboard flow is desktop-only in this test');
   const a = await browser.newContext(); await a.grantPermissions(['clipboard-read', 'clipboard-write']);
