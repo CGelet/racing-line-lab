@@ -114,7 +114,8 @@ test('start handle snaps onto the start line, within the track', () => {
 test('turns are numbered from the start line', () => {
   for (const t of Object.keys(C.TRACKS)) {
     C.setTrack(t);
-    assert.ok(C.turns.length >= 8, `${t}: ${C.turns.length} turns`);
+    // A sweeper counts once: the curve has no curvature wobble at its handles to split it into several turns.
+    assert.ok(C.turns.length >= 6, `${t}: ${C.turns.length} turns`);
     for (let j = 1; j < C.turns.length; j++) assert.ok(C.turns[j].s > C.turns[j - 1].s);
     assert.ok(C.turns[0].s > 50, `${t}: T1 should not sit on the start line`);
   }

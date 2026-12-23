@@ -20,6 +20,8 @@ Guidance for working on Racing Line Lab. Read `README.md` for the overview and `
 
 ## Invariants and gotchas (each one was a real bug)
 
+- The line is a C2 spline with exact curvature (`sampleClosed`); don't reintroduce curvature averaging, it hides real corner peaks and makes lap times depend on the sample spacing. `tests/geometry.test.js` guards this.
+- Compare cars across the track in the follower's own line frame (`rel` in `race`), not by centerline `lat`: a racing line sweeps edge to edge, so centerline offsets of two cars on the same line differ by metres. Using `lat` deadlocked passes.
 - Car position must be interpolated between the 1 m line samples (`onLine` in core). Snapping made the car jump 1 m at a time at the start line.
 - Markers in the last metre of a lap must still fire. Race laps flush remaining markers when crossing the line.
 - The replay clock must never go negative (`requestAnimationFrame` time can precede the run start). A negative frame index made the camera NaN and shrank the map. `clampCam` resets a non-finite camera.

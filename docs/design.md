@@ -4,7 +4,9 @@
 
 Units are metres, seconds, m/s. Everything runs at a fixed step `DT = 1/120 s`.
 
-**Tracks and lines.** A track is a closed list of centerline points; a racing line is the player's list of handles (one per track point). Both are turned into a closed centripetal Catmull-Rom curve (no overshoot when handles bunch up) and resampled every 1 m. Curvature `k` (1/radius, signed: + turns left) is measured from the resampled path with a 3-point circle over ±3 m, then averaged over 7 m. Line points more than `width/2 + 1.5 m` from the centerline are on the grass.
+**Tracks and lines.** A track is a closed list of centerline points; a racing line is the player's list of handles (one per track point). Both are turned into a closed C2 cubic spline through the points (centripetal knot spacing, so it stays close to the handles when they bunch up) and resampled every 1 m. Position, heading and curvature are all continuous: there are no kinks or curvature spikes at handles. Curvature `k` (1/radius, signed: + turns left) is computed exactly from the spline's derivatives, with no averaging, so a corner's real tightness reaches the physics and lap times don't depend on the sample spacing. Handles closer than 0.5 m to the previous one are merged. `|k|` is capped at 1 (1 m radius): a line that folds back on itself has to be driven at walking pace. Line points more than `width/2 + 1.5 m` from the centerline are on the grass.
+
+Why not Catmull-Rom (used up to PHYS 3): it's only C1, so curvature jumps at every handle (a straight into a 30 m corner swung between 20 m and 95 m radius), and the 3-point-circle measure that smoothed it over flattened real corner peaks (short corners up to ~40 km/h too fast) and read a line folding back on itself as a gentle ~50 m bend.
 
 **Grip and downforce.** One grip budget shared by braking, accelerating and cornering (friction circle):
 
@@ -18,10 +20,10 @@ Units are metres, seconds, m/s. Everything runs at a fixed step `DT = 1/120 s`.
 
 **Over the limit** (ratio = demand / grip):
 - up to 1.03: tyres scrub a little, no slide;
-- above: understeer. The car drifts outward (offset `d` grows), which opens the radius (`k / (1 − k d)`), and the scrubbing tyres slow it by up to 0.45 g, so mild overspeed settles back to the limit;
+- above: understeer. The car drifts outward (offset `d` grows, at most 0.35 × speed sideways, a ~20° slip angle), which opens the radius (`k / (1 − k d)`), and the scrubbing tyres slow it by up to 0.45 g, so mild overspeed settles back to the limit;
 - above 1.7 (not on grass): spin, the car loops round for 2.2 s, losing most of its speed.
 
-**Offset paths.** A car at offset `d` from its line follows curvature `k / (1 − k d)` and covers `(1 − k d)` metres of path per metre of line. This is what makes running wide self-correcting and the inside line tighter but shorter.
+**Offset paths.** A car at offset `d` from its line follows curvature `k / (1 − k d)` and covers `(1 − k d)` metres of path per metre of line. This is what makes running wide self-correcting and the inside line tighter but shorter. On the inside of a bend `k d` is held at or below 0.65, so a car never crosses the bend's centre (the offset path would fold and the car would jump).
 
 **Ideal lap.** A forward pass (accelerate as hard as grip allows) and a backward pass (brake as late as grip allows), capped by the corner limit at each metre. No plan that stays within the grip limits beats it (a test checks this).
 
@@ -39,7 +41,9 @@ All cars step together. Positions are compared by progress along the centerline 
 - **Slipstream:** car ahead 3–35 m, laterally within 2.4 m: drag × `1 − 0.38 (1 − gap/35)`.
 - **Dirty air:** within 20 m behind in a corner: grip × 0.93.
 - **Blocking:** overlapping car ahead within 14 m caps your speed, hard below a car length.
-- **Passing:** a faster or held-up car moves beside the car ahead on straights (or in fast bends after being held up for 0.8 s) when there's room, and returns to its line once clear.
+- **Relative position:** the car ahead is placed across the following car's own line at the point where it is (not by centerline offsets, which differ by metres between two cars on the same sweeping line). Overlap, slipstream, dirty air and passing all use this.
+- **Passing:** a faster or held-up car moves beside the car ahead on straights (or in fast bends after being held up for 0.8 s) when there's room, keeps aiming beside it as it moves (switching sides if that side closes), and returns to its line once clear.
+- **AI beside another car** caps its speed to the corner limit of the offset path it's actually on.
 - **AI:** drives a rolling-lap ideal speed profile on the track's pro line with grip scaled so its flying lap hits a target: Easy ≈ bronze pace, Medium ≈ silver, Hard ≈ gold (`gsForLap`). It looks ahead 0.35 s so it brakes on time.
 - **Grid:** two-wide, 9 m apart, behind the line; the player starts last.
 

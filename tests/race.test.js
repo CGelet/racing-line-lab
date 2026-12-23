@@ -36,7 +36,8 @@ test('a gold-pace plan beats an easy field; cars pass each other', () => {
 });
 
 test('overtake markers trigger attacks and change the outcome', () => {
-  C.setTrack('coast'); C.setAero('high');
+  // Kestrel: tight enough that traffic holds the player up (on Coast the field is passed on the straights anyway)
+  C.setTrack('kestrel'); C.setAero('high');
   const pro = C.buildLine(C.pro), mk = autoPlan(pro), ai = field('easy');
   const base = C.race({ line: pro, marks: mk, passes: [], laps: 3, ai, grid: [3, 0, 1, 2] });
   const passes = mk.filter(m => m.type === 'brake').map(b => ({ s: Math.max(0, b.s - 120), side: 'inside', late: 8, gap: 30 }));
