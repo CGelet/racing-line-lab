@@ -16,8 +16,8 @@ test('every track has two sector boundaries in order, near the thirds of the lap
 test('lines cross the boundaries in order, wherever they sit across the track', () => {
   for (const [name, t] of tracks()) {
     C.setTrack(t);
-    for (const ctrl of [C.defaultCtrl(), C.pro]) {
-      const ln = C.buildLine(ctrl), [s1, s2] = C.sectorS(ln);
+    for (const ln of [C.buildLine(C.defaultCtrl()), C.planLine(C.pro)]) {
+      const [s1, s2] = C.sectorS(ln);
       assert.ok(s1 > 0 && s1 < s2 && s2 < ln.L, `${name}: ${s1}, ${s2} of ${ln.L}`);
     }
   }
@@ -26,7 +26,7 @@ test('lines cross the boundaries in order, wherever they sit across the track', 
 test('split times are ordered, inside the lap and deterministic', () => {
   C.setCar('gt'); C.setAero('medium');
   for (const id of Object.keys(C.TRACKS)) {
-    C.setTrack(id); const ln = C.buildLine(C.pro), ss = C.sectorS(ln);
+    C.setTrack(id); const ln = C.planLine(C.pro), ss = C.sectorS(ln);
     const r = C.simulate(ln, [], false, { splits: ss }), r2 = C.simulate(ln, [], false, { splits: ss });
     assert.strictEqual(r.splits.length, 2);
     assert.ok(r.splits[0] > 0 && r.splits[0] < r.splits[1] && r.splits[1] < r.time, `${id}: ${r.splits} / ${r.time}`);
@@ -39,11 +39,11 @@ test('split times are ordered, inside the lap and deterministic', () => {
 
 test('a split is interpolated inside the step, not rounded to it', () => {
   C.setTrack('coast'); C.setCar('gt'); C.setAero('medium');
-  const ln = C.buildLine(C.pro), a = C.simulate(ln, [], false, { splits: [400] }).splits[0], b = C.simulate(ln, [], false, { splits: [400.1] }).splits[0];
+  const ln = C.planLine(C.pro), a = C.simulate(ln, [], false, { splits: [400] }).splits[0], b = C.simulate(ln, [], false, { splits: [400.1] }).splits[0];
   assert.ok(b > a && b - a < 1 / 120, `0.1 m further on should be a fraction of a step later (${a} -> ${b})`);
 });
 
 test('no splits are reported unless asked for', () => {
-  C.setTrack('ardena'); const ln = C.buildLine(C.pro);
+  C.setTrack('ardena'); const ln = C.planLine(C.pro);
   assert.deepStrictEqual(C.simulate(ln, [], false).splits, []);
 });

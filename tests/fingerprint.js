@@ -31,14 +31,14 @@ function rllFingerprint(C, D, opt = {}) {
   C.setDT(1 / 120);
   for (const id of Object.keys(C.TRACKS)) for (const car of Object.keys(C.CARS)) for (const aero of Object.keys(C.AERO)) {
     C.setTrack(id); C.setCar(car); C.setAero(aero);
-    const ln = C.buildLine(C.pro), k = `${id}/${car}/${aero}`;
+    const ln = C.planLine(C.pro), k = `${id}/${car}/${aero}`;
     put(k + ' L', ln.L); put(k + ' ideal', C.ideal(ln).time);
     lap(k + ' auto', ln, plan(ln));
     lap(k + ' late', ln, plan(ln, -4));            // brakes too late: exercises sliding, grass and spins
   }
   // A short race with AI on the medium GT, the most common setup.
   C.setTrack(Object.keys(C.TRACKS)[0]); C.setCar('gt'); C.setAero('medium');
-  { const ln = C.buildLine(C.pro), t = C.ideal(ln).time;
+  { const ln = C.planLine(C.pro), t = C.ideal(ln).time;
     const r = C.race({ line: ln, marks: plan(ln), laps: 2, ai: [1.02, 1.05, 1.09].map((f, j) => ({ line: ln, gs: C.gsForLap(ln, t * f), name: 'AI' + j })) });
     put('race t', r.t); r.cars.forEach((c, j) => put('race car' + j, [String(c.finishT), c.lapTimes.map(String), c.pos, c.spins])); }
 
@@ -47,9 +47,9 @@ function rllFingerprint(C, D, opt = {}) {
   for (let n = 1; n <= (opt.days || 40); n++) {
     const code = D && D.days[n - D.first], t = C.dailyTrack(n, C.dailyHint(code));
     put(`daily ${n} pts`, t.pts); put(`daily ${n} try`, t.try);
-    t.pro = C.dailyDecode(t, code); put(`daily ${n} pro ok`, !!t.pro);
+    t.line = C.dailyDecode(t, code); put(`daily ${n} pro ok`, !!t.line);
     C.setTrack(t);
-    const ln = C.buildLine(C.pro);
+    const ln = C.planLine(C.pro);
     put(`daily ${n} ideal`, C.ideal(ln).time); lap(`daily ${n}`, ln, plan(ln));
   }
   return out;

@@ -10,8 +10,8 @@ Guidance for working on Racing Line Lab. Read `README.md` for the overview and `
 - Determinism: `e2e/determinism.spec.js` runs the battery in `tests/fingerprint.js` in a browser (`RLL_BROWSER=chromium|firefox|webkit`) and requires every lap, race and daily result to match Node bit for bit; `tools/safari-fingerprint.js` does the same in real Safari on macOS. `.github/workflows/determinism.yml` runs all engines on every push. Raw `Math.cos`/`atan2`/`pow` probes are allowed to differ in the last bit (Node and Chrome already do); they are printed to help trace a game-result mismatch.
 - Releases: `.github/workflows/nightly.yml` runs every night at 00:00 Eastern (it starts ~23:30 and waits). It merges each open PR labelled `release-at-midnight` whose checks all passed, then redeploys Pages; PRs that aren't ready get a comment and are retried the next night. Label a PR to schedule it; merge normally to ship at once. It also opens an `automation/daily-lines-*` PR with 60 more days of pro lines when fewer than 45 are stored ahead (needs "Allow GitHub Actions to create and approve pull requests" in the repo's Actions settings). Run it from the Actions tab with dry_run to see what it would merge.
 - `npm run calibrate` prints medal targets and AI balance for every track and car. Run it after physics, track, car or AI changes and check gold stays reachable (a careful plan on the pro line with the best downforce should land near gold, a little above is fine).
-- `npm run optimize-lines -- --write` recomputes each track's pro line (AI line and medal reference) after track or physics changes (~20 s).
-- `node tools/daily-lines.js --from A --to B --out part.json`, then `--merge part.json`, precomputes daily pro lines into `src/daily-pro.js` (~16 s a day; run two ranges in parallel). Redo all stored days after changing the daily generator or the physics. `tests/daily.test.js` fails when fewer than 30 days ahead are stored, as a reminder to extend it.
+- `npm run optimize-lines -- --write` recomputes each track's pro line (AI line and medal reference, stored as `line:` in `TRACKS`) after track, handle or physics changes (~1 min).
+- `node tools/daily-lines.js --from A --to B --out part.json`, then `--merge part.json`, precomputes daily pro lines into `src/daily-pro.js` (~3 s a day; run two ranges in parallel). Redo all stored days after changing the daily generator or the physics. `tests/daily.test.js` fails when fewer than 30 days ahead are stored, as a reminder to extend it.
 
 ## Architecture
 
@@ -27,6 +27,7 @@ Guidance for working on Racing Line Lab. Read `README.md` for the overview and `
 ## Invariants and gotchas (each one was a real bug)
 
 - The line is a C2 spline with exact curvature (`sampleClosed`); don't reintroduce curvature averaging, it hides real corner peaks and makes lap times depend on the sample spacing. `tests/geometry.test.js` guards this.
+- Lines are plans, `[s, lat]` per handle (`CORE.handles`: start, then turn-in/apex/exit per corner, guides on straights over 200 m); `planLine` builds them, `buildLine` is only for point lists (centrelines, old saves). Don't go back to a plain cubic for the offset curve: it swung 10 m for a 5 m handle move (`tests/handles.test.js` checks a moved handle never overshoots). Changing `cornerHandles` changes every plan's meaning: rerun both pro-line tools, and bump the RLL prefix and the daily data format.
 - Compare cars across the track in the follower's own line frame (`rel` in `race`), not by centerline `lat`: a racing line sweeps edge to edge, so centerline offsets of two cars on the same line differ by metres. Using `lat` deadlocked passes.
 - Car position must be interpolated between the 1 m line samples (`onLine` in core). Snapping made the car jump 1 m at a time at the start line.
 - Markers in the last metre of a lap must still fire. Race laps flush remaining markers when crossing the line.
@@ -37,10 +38,10 @@ Guidance for working on Racing Line Lab. Read `README.md` for the overview and `
 - Touch editing is pick-then-drag: the first tap picks a marker (`sel`) or line handle (`hsel`, yellow ring), and only a picked item drags; dragging anything else pans. Hit zones are fixed screen pixels, so zoomed out (handles a finger-width apart) most pans used to grab a handle (62 of 72 in a test). Mouse still drags directly. A dragged marker slides along its own 60 m of line (`slideOnLine`) and keeps its grab offset.
 - Full screen (phones, `setFS`): the stage goes `position:fixed`, and the existing `.ctl` block and `#trace` canvas are moved into it (and back on exit) so their listeners keep working. `resize()` uses the stage height while `FS` is set. The trace panel's visibility is `S.fsGraph`.
 - A global `[hidden]{display:none!important}` is needed because `button{display:inline-flex}` otherwise beats the `hidden` attribute.
-- The first line handle is constrained to the start line (`CORE.snapStart`); saved and shared plans are re-snapped on load.
+- The first line handle sits on the start line (s = 0) and only moves across it (`clampPlan`, `planDrag`); old point-based saves and RLL1 codes are snapped (`snapStart`) and converted (`planFromPoints`) on load (`fixPlans`, `parseCode`).
 - Values from challenge codes (names) are untrusted: set them with `textContent` or `esc()`, never as markup.
 - The core must stay bit-identical in every browser: use `DM.hypot/sin/cos/tan/atan2/acos/exp/cbrt` and `sq(x)`, never `Math.hypot`, trig, `exp`, `pow`, `cbrt` or the power operator in `src/core.js` (engines round those differently in the last bit; `tests/determinism.test.js` fails on them). `+ - * /`, `Math.sqrt`, `round/floor/abs/min/max` are exact everywhere. The app's drawing and touch code may use Math freely, as long as nothing it computes feeds the simulation.
-- Challenge code format `RLL1-` + base64url JSON (see `docs/design.md`). Keep old codes loading; add a new prefix for breaking changes.
+- Challenge code format `RLL2-` + base64url JSON (see `docs/design.md`); `RLL1-` codes still load and are converted. Keep old codes loading; add a new prefix for breaking changes.
 
 ## Claude artifact integration (optional, inert elsewhere)
 

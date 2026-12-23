@@ -4,7 +4,11 @@
 
 Units are metres, seconds, m/s. Everything runs at a fixed step `DT = 1/120 s`.
 
-**Tracks and lines.** A track is a closed list of centerline points; a racing line is the player's list of handles (one per track point). Both are turned into a closed C2 cubic spline through the points (centripetal knot spacing, so it stays close to the handles when they bunch up) and resampled every 1 m. Position, heading and curvature are all continuous: there are no kinks or curvature spikes at handles. Curvature `k` (1/radius, signed: + turns left) is computed exactly from the spline's derivatives, with no averaging, so a corner's real tightness reaches the physics and lap times don't depend on the sample spacing. Handles closer than 0.5 m to the previous one are merged. `|k|` is capped at 1 (1 m radius): a line that folds back on itself has to be driven at walking pace. Line points more than `width/2 + 1.5 m` from the centerline are on the grass.
+**Tracks.** A track is a closed list of centerline points, turned into a closed C2 cubic spline through the points (centripetal knot spacing, so it stays close to the points when they bunch up) and resampled every 1 m. Position, heading and curvature are all continuous: there are no kinks or curvature spikes at its points. Curvature `k` (1/radius, signed: + turns left) is computed exactly from the spline's derivatives, with no averaging, so a corner's real tightness reaches the physics and lap times don't depend on the sample spacing.
+
+**Lines (corner handles).** A racing line is a plan: one `[s, lat]` per handle, `s` the distance along the centreline and `lat` the offset across it (+ = left). The handles come from the track (`cornerHandles`): one on the start line, then for every corner (`findTurns`, tighter than 120 m radius) a turn-in, an apex and an exit, plus a guide handle on straights longer than 200 m. The apex is where half the corner's direction change is done; turn-in and exit sit about one corner radius (15 to 80 m) before and after the bend, which is where a racing line is at the edge. Each corner keeps 20 m clear of its neighbours, and handles never come closer than 10 m. The line is the centreline moved sideways by a smooth curve through the offsets (`planLine`), so the default plan (all 0) is the centreline itself and any plan follows the track's shape. The offset curve is C2: the slopes and second derivatives of a periodic cubic spline seed a quintic per span, with the slopes limited (flat at a peak or dip, at most three times either neighbouring chord), and hidden knots every 25 m on the straight between handles. A plain cubic spline was smoother still but swung 10 m for a 5 m handle move; this curve never passes its handles. The line's curvature is that of the offset curve, worked out exactly at every centreline metre (`r' = a t + b n`, `a = 1 - k lat`, `b = lat'`) and resampled evenly along the line.
+
+Before corner handles (up to the RLL1 format), a line was a spline through one point per track handle, so corners had 1 to 3 handles depending on how the track was drawn. Old saved lines and RLL1 codes are converted (`planFromPoints`: the old line's offset where each new handle sits).
 
 Why not Catmull-Rom (used up to PHYS 3): it's only C1, so curvature jumps at every handle (a straight into a 30 m corner swung between 20 m and 95 m radius), and the 3-point-circle measure that smoothed it over flattened real corner peaks (short corners up to ~40 km/h too fast) and read a line folding back on itself as a gentle ~50 m bend.
 
@@ -60,7 +64,7 @@ Daily #n (#1 = 23 Dec 2026, changing at local midnight) is generated from n alon
 3. The start line goes 35% along the longest straight, and the map is turned so that straight runs left to right along the bottom. Handles are rounded to whole metres, so tiny floating-point differences between browsers can't change the track.
 4. The candidate is rejected if it is shorter than 1.25 km or longer than 2.15 km, has a corner tighter than 14 m, comes within 55 m of itself between parts 150 m apart, lacks 70 m of straight either side of the start line, has fewer than 6 or more than 12 turns or fewer than 2 slow corners (under 38 m), or is too long and thin. The next seed is tried; about 1 in 16 pass.
 
-The pro line (AI line and medal reference) comes from `optimizeLine` (sideways search per handle, then 4000 random-search steps, GT3 medium downforce), precomputed by `tools/daily-lines.js` and stored in `src/daily-pro.js` as base64url: the passing candidate's index, a checksum of the track's handles, then each handle's offset in 0.25 m steps. Data whose checksum doesn't match is ignored. For a day past the stored range the game runs a shorter search once on the device and caches it.
+The pro line (AI line and medal reference) comes from `optimizeLine` (sideways search per handle, then random search moving handles across and along the track, GT3 medium downforce), precomputed by `tools/daily-lines.js` and stored in `src/daily-pro.js` as `2` + base64url: the passing candidate's index, a checksum of the track's handles, the number of line handles, then per line handle its distance along the track from its default spot (0.5 m steps) and its offset across (0.25 m steps). The optimiser works on that grid, so the stored line is exactly the optimised one. Data in the older format, or whose checksum or handle count doesn't match, is ignored. For a day past the stored range the game runs a shorter search once on the device and caches it.
 
 Plans, bests and race results for the daily are stored under `daily<n>`; challenge codes made on a daily carry `dn: n` and only load on that day.
 
@@ -81,10 +85,12 @@ Markers: `{ id, type: 'corner'|'thr'|'pass', u (0..1 along the line), v, len, va
 
 ## Challenge code format
 
-`RLL1-` followed by base64url of JSON:
+`RLL2-` followed by base64url of JSON:
 
     { n: name, tr: track, dn: daily number (daily only), c: car, a: aero,
-      d: [[dx,dy]...],      // handle offsets from the track's points, rounded to 0.5 m
+      d: [[along, across]...],   // per corner handle: m along the track from its default spot (0.5 m steps), offset across (0.25 m)
       m: [['c', u, v, len] | ['t', u, val] | ['p', u, outside?1:0, late, gap]] }
+
+`RLL1-` codes (before corner handles) have `d: [[dx,dy]...]`, offsets from the track's points rounded to 0.5 m; they still load and are converted to the nearest plan, so their recomputed time can differ slightly from the sender's.
 
 The receiver rebuilds the line, re-simulates the lap with the sender's car and downforce, and shows the recomputed time; every value is clamped and validated on load.

@@ -25,7 +25,7 @@ function circle(R, n = 40) {
 // Same medal formula as the app: from the best ideal lap on the pro line over all downforce settings.
 function medals() {
   let best = 1e9; const keep = C.CAR.aero;
-  for (const a of ['low', 'medium', 'high']) { C.setAero(a); best = Math.min(best, C.ideal(C.buildLine(C.pro)).time); }
+  for (const a of ['low', 'medium', 'high']) { C.setAero(a); best = Math.min(best, C.ideal(C.planLine(C.pro)).time); }
   C.setAero(keep);
   return { gold: best * 1.04, silver: best * 1.10, bronze: best * 1.18, best };
 }

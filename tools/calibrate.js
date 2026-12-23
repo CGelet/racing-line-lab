@@ -8,11 +8,11 @@ for (const t of Object.keys(C.TRACKS)) {
   for (const car of Object.keys(C.CARS)) {
     C.setCar(car); C.setAero('medium');
     const M = medals(), row = [];
-    for (const a of ['low', 'medium', 'high']) { C.setAero(a); const pro = C.buildLine(C.pro), r = C.simulate(pro, autoPlan(pro), false); row.push(`${a}:${r.time.toFixed(1)}${r.slides ? '*' : ''}`); }
+    for (const a of ['low', 'medium', 'high']) { C.setAero(a); const pro = C.planLine(C.pro), r = C.simulate(pro, autoPlan(pro), false); row.push(`${a}:${r.time.toFixed(1)}${r.slides ? '*' : ''}`); }
     console.log(`${t.padEnd(8)} ${car.padEnd(8)} gold ${M.gold.toFixed(1)}  silver ${M.silver.toFixed(1)}  bronze ${M.bronze.toFixed(1)} | careful plan on pro line ${row.join(' ')}  (* = slides)`);
   }
   C.setCar('gt'); C.setAero('high');
-  const pro = C.buildLine(C.pro), M = medals();
+  const pro = C.planLine(C.pro), M = medals();
   for (const [d, [mi, f]] of Object.entries(DIFF)) {
     const target = [M.gold, M.silver, M.bronze][mi], ai = f.map((x, j) => ({ line: pro, gs: C.gsForLap(pro, target * x * 0.97), name: 'AI' + (j + 1) }));
     const r = C.race({ line: pro, marks: autoPlan(pro), passes: [], laps: 3, ai, grid: [3, 0, 1, 2] });

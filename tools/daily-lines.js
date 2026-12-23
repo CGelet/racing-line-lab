@@ -1,5 +1,5 @@
 // Precomputes the pro line (AI line and medal reference) for each Daily track and stores it in src/daily-pro.js,
-// so the game doesn't spend ~20 s optimising on the player's device. Days past the stored range still work:
+// so the game doesn't spend seconds optimising on the player's device. Days past the stored range still work:
 // the game then works the line out itself (a quicker search, done once a day per device).
 // Usage:
 //   node tools/daily-lines.js --from 1 --to 365 --out part.json     compute days into a JSON file (resumable)
@@ -28,18 +28,19 @@ if (process.argv.includes('--merge')) {
     `if (typeof module !== 'undefined') module.exports = DAILY_PRO;\n`);
   console.log(`src/daily-pro.js: days ${first}-${last} (${ks.length} stored)`);
 } else {
-  const from = +arg('--from', 1), to = +arg('--to', from), out = arg('--out'), iters = +arg('--iters', 4000);
+  const from = +arg('--from', 1), to = +arg('--to', from), out = arg('--out'), iters = +arg('--iters', 6000);
   if (!out) throw new Error('--out file.json is required');
   const res = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : {};
   C.setCar('gt'); C.setAero('medium');
   for (let d = from; d <= to; d++) {
     if (res[d]) continue;
     const t0 = Date.now(), t = C.dailyTrack(d); C.setTrack(t);
-    const pro = C.optimizeLine(C.defaultCtrl(), iters);
+    const pro = C.optimizeLine(C.defaultPlan(), iters);
     res[d] = C.dailyEncode(t, pro);
-    const back = C.dailyDecode(t, res[d]); back[0] = C.snapStart(back[0]);
-    const ln = C.buildLine(back);
-    console.log(`#${d}: ${(C.center.L / 1000).toFixed(2)} km, ideal ${C.ideal(C.buildLine(C.defaultCtrl())).time.toFixed(2)} -> ${C.ideal(ln).time.toFixed(2)} s, off track ${ln.offCount} m, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    t.line = C.dailyDecode(t, res[d]); C.setTrack(t);
+    if (JSON.stringify(C.pro) !== JSON.stringify(pro)) throw new Error(`#${d}: stored line does not decode to the optimised one`);
+    const ln = C.planLine(C.pro);
+    console.log(`#${d}: ${(C.center.L / 1000).toFixed(2)} km, ideal ${C.ideal(C.planLine(C.defaultPlan())).time.toFixed(2)} -> ${C.ideal(ln).time.toFixed(2)} s, off track ${ln.offCount} m, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     fs.writeFileSync(out, JSON.stringify(res));
   }
 }

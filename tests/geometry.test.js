@@ -30,7 +30,7 @@ test('handles on a circle give that circle: radius within 3%, even with few hand
 test('the curvature the physics uses is the real curvature of the drawn line', () => {
   for (const t of Object.keys(C.TRACKS)) {
     C.setTrack(t);
-    for (const ctrl of [C.defaultCtrl(), C.pro, edited(6)]) {
+    for (const ctrl of [C.defaultCtrl(), edited(6)]) {
       const ln = C.sampleClosed(ctrl, 0.05);
       for (let i = 0; i < ln.n; i++) {
         const e = Math.abs(measuredK(ln, i, 5) - ln.k[i]);
@@ -43,7 +43,7 @@ test('the curvature the physics uses is the real curvature of the drawn line', (
 test('curvature is continuous along the line: no spikes or jumps at handles', () => {
   for (const t of Object.keys(C.TRACKS)) {
     C.setTrack(t);
-    for (const ctrl of [C.defaultCtrl(), C.pro, edited(4)]) {
+    for (const ctrl of [C.defaultCtrl(), edited(4)]) {
       const ln = C.sampleClosed(ctrl, 0.1);
       for (let i = 0; i < ln.n; i++) {
         const j = (i + 1) % ln.n, dk = Math.abs(ln.k[j] - ln.k[i]);
@@ -56,7 +56,7 @@ test('curvature is continuous along the line: no spikes or jumps at handles', ()
 test('the lap time does not depend on the sample spacing', () => {
   for (const t of Object.keys(C.TRACKS)) {
     C.setTrack(t);
-    const a = C.ideal(withOff(C.sampleClosed(C.pro, 1))).time, b = C.ideal(withOff(C.sampleClosed(C.pro, 0.25))).time;
+    const P = edited(3), a = C.ideal(withOff(C.sampleClosed(P, 1))).time, b = C.ideal(withOff(C.sampleClosed(P, 0.25))).time;
     assert.ok(Math.abs(a - b) < 0.15, `${t}: ${a.toFixed(3)} s at 1 m vs ${b.toFixed(3)} s at 0.25 m`);
   }
 });

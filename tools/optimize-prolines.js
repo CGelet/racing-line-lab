@@ -1,43 +1,37 @@
 // Re-optimizes each track's "pro" racing line: the line AI drivers use and medal targets are based on.
-// Random-search over the handles minimizing the ideal lap (GT3, medium downforce), keeping the car on the track.
-// Usage: node tools/optimize-prolines.js [--write] [--iters 9000]
-// Run it after changing a track's shape or the physics; --write updates the `pro:` arrays in src/core.js.
+// Starts from the stored line (or, the first time, from the old point-based `pro:` line), then optimizes the
+// handles (GT3, medium downforce) with CORE.optimizeLine, keeping the car on the track.
+// Usage: node tools/optimize-prolines.js [--write] [--iters 20000]
+// Run it after changing a track's shape, its handles or the physics; --write stores `line:` in src/core.js.
 const fs = require('fs');
 const path = require('path');
 const C = require('../src/core.js');
 
 const write = process.argv.includes('--write');
-const ii = process.argv.indexOf('--iters'), ITERS = ii > 0 ? +process.argv[ii + 1] : 9000;
+const ii = process.argv.indexOf('--iters'), ITERS = ii > 0 ? +process.argv[ii + 1] : 20000;
 C.setCar('gt'); C.setAero('medium');
 const res = {};
 for (const id of Object.keys(C.TRACKS)) {
+  const T = C.TRACKS[id];
   C.setTrack(id);
-  let ctrl = C.pro.map(p => p.slice());
-  const score = c => {
-    const ln = C.buildLine(c); let pen = 0;
-    for (let i = 0; i < ln.n; i++) if (ln.cd[i] > C.W / 2 - 1) pen += ln.cd[i] - (C.W / 2 - 1);
-    return C.ideal(ln).time + pen * 0.5;
-  };
-  let best = score(ctrl); const start = best; let seed = 11;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let it = 0; it < ITERS; it++) {
-    const c = ctrl.map(p => p.slice()), k = it % 5 === 0 ? 0 : Math.floor(rnd() * c.length);
-    const sc = it < ITERS * 0.45 ? 3 : it < ITERS * 0.78 ? 1.2 : 0.5;
-    c[k] = [c[k][0] + (rnd() - 0.5) * sc * 2, c[k][1] + (rnd() - 0.5) * sc * 2];
-    if (k === 0) c[0] = C.snapStart(c[0]);          // the first handle stays on the start line
-    const s = score(c); if (s < best) { best = s; ctrl = c; }
+  const seed = T.line ? C.pro : T.pro ? C.planFromPoints(T.pro) : C.defaultPlan();
+  const start = C.ideal(C.planLine(seed)).time;
+  let best = seed, bt = start;
+  for (const sd of [11, 23, 37]) {          // a few restarts; keep the fastest
+    const p = C.optimizeLine(seed, ITERS, sd), t = C.ideal(C.planLine(p)).time;
+    if (t < bt) { bt = t; best = p; }
   }
-  res[id] = ctrl.map(p => p.map(v => +v.toFixed(1)));
-  res[id][0] = C.snapStart(res[id][0]).map(v => +v.toFixed(2));
-  console.log(`${id}: ideal lap ${start.toFixed(2)} -> ${best.toFixed(2)} s`);
+  res[id] = C.planToLine(best);
+  console.log(`${id}: ideal lap ${start.toFixed(2)} -> ${bt.toFixed(2)} s (${best.length} handles)`);
 }
 if (write) {
   const file = path.join(__dirname, '..', 'src', 'core.js');
   let s = fs.readFileSync(file, 'utf8');
-  for (const [id, pts] of Object.entries(res)) {
+  for (const [id, line] of Object.entries(res)) {
     const at = s.indexOf(`${id}: { name:`); if (at < 0) throw new Error(`track ${id} not found in core.js`);
-    const j = s.indexOf('pro: [', at), k = s.indexOf(']],', j) + 2;
-    s = s.slice(0, j) + 'pro: ' + JSON.stringify(pts) + s.slice(k);
+    const key = s.indexOf('line: [', at) > 0 && s.indexOf('line: [', at) < s.indexOf('pts:', at) ? 'line: [' : 'pro: [';
+    const j = s.indexOf(key, at), k = s.indexOf(']],', j) + 2;
+    s = s.slice(0, j) + 'line: ' + JSON.stringify(line) + s.slice(k);
   }
   fs.writeFileSync(file, s);
   console.log('src/core.js updated. Run npm test and npm run calibrate.');

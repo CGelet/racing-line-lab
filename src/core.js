@@ -83,17 +83,17 @@ const CORE = (() => {
 
   // ---------- tracks (metres, screen coords, y down) ----------
   const TRACKS = {
-    ardena: { name: 'Ardena Circuit', blurb: 'Technical: hairpin, esses and a long back section', width: 14, pro: [[78.69,367.7],[179.2,368.6],[319.7,367.5],[390.6,333],[418.2,275.7],[405.1,215.6],[363.3,184],[307.8,192],[239.7,232.2],[188.7,216.9],[180.1,175.7],[202.8,135.5],[257.1,107.1],[359.7,89.6],[399.2,49.1],[358.2,11.9],[244.7,17.2],[132.6,24.5],[74.5,48.9],[48.4,86.6],[58,135.9],[106.2,193],[98.9,248.2],[51,301.2],[47.2,341.2]],
+    ardena: { name: 'Ardena Circuit', blurb: 'Technical: hairpin, esses and a long back section', width: 14, line: [[0,0.5],[10,1.5],[61,6],[-21,4],[-3.5,-5.5],[-15,2.25],[10.5,-1.25],[18.5,-6],[23.5,0.5],[15,0.25],[-13.5,6],[14.5,1],[31.5,-5.5],[0,-6],[-8,-0.25],[16,2],[-9,-2.5],[8.5,-6],[9,-5.25],[6,-4],[-20.5,4.5],[-24,6],[29,-3],[7,-6]],
       pts: [
       [80, 362], [200, 368], [320, 362], [392, 340], [414, 282], [402, 210], [350, 176],
       [298, 196], [248, 236], [196, 226], [176, 170], [218, 120], [300, 104], [376, 84],
       [404, 42], [352, 16], [250, 20], [150, 28], [82, 40], [42, 88], [62, 150],
       [112, 192], [102, 252], [52, 290], [40, 336]] },
-    coast: { name: 'Coastline GP', blurb: 'Fast: sweepers and long straights', width: 14, pro: [[79.63,330.81],[195.6,341.4],[380.1,335.3],[466.1,304.1],[506.6,250.3],[509.5,189.2],[479.2,139.7],[426.3,113.6],[359,120],[287.6,155.2],[227.7,158.1],[186.8,138],[160.4,110.6],[119.4,71.3],[69.1,71.9],[32.8,125.9],[34.1,204],[37.1,266.9]],
+    coast: { name: 'Coastline GP', blurb: 'Fast: sweepers and long straights', width: 14, line: [[0,-2],[51,0],[63,-4],[-8,-2],[17.5,-1.25],[-10.5,-0.5],[13.5,-1.75],[1.5,-3.75],[-6,-5],[20,-6],[20,-4.75],[-17,4.5],[-17.5,5.25],[20.5,2.75],[-12,-2],[46,-5],[51,-5.5],[7.5,-5.25],[-1,-4.25],[-9,6],[2,1.75],[1,-2.75],[-23.5,-6]],
       pts: [
       [80, 330], [220, 338], [360, 332], [460, 312], [512, 252], [508, 180], [470, 128], [408, 106], [348, 120],
       [300, 156], [240, 166], [188, 144], [158, 100], [112, 62], [56, 74], [28, 134], [40, 204], [32, 268]] },
-    kestrel: { name: 'Kestrel Street', blurb: 'Tight: 90-degree corners and a chicane', width: 13, pro: [[70.54,298.51],[189.2,308.1],[290.8,303.8],[329,281.5],[343.4,253],[339.8,223.2],[313.4,199.9],[262.2,189.8],[234.2,164.8],[234.1,128.5],[272.6,95.1],[344,87],[371.6,69.5],[374.6,48.2],[342,19.4],[220,17.7],[124.1,19.1],[76.8,34.4],[48.4,66.1],[43.3,109.5],[66.8,145.5],[100.9,164.3],[112.3,186.3],[98.9,216.3],[61.3,243.5],[49.4,270.5]],
+    kestrel: { name: 'Kestrel Street', blurb: 'Tight: 90-degree corners and a chicane', width: 13, line: [[0,1.25],[-15.5,5.5],[-6.5,2.5],[-3,-5.5],[6.5,2.25],[10,-0.75],[4.5,-5.5],[-3.5,-2.75],[-5.5,-1.5],[-1.5,5.5],[9.5,-0.75],[13.5,2],[0,5.5],[-7.5,-2.5],[-8,-5],[7.5,-5.5],[4,3.5],[-23,4],[-8.5,-4],[-16,0.5],[-5.5,3.5],[3.5,-4.25],[3,-1.5],[-0.5,3],[-16,5.5],[-3.5,3.75],[8,-2.5],[-4.5,-5.5]],
       pts: [
       [70, 300], [190, 304], [300, 300], [332, 286], [340, 250], [336, 212], [316, 196], [262, 194], [240, 178],
       [238, 120], [256, 98], [330, 94], [368, 80], [378, 44], [352, 22], [240, 22], [120, 24], [70, 34], [46, 64],
@@ -302,7 +302,10 @@ const CORE = (() => {
     center = sampleClosed(TRACK, DS);
     api.center = center; api.W = W; api.TRACK = TRACK; api.trackId = trackId; api.trackName = t.name || 'Custom';
     api.turns = findTurns(center);
-    api.pro = (t.pro || TRACK).map(p => p.slice());
+    api.handles = cornerHandles(center, api.turns);
+    // pro line (t.line): [along, across] per default handle: metres from the handle's own spot along the track,
+    // and offset across it. Missing, or made for a different set of handles: the centreline.
+    api.pro = linePlan(t.line);
     // three sectors: boundaries near a third and two thirds of the lap, moved to the straightest point nearby
     api.sectors = [1, 2].map(j => { const n = center.n, a = Math.round(n * j / 3), w = Math.round(n * 0.08); let bi = a, bk = 1e9;
       for (let o = -w; o <= w; o++) { const i = (a + o + n) % n, k = Math.abs(center.k[i]) + Math.abs(o) * 2e-6; if (k < bk) { bk = k; bi = i; } } return bi; });
@@ -326,6 +329,189 @@ const CORE = (() => {
     for (const t of api.turns) { let d = Math.abs(t.s - s); d = Math.min(d, Lc - d); if (d < bd) { bd = d; best = t; } }
     return bd < 120 ? best : null;
   }
+
+  // ---------- line handles and plans ----------
+  // A racing line is a plan: one [s, lat] per handle, s = distance along the centreline (m), lat = offset across
+  // the track (m, + = left of travel). Every corner gets the same three handles: turn-in, apex and exit. The
+  // start handle sits on the start line (s = 0), and guide handles split long gaps (over 100 m) between corners.
+  // The line is the centreline moved sideways by a smooth (C2) curve through the offsets, so the default plan
+  // (all 0) is exactly the centreline and any plan follows the track's shape, however few handles it has.
+  const CORNER_K = 1 / 120, HANDLE_GAP = 10;
+  const GUIDE_GAP = 200, APEX_GAP = 15, AUTO_KNOT = 25, CORNER_SEP = 20;   // m (samples are 1 m)
+  function cornerHandles(c, turns) {
+    const n = c.n, w = i => ((i % n) + n) % n, out = [], T = turns.length;
+    turns.forEach((t, j) => {
+      // a corner owns the ground up to halfway to its neighbours' tightest points
+      const pi = T > 1 ? turns[(j - 1 + T) % T].i - (j === 0 ? n : 0) : t.i - n / 2, ni = T > 1 ? turns[(j + 1) % T].i + (j === T - 1 ? n : 0) : t.i + n / 2;
+      const lo = Math.ceil((pi + t.i) / 2) + CORNER_SEP / 2, hi = Math.floor((t.i + ni) / 2) - CORNER_SEP / 2;
+      const sg = t.sign, inC = i => sg * c.k[w(i)] > CORNER_K, rev = i => sg * c.k[w(i)] < -CORNER_K;
+      // the bend: same-direction curvature around the tightest point, bridging gaps up to 30 m
+      let a = t.i, gap = 0; for (let i = t.i - 1; i >= lo; i--) { if (inC(i)) { a = i; gap = 0; } else if (++gap > 30 || rev(i)) break; }
+      let b = t.i; gap = 0; for (let i = t.i + 1; i <= hi; i++) { if (inC(i)) { b = i; gap = 0; } else if (++gap > 30 || rev(i)) break; }
+      // apex: where half the bend's direction change is done
+      let tot = 0; for (let i = a; i <= b; i++) tot += c.k[w(i)];
+      let acc = 0, ap = t.i; for (let i = a; i <= b; i++) { acc += c.k[w(i)]; if (Math.abs(acc) >= Math.abs(tot) / 2) { ap = i; break; } }
+      // a racing line turns in and tracks out about one corner radius before and after the bend itself
+      const ext = Math.round(Math.max(APEX_GAP, Math.min(80, t.r)) / c.ds);
+      let ai = Math.max(lo, Math.min(a - ext, ap - APEX_GAP)), bi = Math.min(hi, Math.max(b + ext, ap + APEX_GAP));
+      if (ap - ai < HANDLE_GAP || bi - ap < HANDLE_GAP) ap = Math.round((ai + bi) / 2);
+      out.push({ i: w(ai), kind: 'in', turn: t.n }, { i: w(ap), kind: 'apex', turn: t.n }, { i: w(bi), kind: 'out', turn: t.n });
+    });
+    // keep clear of the start handle, in order around the lap
+    const room = Math.round(12 / c.ds);
+    let hs = out.map(h => ({ ...h, i: h.i < room ? (h.i < n / 2 ? room : n - room) : h.i > n - room ? n - room : h.i })).sort((p, q) => p.i - q.i);
+    hs = hs.filter((h, j) => j === 0 || h.i - hs[j - 1].i >= HANDLE_GAP);
+    const all = [{ i: 0, kind: 'start' }];
+    let prev = 0;
+    for (const h of [...hs, { i: n }]) {
+      const len = (h.i - prev) * c.ds, k = Math.floor(len / GUIDE_GAP);
+      for (let q = 1; q <= k; q++) all.push({ i: Math.round(prev + (h.i - prev) * q / (k + 1)), kind: 'guide' });
+      if (h.kind) all.push(h);
+      prev = h.i;
+    }
+    return all.map(h => ({ s: h.i * c.ds, kind: h.kind, turn: h.turn || 0 }));
+  }
+  const LAT_MAX = () => W / 2 + KERB + 6;          // handles may go a little onto the grass
+  function clampPlan(plan) {
+    return plan.map((h, j) => [j ? h[0] : 0, Math.max(-(j ? LAT_MAX() : START_ROOM()), Math.min(j ? LAT_MAX() : START_ROOM(), h[1]))]);
+  }
+  function defaultPlan() { return api.handles.map(h => [h.s, 0]); }
+  function linePlan(line) {
+    const H = api.handles;
+    if (!Array.isArray(line) || line.length !== H.length || !line.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite))) return defaultPlan();
+    const p = clampPlan(H.map((h, j) => [j ? h.s + line[j][0] : 0, line[j][1]]));
+    return okPlan(p) ? p : defaultPlan();
+  }
+  // a plan as a stored line: [along, across] relative to the default handles
+  const planToLine = plan => plan.map((q, j) => [Math.round((q[0] - api.handles[j].s) * 2) / 2, Math.round(q[1] * 4) / 4]);
+  // Offset curve through the handles (s_j, lat_j), periodic with period L. A C2 cubic spline is the smoothest
+  // curve through them (it costs no lap time it doesn't have to) but it overshoots: moving one handle 5 m made
+  // the line swing 10 m. So its slopes, limited, seed a C2 quintic per span (second derivatives from the limited
+  // shape, so curvature doesn't spike at a handle), and autoKnots adds hidden knots every 25 m between handles.
+  function latSpline(plan, L) {
+    const m = plan.length, S = plan.map(p => p[0]), Y = plan.map(p => p[1]), h = new Float64Array(m);
+    for (let j = 0; j < m; j++) h[j] = Math.max(1e-3, (j + 1 < m ? S[j + 1] : S[0] + L) - S[j]);
+    const A = Array.from({ length: m }, () => new Float64Array(m + 1));
+    for (let j = 0; j < m; j++) {
+      const a = (j - 1 + m) % m, b = (j + 1) % m;
+      A[j][a] += h[a]; A[j][j] += 2 * (h[a] + h[j]); A[j][b] += h[j];
+      A[j][m] = 6 * ((Y[b] - Y[j]) / h[j] - (Y[j] - Y[a]) / h[a]);
+    }
+    for (let i = 0; i < m; i++) for (let r = i + 1; r < m; r++) { const f = A[r][i] / A[i][i]; if (f) for (let q = i; q <= m; q++) A[r][q] -= f * A[i][q]; }
+    const M = new Float64Array(m);
+    for (let i = m - 1; i >= 0; i--) { let acc = A[i][m]; for (let q = i + 1; q < m; q++) acc -= A[i][q] * M[q]; M[i] = acc / A[i][i]; }
+    // The spline's slope at each handle, limited the PCHIP way (flat at a handle that's a peak or dip, and no
+    // steeper than three times either neighbouring chord); each span is then the quintic with those values at its
+    // ends. Still C2, but the line no longer swings past its handles.
+    const d = new Float64Array(m), D = new Float64Array(m), M2 = new Float64Array(m);
+    for (let j = 0; j < m; j++) d[j] = (Y[(j + 1) % m] - Y[j]) / h[j];
+    for (let j = 0; j < m; j++) {
+      const a = (j - 1 + m) % m, sl = (Y[(j + 1) % m] - Y[j]) / h[j] - h[j] * (2 * M[j] + M[(j + 1) % m]) / 6;
+      if (d[a] * d[j] <= 0) { D[j] = 0; continue; }
+      const cap = 3 * Math.min(Math.abs(d[a]), Math.abs(d[j]));
+      D[j] = Math.sign(d[j]) * Math.min(cap, Math.max(0, Math.sign(d[j]) * sl));
+    }
+    // second derivative at each handle: the mean of what the cubic Hermite spans either side imply there, so the
+    // quintic follows the shape the slopes describe instead of spiking at the handle
+    for (let j = 0; j < m; j++) {
+      const a = (j - 1 + m) % m, b = (j + 1) % m;
+      const right = (6 * (Y[b] - Y[j]) / h[j] - 4 * D[j] - 2 * D[b]) / h[j], left = (-6 * (Y[j] - Y[a]) / h[a] + 2 * D[a] + 4 * D[j]) / h[a];
+      M2[j] = (right + left) / 2;
+    }
+    return (s, j) => {
+      const b = (j + 1) % m, H = h[j], t = (s - S[j]) / H, t2 = t * t, t3 = t2 * t, t4 = t3 * t, t5 = t4 * t, dy = Y[b] - Y[j], HH = H * H;
+      const h5 = 10 * t3 - 15 * t4 + 6 * t5, h1 = t - 6 * t3 + 8 * t4 - 3 * t5, h4 = -4 * t3 + 7 * t4 - 3 * t5;
+      const h5d = 30 * t2 - 60 * t3 + 30 * t4, h1d = 1 - 18 * t2 + 32 * t3 - 15 * t4, h4d = -12 * t2 + 28 * t3 - 15 * t4;
+      const h5dd = 60 * t - 180 * t2 + 120 * t3, h1dd = -36 * t + 96 * t2 - 60 * t3, h4dd = -24 * t + 84 * t2 - 60 * t3;
+      const g2 = (t2 - 3 * t3 + 3 * t4 - t5) / 2, g3 = (t3 - 2 * t4 + t5) / 2;
+      const g2d = (2 * t - 9 * t2 + 12 * t3 - 5 * t4) / 2, g3d = (3 * t2 - 8 * t3 + 5 * t4) / 2;
+      const g2dd = (2 - 18 * t + 36 * t2 - 20 * t3) / 2, g3dd = (6 * t - 24 * t2 + 20 * t3) / 2;
+      return [Y[j] + dy * h5 + H * (D[j] * h1 + D[b] * h4) + HH * (M2[j] * g2 + M2[b] * g3),
+        dy * h5d / H + D[j] * h1d + D[b] * h4d + H * (M2[j] * g2d + M2[b] * g3d),
+        dy * h5dd / HH + (D[j] * h1dd + D[b] * h4dd) / H + M2[j] * g2dd + M2[b] * g3dd];
+    };
+  }
+  function autoKnots(plan, L) {
+    const out = [], m = plan.length;
+    for (let j = 0; j < m; j++) {
+      const a = plan[j], b = plan[(j + 1) % m], sb = j + 1 < m ? b[0] : b[0] + L, len = sb - a[0];
+      out.push(a);
+      const k = Math.floor(len / AUTO_KNOT) - 1;
+      for (let q = 1; q <= k; q++) { const f = q / (k + 1); out.push([a[0] + len * f, a[1] + (b[1] - a[1]) * f]); }
+    }
+    return out;
+  }
+  // The racing line of a plan, in the same form as buildLine. Offset curve r = c + lat n of the centreline c:
+  // r' = a t + b n with a = 1 - k lat, b = lat'; its curvature is (a (a k + lat'') - b (a' - b k)) / |r'|^3,
+  // a' = -(k' lat + k lat'). Worked out at every centreline sample, then resampled evenly along the line.
+  function planLine(plan) {
+    const c = center, n = c.n, ds = c.ds;
+    plan = autoKnots(plan, c.L);
+    const ev = latSpline(plan, c.L), m = plan.length;
+    const X = new Float64Array(n + 1), Y = new Float64Array(n + 1), K = new Float64Array(n + 1), RX = new Float64Array(n + 1), RY = new Float64Array(n + 1),
+      LA = new Float64Array(n + 1), cum = new Float64Array(n + 1);
+    let j = m - 1; while (j > 0 && plan[j][0] > 0) j--;
+    let spPrev = 0;
+    for (let i = 0; i <= n; i++) {
+      const ii = i % n, s = i * ds;
+      while (j + 1 < m && plan[j + 1][0] <= s) j++;
+      const [l, l1, l2] = ev(s, j), k = c.k[ii], kp = (c.k[(ii + 1) % n] - c.k[(ii - 1 + n) % n]) / (2 * ds);
+      const tx = c.tx[ii], ty = c.ty[ii], nx = -ty, ny = tx, a = 1 - k * l, b = l1, ap = -(kp * l + k * l1);
+      const sp = Math.sqrt(a * a + b * b), cr = a * (a * k + l2) - b * (ap - b * k);
+      X[i] = c.x[ii] + l * nx; Y[i] = c.y[ii] + l * ny; LA[i] = l;
+      RX[i] = a * tx + b * nx; RY[i] = a * ty + b * ny;
+      K[i] = sp > 1e-6 ? Math.max(-K_MAX, Math.min(K_MAX, cr / (sp * sp * sp))) : K_MAX;
+      if (i) cum[i] = cum[i - 1] + (sp + spPrev) / 2 * ds;
+      spPrev = sp;
+    }
+    const L = cum[n], N = Math.max(8, Math.floor(L / DS)), step = L / N;
+    const ln = { x: new Float64Array(N), y: new Float64Array(N), k: new Float64Array(N), tx: new Float64Array(N), ty: new Float64Array(N), n: N, L, ds: step,
+      off: new Uint8Array(N), cd: new Float64Array(N), lat: new Float64Array(N), ci: new Int32Array(N), offCount: 0 };
+    let q = 0;
+    for (let i = 0; i < N; i++) {
+      const sg = i * step; while (q < n - 1 && cum[q + 1] < sg) q++;
+      const f = (sg - cum[q]) / ((cum[q + 1] - cum[q]) || 1e-12), g = 1 - f;
+      // cubic Hermite between centreline samples (positions and r' = derivatives per metre of centreline)
+      const h00 = (1 + 2 * f) * g * g, h10 = f * g * g, h01 = f * f * (3 - 2 * f), h11 = -f * f * g;
+      ln.x[i] = X[q] * h00 + RX[q] * ds * h10 + X[q + 1] * h01 + RX[q + 1] * ds * h11;
+      ln.y[i] = Y[q] * h00 + RY[q] * ds * h10 + Y[q + 1] * h01 + RY[q + 1] * ds * h11; ln.k[i] = K[q] * g + K[q + 1] * f;
+      const rx = RX[q] * g + RX[q + 1] * f, ry = RY[q] * g + RY[q + 1] * f, rl = Math.sqrt(rx * rx + ry * ry) || 1;
+      ln.tx[i] = rx / rl; ln.ty[i] = ry / rl;
+      const la = LA[q] * g + LA[q + 1] * f; ln.lat[i] = la; ln.cd[i] = Math.abs(la); ln.ci[i] = (f < 0.5 ? q : q + 1) % n;
+      if (ln.cd[i] > W / 2 + KERB) { ln.off[i] = 1; ln.offCount++; }
+    }
+    return ln;
+  }
+  // Where each handle of a plan is drawn.
+  function centerAt(s) {
+    const c = center, u = ((s % c.L) + c.L) % c.L / c.ds, i = Math.floor(u) % c.n, j = (i + 1) % c.n, f = u - Math.floor(u);
+    return { x: c.x[i] * (1 - f) + c.x[j] * f, y: c.y[i] * (1 - f) + c.y[j] * f, nx: -(c.ty[i] * (1 - f) + c.ty[j] * f), ny: c.tx[i] * (1 - f) + c.tx[j] * f };
+  }
+  function planXY(plan) { return plan.map(([s, l]) => { const p = centerAt(s); return [p.x + p.nx * l, p.y + p.ny * l]; }); }
+  // A handle dragged to (px, py): slides along the track between its neighbours and across it. The start handle
+  // only moves across.
+  function planDrag(plan, k, px, py) {
+    const c = center, m = plan.length, hint = Math.round(plan[k][0] / c.ds) % c.n, r = lateral(px, py, hint);
+    if (k === 0) return [0, Math.max(-START_ROOM(), Math.min(START_ROOM(), lateral(px, py, 0).lat))];
+    let s = r.i * c.ds; const lo = plan[k - 1][0] + HANDLE_GAP, hi = (k + 1 < m ? plan[k + 1][0] : c.L) - HANDLE_GAP;
+    if (s < lo - c.L / 2) s += c.L; if (s > hi + c.L / 2) s -= c.L;
+    s = Math.max(lo, Math.min(hi, s));
+    return [Math.round(s * 2) / 2, Math.max(-LAT_MAX(), Math.min(LAT_MAX(), r.lat))];
+  }
+  // An old-style line (a spline through points, as saved before handles had kinds) as a plan on the default
+  // handles: the old line's offset from the centreline where each handle sits.
+  function planFromPoints(pts) {
+    const ln = buildLine(pts), n = center.n, at = new Float64Array(n).fill(NaN);
+    for (let i = 0; i < ln.n; i++) if (Number.isNaN(at[ln.ci[i]])) at[ln.ci[i]] = ln.lat[i];
+    const latAt = i => { for (let d = 0; d < n / 2; d++) { const a = at[(i + d) % n], b = at[(i - d + n) % n]; if (!Number.isNaN(a)) return a; if (!Number.isNaN(b)) return b; } return 0; };
+    return clampPlan(api.handles.map(h => [h.s, Math.round(latAt(Math.round(h.s / center.ds) % n) * 4) / 4]));
+  }
+  function okPlan(p) {
+    if (!Array.isArray(p) || p.length !== api.handles.length) return false;
+    for (let j = 0; j < p.length; j++) { const q = p[j]; if (!Array.isArray(q) || q.length !== 2 || !q.every(Number.isFinite)) return false; if (j && !(q[0] > p[j - 1][0] && q[0] < center.L)) return false; }
+    return p[0][0] === 0;
+  }
+  const handleName = h => h.kind === 'start' ? 'Start line' : h.kind === 'guide' ? 'Straight' : `T${h.turn} ${h.kind === 'in' ? 'turn-in' : h.kind === 'apex' ? 'apex' : 'exit'}`;
 
   // Build a racing line with off-track info and its offset from the centerline.
   function buildLine(ctrl) {
@@ -647,57 +833,71 @@ const CORE = (() => {
     return { i: bi, d: Math.sqrt(best), s: bi * ln.ds };
   }
   // ---------- line optimiser (daily pro lines) ----------
-  // On the current track and car: slide each handle across the track with shrinking steps, then random-search,
-  // minimising the ideal lap while keeping the car on the track. ~16 s for 4000 iterations in Node.
-  function optimizeLine(ctrl, iters = 4000, seed = 11) {
+  // On the current track and car: move each handle across the track with shrinking steps, then random-search
+  // (across, and along the track between its neighbours), minimising the ideal lap while keeping the car on the
+  // track. ~2 s for 4000 iterations in Node.
+  function optimizeLine(plan, iters = 4000, seed = 11) {
     const lim = W / 2 - 1;
-    const score = c => { const ln = buildLine(c); let pen = 0; for (let i = 0; i < ln.n; i++) if (ln.cd[i] > lim) pen += ln.cd[i] - lim; return ideal(ln).time + pen * 0.5; };
-    ctrl = ctrl.map(p => p.slice()); ctrl[0] = snapStart(ctrl[0]);
-    let best = score(ctrl);
-    const nrm = ctrl.map(p => { const i = lateral(p[0], p[1], -1).i; return [-center.ty[i], center.tx[i]]; });
+    const score = p => { const ln = planLine(p); let pen = 0; for (let i = 0; i < ln.n; i++) if (ln.cd[i] > lim) pen += ln.cd[i] - lim; return ideal(ln).time + pen * 0.5; };
+    // stay on the grid the daily data stores (0.5 m along, 0.25 m across, within 63 m of the default spot)
+    const quant = p => { let prev = -HANDLE_GAP;
+      return clampPlan(p.map((q, j) => { const H = api.handles[j].s, d = Math.max(-63, Math.min(63, Math.ceil((Math.max(q[0], prev + HANDLE_GAP) - H) * 2) / 2));
+        prev = j ? H + d : 0; return [prev, Math.round(q[1] * 4) / 4]; })); };
+    plan = quant(plan);
+    let best = score(plan);
     for (const st of [4, 2, 1, 0.5]) for (let pass = 0; pass < 2; pass++) {
       let imp = false;
-      for (let k = 0; k < ctrl.length; k++) for (const sg of [1, -1]) for (;;) {
-        const c = ctrl.map(p => p.slice()); c[k] = [c[k][0] + nrm[k][0] * st * sg, c[k][1] + nrm[k][1] * st * sg]; if (k === 0) c[0] = snapStart(c[0]);
-        const s = score(c); if (s < best - 1e-5) { best = s; ctrl = c; imp = true; } else break;
+      for (let k = 0; k < plan.length; k++) for (const sg of [1, -1]) for (;;) {
+        const c = plan.map(p => p.slice()); c[k][1] += st * sg; const cc = quant(c);
+        if (cc[k][1] === plan[k][1]) break;
+        const s = score(cc); if (s < best - 1e-5) { best = s; plan = cc; imp = true; } else break;
       }
       if (!imp) break;
     }
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let it = 0; it < iters; it++) {
-      const c = ctrl.map(p => p.slice()), k = it % 5 === 0 ? 0 : Math.floor(rnd() * c.length);
+      const c = plan.map(p => p.slice()), k = it % 5 === 0 ? 0 : Math.floor(rnd() * c.length);
       const sc = it < iters * 0.45 ? 3 : it < iters * 0.78 ? 1.2 : 0.5;
-      c[k] = [c[k][0] + (rnd() - 0.5) * sc * 2, c[k][1] + (rnd() - 0.5) * sc * 2]; if (k === 0) c[0] = snapStart(c[0]);
-      const s = score(c); if (s < best) { best = s; ctrl = c; }
+      if (k && rnd() < 0.4) {          // slide the handle along the track, staying between its neighbours
+        const lo = c[k - 1][0] + HANDLE_GAP, hi = (k + 1 < c.length ? c[k + 1][0] : center.L) - HANDLE_GAP;
+        c[k][0] = Math.round(Math.max(lo, Math.min(hi, c[k][0] + (rnd() - 0.5) * sc * 6)) * 2) / 2;
+      } else c[k][1] += (rnd() - 0.5) * sc * 2;
+      const cc = quant(c), s = score(cc); if (s < best) { best = s; plan = cc; }
     }
-    return ctrl;
+    return plan;
   }
-  // A daily pro line is stored compactly: [candidate try, checksum of the track's handles, then each handle's
-  // offset from the track handle in 0.25 m steps], as URL-safe base64. The checksum catches data made for a
-  // different generator, which is then ignored and the line worked out again.
+  // A daily pro line is stored compactly: "2" (format), then URL-safe base64 of [candidate try, checksum of the
+  // track's handles, number of line handles, then per line handle: distance along the track from its default spot
+  // in 0.5 m steps (up to 63 m), and offset across the track in 0.25 m steps].
+  // Data in the old format (offsets from the track's own handles, no "2") or for a different track or handle
+  // set is ignored, and the line is worked out again.
   const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const ptsSum = pts => { let s = 0; for (const p of pts) s = (s * 31 + p[0] * 7 + p[1]) % 251; return s; };
-  function dailyEncode(t, pro) {
-    const b = [Math.min(255, t.try), ptsSum(t.pts)];
-    pro.forEach((p, i) => { for (const a of [0, 1]) b.push((Math.max(-127, Math.min(127, Math.round((p[a] - t.pts[i][a]) * 4))) + 256) & 255); });
-    let s = ''; for (let i = 0; i < b.length; i += 3) { const v = (b[i] << 16) | ((b[i + 1] || 0) << 8) | (b[i + 2] || 0), q = Math.min(4, b.length - i + 1); for (let j = 0; j < q; j++) s += B64[(v >> (18 - 6 * j)) & 63]; }
+  function dailyEncode(t, plan) {
+    const b = [Math.min(255, t.try), ptsSum(t.pts), plan.length], i8 = v => (Math.max(-127, Math.min(127, Math.round(v))) + 256) & 255;
+    planToLine(plan).forEach(q => b.push(i8(q[0] * 2), i8(q[1] * 4)));
+    let s = '2'; for (let i = 0; i < b.length; i += 3) { const v = (b[i] << 16) | ((b[i + 1] || 0) << 8) | (b[i + 2] || 0), q = Math.min(4, b.length - i + 1); for (let j = 0; j < q; j++) s += B64[(v >> (18 - 6 * j)) & 63]; }
     return s;
   }
   function dailyBytes(s) {
+    if (typeof s !== 'string' || s[0] !== '2') return null;
     const b = []; let v = 0, bits = 0;
-    for (const ch of s) { const d = B64.indexOf(ch); if (d < 0) return null; v = (v << 6) | d; bits += 6; if (bits >= 8) { bits -= 8; b.push((v >> bits) & 255); } }
+    for (const ch of s.slice(1)) { const d = B64.indexOf(ch); if (d < 0) return null; v = (v << 6) | d; bits += 6; if (bits >= 8) { bits -= 8; b.push((v >> bits) & 255); } }
     return b;
   }
-  const dailyHint = s => { const b = s && dailyBytes(s); return b && b[0] < 255 ? b[0] : undefined; };
+  const dailyHint = s => { const b = dailyBytes(s); return b && b[0] < 255 ? b[0] : undefined; };
+  // The stored line (t.line for setTrack), or null.
   function dailyDecode(t, s) {
-    const b = s && dailyBytes(s);
-    if (!b || b[1] !== ptsSum(t.pts) || b.length !== 2 + t.pts.length * 2) return null;
-    return t.pts.map((p, i) => { const g = j => { const v = b[2 + i * 2 + j]; return (v > 127 ? v - 256 : v) / 4; }; return [p[0] + g(0), p[1] + g(1)]; });
+    const b = dailyBytes(s);
+    if (!b || b[1] !== ptsSum(t.pts) || b.length !== 3 + 2 * b[2]) return null;
+    const v = i => (b[i] > 127 ? b[i] - 256 : b[i]), out = [];
+    for (let j = 0; j < b[2]; j++) out.push([v(3 + 2 * j) / 2, v(4 + 2 * j) / 4]);
+    return out;
   }
 
   function setDT(v) { DT = v; }
 
-  Object.assign(api, { snapStart, onLine, gsForLap, setDT, setCar, setAero, setTrack, topSpeed, cornerLimit, gripOf, buildLine, ideal, loopProfile, simulate, race,
+  Object.assign(api, { cornerHandles, defaultPlan, linePlan, planToLine, clampPlan, planLine, planXY, planDrag, planFromPoints, okPlan, handleName, centerAt, snapStart, onLine, gsForLap, setDT, setCar, setAero, setTrack, topSpeed, cornerLimit, gripOf, buildLine, ideal, loopProfile, simulate, race,
     defaultCtrl, nearestOnLine, trackDist, lateral, turnAt, sampleClosed, sectorS, dailyTrack, optimizeLine, dailyEncode, dailyDecode, dailyHint });
   setTrack('ardena');
   return api;

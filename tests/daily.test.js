@@ -33,21 +33,23 @@ test('stored pro lines match their tracks and stay on the track', () => {
   C.setCar('gt'); C.setAero('medium');
   for (let i = 0; i < D.days.length; i += 9) {
     const n = D.first + i, s = D.days[i]; if (!s) continue;
-    const t = C.dailyTrack(n, C.dailyHint(s)), pro = C.dailyDecode(t, s);
-    assert.ok(pro, `day ${n}: stored line was made for a different track (rerun tools/daily-lines.js)`);
-    C.setTrack(t); pro[0] = C.snapStart(pro[0]);
-    const ln = C.buildLine(pro);
+    const t = C.dailyTrack(n, C.dailyHint(s)), line = C.dailyDecode(t, s);
+    assert.ok(line, `day ${n}: stored line was made for a different track or format (rerun tools/daily-lines.js)`);
+    t.line = line; C.setTrack(t);
+    assert.ok(C.pro.some(q => q[1]), `day ${n}: stored line was made for different handles (rerun tools/daily-lines.js)`);
+    const ln = C.planLine(C.pro);
     assert.ok(ln.offCount <= 3, `day ${n}: pro line leaves the track for ${ln.offCount} m`);
-    assert.ok(C.ideal(ln).time < C.ideal(C.buildLine(C.defaultCtrl())).time, `day ${n}: pro line is no faster than the centre line`);
+    assert.ok(C.ideal(ln).time < C.ideal(C.planLine(C.defaultPlan())).time, `day ${n}: pro line is no faster than the centre line`);
   }
 });
 
-test('pro-line encoding round-trips to within a quarter-metre grid (0.18 m)', () => {
+test('pro-line encoding round-trips exactly on its grid, and rejects other tracks and the old format', () => {
   const t = C.dailyTrack(9); C.setTrack(t);
-  const pro = t.pts.map((p, i) => [p[0] + (i % 7) - 3.1, p[1] - (i % 3) * 2.2]);
-  const back = C.dailyDecode(t, C.dailyEncode(t, pro));
-  back.forEach((p, i) => assert.ok(Math.hypot(p[0] - pro[i][0], p[1] - pro[i][1]) < 0.18));
-  assert.strictEqual(C.dailyDecode(C.dailyTrack(10), C.dailyEncode(t, pro)), null, 'data for another track is rejected');
+  const plan = C.clampPlan(C.defaultPlan().map((q, j) => [j ? q[0] + ((j % 5) - 2) * 1.5 : 0, ((j % 7) - 3) * 1.25]));
+  const back = C.dailyDecode(t, C.dailyEncode(t, plan));
+  assert.deepStrictEqual(C.linePlan(back), plan);
+  assert.strictEqual(C.dailyDecode(C.dailyTrack(10), C.dailyEncode(t, plan)), null, 'data for another track is rejected');
+  assert.strictEqual(C.dailyDecode(t, 'BBQAFzYIPvTaCyTZBSXm_OnrAeX9GQ8C8wb45BoKFQsW9v_36QzgDSvOFSfpCdnMZw8'), null, 'old-format data is rejected');
 });
 
 test('precomputed pro lines cover the next 30 days (extend with tools/daily-lines.js)', () => {

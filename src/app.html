@@ -87,7 +87,7 @@ claude-share{--claude-radius:10px}
     <p class="lead">Plan the perfect lap, then let the physics drive it.</p>
     <div class="igrid">
       <div class="itile" style="--i:0"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M10 58 Q40 58 110 14" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><path d="M10 58 Q60 58 110 14" fill="none" stroke="#2fd07a" stroke-width="2.4" stroke-linecap="round"><animate attributeName="d" dur="3s" repeatCount="indefinite" values="M10 58 Q60 58 110 14;M10 58 Q34 28 110 14;M10 58 Q60 58 110 14" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></path>
-<circle r="4.2" fill="#fff" stroke="#111" stroke-width="1.6" cx="60" cy="47"><animate attributeName="cx" dur="3s" repeatCount="indefinite" values="60;47;60" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/><animate attributeName="cy" dur="3s" repeatCount="indefinite" values="47;32;47" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></circle></svg><b>Shape your line</b><span>Drag the white handles (on a phone, tap one, then drag). Wider corners carry more speed.</span></div>
+<circle r="4.2" fill="#fff" stroke="#111" stroke-width="1.6" cx="60" cy="47"><animate attributeName="cx" dur="3s" repeatCount="indefinite" values="60;47;60" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/><animate attributeName="cy" dur="3s" repeatCount="indefinite" values="47;32;47" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></circle></svg><b>Shape your line</b><span>Every corner has a turn-in, apex and exit handle. Drag them (on a phone, tap one, then drag).</span></div>
       <div class="itile" style="--i:1"><svg viewBox="0 0 120 70" aria-hidden="true"><path id="ip2" d="M6 56 H62 Q100 56 100 18 V4" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g transform="translate(46 56)"><circle r="6" fill="#ff4040"/><text y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">B</text></g>
 <g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" rotate="auto" keyPoints="0;.36;.55;.8;1" keyTimes="0;.25;.6;.8;1" calcMode="linear" path="M6 56 H62 Q100 56 100 18 V4"/></g></svg><b>+ Corner: brake</b><span>Tap where to brake and set the corner speed.</span></div>
       <div class="itile" style="--i:2"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M6 40 H114" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g transform="translate(30 40)"><circle r="6" fill="#3aa0ff"/><text y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">T</text></g>
@@ -105,7 +105,7 @@ claude-share{--claude-radius:10px}
       <div class="itile" style="--i:6"><svg viewBox="0 0 120 70" aria-hidden="true"><rect x="10" y="8" width="38" height="44" rx="6" fill="#1d2128" stroke="#ffd400" stroke-width="1.5"/><rect x="10" y="8" width="38" height="11" rx="5" fill="#ffd400"/><text x="29" y="42" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">#DAYNUM</text>
 <path d="M62 54 H102 Q112 54 110 42 L104 30 Q100 22 92 26 L82 32 Q74 36 72 26 Q70 14 80 12 H96" fill="none" stroke="#e9edf2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="140" stroke-dashoffset="140"><animate attributeName="stroke-dashoffset" dur="3s" repeatCount="indefinite" values="140;0;0;140" keyTimes="0;.6;.9;1"/></path></svg><b>Daily #DAYNUM</b><span>A new circuit every day, the same for everyone.</span></div>
       <div class="itile" style="--i:7"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M4 30 H116" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g opacity=".45"><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#c9a6ff"/><animateMotion dur="3s" repeatCount="indefinite" path="M8 30 H104"/></g><g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" keyPoints="0;.4;1" keyTimes="0;.6;1" calcMode="linear" path="M4 30 H112"/></g>
-<text x="60" y="58" text-anchor="middle" font-size="9" font-family="ui-monospace,monospace" fill="#9aa3ad">RLL1-eyJuIjoi…</text></svg><b>Race your friends</b><span>Share a code and they race your ghost. Share your sectors too.</span></div>
+<text x="60" y="58" text-anchor="middle" font-size="9" font-family="ui-monospace,monospace" fill="#9aa3ad">RLL2-eyJuIjoi…</text></svg><b>Race your friends</b><span>Share a code and they race your ghost. Share your sectors too.</span></div>
     </div>
     <button type="button" id="introGo">Start racing</button>
   </div>
@@ -418,14 +418,14 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
     <input type="text" id="pname" maxlength="18" placeholder="Name shown with your codes" autocomplete="nickname">
     <div class="rowb"><button type="button" id="copyCode">Copy my challenge code</button></div>
     <label for="codeIn">Paste a friend's code</label>
-    <textarea id="codeIn" placeholder="RLL1-…" spellcheck="false"></textarea>
+    <textarea id="codeIn" placeholder="RLL2-…" spellcheck="false"></textarea>
     <div class="rowb"><button type="button" id="loadCode">Race their ghost</button></div>
     <p class="note" id="codeMsg"></p>
   </div>
   <div class="card help">
     <h2>How it works</h2>
     <ul>
-      <li><b>Line:</b> drag the white handles to shape your racing line. On a phone, tap a handle to pick it (yellow ring), then drag it; dragging anywhere else moves the map. Wider corners let you carry more speed.</li>
+      <li><b>Line:</b> every corner has three handles: turn-in (ring), apex (solid dot) and exit (ring); small grey dots shape long straights. Drag a handle across the track, or along it between its neighbours; its name shows while you hold it. On a phone, tap a handle to pick it (yellow ring), then drag it; dragging anywhere else moves the map. Wider corners let you carry more speed.</li>
       <li><b>+ Corner:</b> tap the line where you want to brake. The editor shows your speed arriving, your target, the corner's limit and your exit speed, and can find a brake point that works.</li>
       <li><b>+ Throttle:</b> caps engine power until the next corner marker. It limits acceleration, not speed. Only a corner marker uses the brakes.</li>
       <li><b>+ Pass (races):</b> if a car is close ahead when you reach this marker, you dive to the inside (or around the outside) and brake later by the amount you choose. Too late and you'll slide wide.</li>
@@ -470,26 +470,29 @@ const DAY = (() => { const d = new Date(); return Math.max(1, Math.round((Date.U
   const DP = typeof DAILY_PRO !== 'undefined' ? DAILY_PRO : null;
   const code = DP && DAY >= DP.first && DAY < DP.first + DP.days.length ? DP.days[DAY - DP.first] : '';
   const t = C.dailyTrack(DAY, C.dailyHint(code));
-  t.pro = C.dailyDecode(t, code);
+  t.line = C.dailyDecode(t, code);
   C.TRACKS.daily = t;
 }
 // storage key of a track: each day's daily keeps its own plan and times
 const tKey = (t = S.track) => t === 'daily' ? 'daily' + DAY : t;
 function dailyPro() {
   const t = C.TRACKS.daily;
-  if (!t.pro) {
+  C.setTrack('daily');
+  if (!C.okPlan(C.pro) || !t.line) {
     const k = KEY + '-daily'; let c = null;
     try { c = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
-    t.pro = c && c.day === DAY ? C.dailyDecode(t, c.code) : null;
-    if (!t.pro) {   // beyond the precomputed days: a quicker search, once a day on this device
-      C.setTrack('daily'); C.setCar('gt'); C.setAero('medium');
-      t.pro = C.optimizeLine(C.defaultCtrl(), 300);
+    t.line = c && c.day === DAY ? C.dailyDecode(t, c.code) : null;
+    C.setTrack('daily');
+    if (!t.line || C.pro.every(q => !q[1])) {   // beyond the precomputed days: a quicker search, once a day on this device
+      C.setCar('gt'); C.setAero('medium');
+      const plan = C.optimizeLine(C.defaultPlan(), 1500);
       C.setCar(S.car); C.setAero(S.aero);
-      try { localStorage.setItem(k, JSON.stringify({ day: DAY, code: C.dailyEncode(t, t.pro) })); } catch (e) {}
+      t.line = C.planToLine(plan);
+      try { localStorage.setItem(k, JSON.stringify({ day: DAY, code: C.dailyEncode(t, plan) })); } catch (e) {}
+      C.setTrack('daily');
     }
   }
-  if (!t.snapped) { C.setTrack('daily'); t.pro[0] = C.snapStart(t.pro[0]); t.snapped = true; }
-  C.setTrack('daily'); delete proCache.daily;
+  delete proCache.daily;
 }
 const CAR_SHORT = { gt: 'GT3', formula: 'Formula', hatch: 'Hatch' };
 const AIS = [{ name: 'Vega', color: '#e8322a' }, { name: 'Okafor', color: '#11b5a4' }, { name: 'Lindqvist', color: '#8a5cff' }];
@@ -501,7 +504,11 @@ let S = { ver: PHYS, track: 'ardena', car: 'gt', aero: 'medium', gm: 'tt', diff:
 let line, ideal, plan, tags = [], LP = null, sel = null, mode = 'line', hist = [], run = null, ghost = null, spd = 2, drag = null, pend = false;
 let lastResult = null, showTags = true, probe = null, probeTimer = 0, challenge = null, medalCache = {}, proCache = {};
 let view = { w: 0, h: 0, dpr: 1, sc0: 1 };
-const PL = () => S.plans[tKey()] || (S.plans[tKey()] = { ctrl: C.defaultCtrl(), marks: [] });
+// A plan's line is ctrl: one [s, lat] per handle (CORE.handles: start, then turn-in/apex/exit per corner and
+// guides on long straights). pv: 2 marks that format; older saves held points and are converted (fixPlans).
+const PL = () => S.plans[tKey()] || (S.plans[tKey()] = { ctrl: C.defaultPlan(), marks: [], pv: 2 });
+let hxCache = null;   // handle positions of the current plan, for drawing and hit-testing
+const HX = () => { const p = PL().ctrl, key = JSON.stringify(p) + C.trackId + C.center.L; if (!hxCache || hxCache.key !== key) hxCache = { key, xy: C.planXY(p) }; return hxCache.xy; };
 const comboKey = () => tKey() + '|' + S.car;
 
 // ---------- model ----------
@@ -517,7 +524,7 @@ function expand(marks, L) {
 const passesOf = (marks, L) => marks.filter(m => m.type === 'pass').map(m => ({ s: m.u * L, side: m.side, late: m.late, gap: m.gap }));
 const kmh = v => Math.round(v * 3.6);
 function limitAt(i) { const v = C.cornerLimit(line.k[i], line.off[i]); return v >= C.VTOP - 0.1 ? 1e9 : v; }
-function proLine() { return proCache[S.track] || (proCache[S.track] = C.buildLine(C.pro)); }
+function proLine() { return proCache[S.track] || (proCache[S.track] = C.planLine(C.pro)); }
 // Medal targets: from the fastest the physics allows on the pro line with this car's best downforce setting.
 function medals() {
   const k = comboKey(); if (medalCache[k]) return medalCache[k];
@@ -543,7 +550,7 @@ function secPB(j, d, pb) { if (pb && !(d < pb)) return SEC_PB.yellow; if (secTie
 function secTier(j, d) { const ref = medals().sec; if (!ref) return 3; const f = d / ref[j]; return f <= 1.04 ? 0 : f <= 1.10 ? 1 : f <= 1.18 ? 2 : 3; }
 const secDur = r => r.splits && r.splits.length === 2 ? [r.splits[0], r.splits[1] - r.splits[0], r.time - r.splits[1]] : null;
 function recompute() {
-  line = C.buildLine(PL().ctrl);
+  line = C.planLine(PL().ctrl);
   ideal = C.ideal(line);
   plan = C.simulate(line, expand(PL().marks, line.L), false);
   buildLinePaths(); findTags();
@@ -571,8 +578,10 @@ function load(d) {
   if (!d || typeof d !== 'object' || (!d.plans && !d.ctrl)) { try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; } }
   if (!d || typeof d !== 'object') return;
   if (d.plans && typeof d.plans === 'object') {
-    for (const t in C.TRACKS) { const p = d.plans[tKey(t)]; if (p && okPts(p.ctrl, C.TRACKS[t].pts.length)) S.plans[tKey(t)] = { ctrl: p.ctrl, marks: cleanMarks(p.marks), snap: true }; }
-  } else if (okPts(d.ctrl, C.TRACKS.ardena.pts.length)) S.plans.ardena = { ctrl: d.ctrl, marks: cleanMarks(d.marks) };   // older single-track save
+    for (const t in C.TRACKS) { const p = d.plans[tKey(t)]; if (!p) continue;
+      if (p.pv === 2 && Array.isArray(p.ctrl)) S.plans[tKey(t)] = { ctrl: p.ctrl, marks: cleanMarks(p.marks), pv: 2, check: true };
+      else if (okPts(p.ctrl, C.TRACKS[t].pts.length)) S.plans[tKey(t)] = { ctrl: p.ctrl, marks: cleanMarks(p.marks), old: true }; }
+  } else if (okPts(d.ctrl, C.TRACKS.ardena.pts.length)) S.plans.ardena = { ctrl: d.ctrl, marks: cleanMarks(d.marks), old: true };   // older single-track save
   const num = o => { const r = {}; if (o && typeof o === 'object') for (const k in o) if (Number.isFinite(o[k])) r[k] = o[k]; return r; };
   if (d.ver === PHYS) { S.best = num(d.best); S.last = num(d.last); if (d.races && typeof d.races === 'object') S.races = d.races;
     if (d.sec && typeof d.sec === 'object') for (const k in d.sec) { const a = d.sec[k]; if (Array.isArray(a) && a.length === 3 && a.every(v => Number.isFinite(v) && v > 0)) S.sec[k] = a; } }
@@ -903,7 +912,7 @@ function draw() {
   if (showTags && !run) drawTags();
   if (!run) drawMarks();
   if (!run && mode === 'line') {   // start handle: slides across the start line
-    const c = C.center, nx = -c.ty[0], ny = c.tx[0], R = C.W / 2 - 1, p = PL().ctrl[0], on = drag && drag.kind === 'ctrl' && drag.k === 0 || hsel === 0;
+    const c = C.center, nx = -c.ty[0], ny = c.tx[0], R = C.W / 2 - 1, p = HX()[0], on = drag && drag.kind === 'ctrl' && drag.k === 0 || hsel === 0;
     ctx.strokeStyle = 'rgba(255,212,0,.9)'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]);
     ctx.beginPath(); ctx.moveTo(wx(c.x[0] - nx * R), wy(c.y[0] - ny * R)); ctx.lineTo(wx(c.x[0] + nx * R), wy(c.y[0] + ny * R)); ctx.stroke(); ctx.setLineDash([]);
     const x = wx(p[0]), y = wy(p[1]), ang = Math.atan2(ny, nx), sc = on ? 1.15 : 1;
@@ -913,15 +922,19 @@ function draw() {
     ctx.fillStyle = '#15171a'; ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-4, -4); ctx.lineTo(-4, 4); ctx.fill(); ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(4, -4); ctx.lineTo(4, 4); ctx.fill();
     ctx.restore();
   }
-  if (!run) for (let k = 1; k < PL().ctrl.length; k++) {
-    const x = wx(PL().ctrl[k][0]), y = wy(PL().ctrl[k][1]), on = drag && drag.kind === 'ctrl' && drag.k === k || hsel === k;
-    if (mode === 'line') {
-      if (hsel === k) { ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2.5; ctx.stroke(); }
-      ctx.beginPath(); ctx.arc(x, y, on ? 10 : 7, 0, 7); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
-      ctx.beginPath(); ctx.arc(x, y, on ? 8.5 : 5.8, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
-      ctx.beginPath(); ctx.arc(x, y, on ? 3.5 : 2.2, 0, 7); ctx.fillStyle = '#15171a'; ctx.fill();
-    } else { ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fill(); }
-  }
+  if (!run) { const P = HX(), H = C.handles;
+    for (let k = 1; k < P.length; k++) {
+      const x = wx(P[k][0]), y = wy(P[k][1]), on = drag && drag.kind === 'ctrl' && drag.k === k || hsel === k, kind = H[k] ? H[k].kind : 'guide';
+      if (mode === 'line') {
+        if (hsel === k) { ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2.5; ctx.stroke(); }
+        // apex: solid white dot; turn-in and exit: white ring; straights: small grey dot
+        const r = (kind === 'guide' ? 4.4 : kind === 'apex' ? 6.6 : 5.8) * (on ? 1.4 : 1);
+        ctx.beginPath(); ctx.arc(x, y, r + 1.4, 0, 7); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = kind === 'guide' ? '#b9c0c8' : '#fff'; ctx.fill();
+        if (kind === 'in' || kind === 'out') { ctx.beginPath(); ctx.arc(x, y, r - 2.4, 0, 7); ctx.fillStyle = '#15171a'; ctx.fill(); }
+        if (on && H[k]) pill(x, y + 26, C.handleName(H[k]), 'rgba(12,14,17,.92)', '#fff', 12);
+      } else { ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fill(); }
+    } }
   if (probe && !run) drawProbe();
   if (drag && drag.kind === 'mark' && drag.m.type === 'corner') {
     const m = drag.m, p = projection(m), i = posAt(p.s), x = wx(line.x[i]), y = wy(line.y[i]);
@@ -1123,7 +1136,7 @@ function medalBar() {
   $('mfill').style.width = b ? mpos(b) + '%' : '0';
 }
 const HINT = {
-  line: ['Edit line', 'Drag the white handles to reshape your line (on a touch screen, tap a handle first, then drag it). The handle on the start line slides across the track. Tap a marker to edit it. Tags on the track show your projected speed at each braking point and apex.'],
+  line: ['Edit line', 'Each corner has a turn-in, apex and exit handle: drag them across or along the track to reshape your line (on a touch screen, tap a handle first, then drag it). The handle on the start line slides across the track. Tap a marker to edit it. Tags on the track show your projected speed at each braking point and apex.'],
   corner: ['Place corner markers', 'Tap the line just before a corner. The marker starts just under that corner\'s speed limit, and you can fine-tune it here.'],
   thr: ['Place throttle markers', 'Tap the line to cap engine power from that point until the next corner marker.'],
   pass: ['Place pass markers', 'Tap the line about 100 m before a braking zone. In a race, if a car is close ahead there, you\'ll attack: move inside or outside and brake later.']
@@ -1272,7 +1285,18 @@ function renderSetup() {
   $('go').querySelector('span').textContent = run ? 'Stop' : S.gm === 'race' ? 'Start race' : 'Run lap';
 }
 // a saved or shared plan's first handle is put back on its own track's start line
-function snapAll() { const cur = S.track; for (const t in C.TRACKS) { const p = S.plans[tKey(t)]; if (!p || !p.ctrl) continue; C.setTrack(t); p.ctrl[0] = C.snapStart(p.ctrl[0]); delete p.snap; } C.setTrack(cur); }
+// Saved lines from before corner handles (points on the track's own handles) become plans: the old line's offset
+// across the track where each new handle sits. Saved plans that don't fit this version's handles are reset.
+function fixPlans() {
+  const cur = S.track;
+  for (const t in C.TRACKS) { const p = S.plans[tKey(t)]; if (!p || !p.ctrl || !(p.old || p.check)) continue;
+    C.setTrack(t);
+    if (p.old) { const q = p.ctrl.map(x => x.slice()); q[0] = C.snapStart(q[0]); p.ctrl = C.planFromPoints(q); }
+    else if (!C.okPlan(p.ctrl)) p.ctrl = C.defaultPlan();
+    else p.ctrl = C.clampPlan(p.ctrl);
+    delete p.old; delete p.check; p.pv = 2; }
+  C.setTrack(cur);
+}
 function switchTrack(id) {
   if (run) stopRun();
   S.track = C.setTrack(id); if (S.track === 'daily') dailyPro(); bounds(); buildScene(); MM = null; sel = null; hsel = -1; hist = []; probe = null; ghost = null;
@@ -1318,13 +1342,13 @@ cv.addEventListener('pointerdown', e => {
     let hit = null, hd = (touch && sel ? Math.max(HIT.mark, HIT.picked) : HIT.mark) / S_();
     for (const m of PL().marks) { const i = posAt(m.u * line.L), d = Math.hypot(line.x[i] - px, line.y[i] - py), lim = touch && m !== sel ? HIT.mark / S_() : hd; if (d < Math.min(hd, lim)) { hd = d; hit = m; } }
     let ci = -1, cd = 1e9;
-    if (mode === 'line') for (let k = 0; k < PL().ctrl.length; k++) { const d = Math.hypot(PL().ctrl[k][0] - px, PL().ctrl[k][1] - py), lim = (k === hsel ? HIT.picked : HIT.ctrl) / S_(); if (d < lim && d < cd) { cd = d; ci = k; } }
+    if (mode === 'line') { const P = HX(); for (let k = 0; k < P.length; k++) { const d = Math.hypot(P[k][0] - px, P[k][1] - py), lim = (k === hsel ? HIT.picked : HIT.ctrl) / S_(); if (d < lim && d < cd) { cd = d; ci = k; } } }
     const picked = it => !touch || (it.kind === 'mark' ? it.m === sel : it.k === hsel);
     const it = hit && (ci < 0 || hd <= cd) ? { kind: 'mark', m: hit } : ci >= 0 ? { kind: 'ctrl', k: ci } : null;
     if (it) {
       const base = { x0: sx, y0: sy, slop, cx0: cam.cx, cy0: cam.cy, pickOnly: !picked(it), touch };
       if (it.kind === 'mark') { const i = posAt(hit.u * line.L); drag = { ...it, ...base, ox: line.x[i] - px, oy: line.y[i] - py }; if (!touch) pick(hit); }
-      else { drag = { ...it, ...base }; if (!touch) draw(); }
+      else { const q = HX()[it.k]; drag = { ...it, ...base, ox: q[0] - px, oy: q[1] - py }; probe = null; if (!touch) draw(); }
       return;
     }
   }
@@ -1356,7 +1380,7 @@ cv.addEventListener('pointermove', e => {
       drag.slop = 0; pushHist();
     }
     const [px, py] = sx2w(sx, sy);
-    if (drag.kind === 'ctrl') PL().ctrl[drag.k] = drag.k === 0 ? C.snapStart([px, py]) : [Math.max(BB[0], Math.min(BB[2], px)), Math.max(BB[1], Math.min(BB[3], py))];
+    if (drag.kind === 'ctrl') PL().ctrl[drag.k] = C.planDrag(PL().ctrl, drag.k, px + drag.ox, py + drag.oy);
     else drag.m.u = slideOnLine(drag.m.u * line.L, px + drag.ox, py + drag.oy) / line.L;
     soon(); return;
   }
@@ -1438,7 +1462,7 @@ document.querySelectorAll('[data-spd]').forEach(b => b.addEventListener('click',
 }));
 $('undo').addEventListener('click', undo);
 $('clear').addEventListener('click', () => { if (!PL().marks.length) return; pushHist(); PL().marks = []; sel = null; renderInsp(); recompute(); });
-$('reset').addEventListener('click', () => { pushHist(); PL().ctrl = C.defaultCtrl(); recompute(); });
+$('reset').addEventListener('click', () => { pushHist(); PL().ctrl = C.defaultPlan(); recompute(); });
 $('go').addEventListener('click', () => run ? stopRun() : S.gm === 'race' ? goRace() : go());
 $('rClose').addEventListener('click', () => { $('result').classList.remove('on'); });
 
@@ -1697,23 +1721,33 @@ $('rShare').addEventListener('click', async () => {
 const b64e = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 function makeCode() {
-  const base = C.TRACKS[S.track].pts, p = PL();
-  const d = p.ctrl.map((q, i) => [Math.round((q[0] - base[i][0]) * 2) / 2, Math.round((q[1] - base[i][1]) * 2) / 2]);
+  const p = PL(), d = C.planToLine(p.ctrl);
   const m = p.marks.map(k => k.type === 'corner' ? ['c', +k.u.toFixed(5), Math.round(k.v), Math.round(k.len)] : k.type === 'thr' ? ['t', +k.u.toFixed(5), Math.round(k.val)] : ['p', +k.u.toFixed(5), k.side === 'outside' ? 1 : 0, Math.round(k.late), Math.round(k.gap)]);
-  return 'RLL1-' + b64e(JSON.stringify({ n: (S.name || 'A friend').slice(0, 18), tr: S.track, dn: S.track === 'daily' ? DAY : undefined, c: S.car, a: S.aero, d, m }));
+  return 'RLL2-' + b64e(JSON.stringify({ n: (S.name || 'A friend').slice(0, 18), tr: S.track, dn: S.track === 'daily' ? DAY : undefined, c: S.car, a: S.aero, d, m }));
 }
 function parseCode(txt) {
   const s = String(txt).trim().replace(/\s+/g, '');
-  if (!s.startsWith('RLL1-')) throw new Error('That doesn\'t look like a challenge code. Codes start with RLL1-.');
+  // RLL2: the line as [along, across] per corner handle. RLL1 (before corner handles): offsets from the track's own
+  // handles, converted to the nearest plan on load.
+  const v = s.startsWith('RLL2-') ? 2 : s.startsWith('RLL1-') ? 1 : 0;
+  if (!v) throw new Error('That doesn\'t look like a challenge code. Codes start with RLL2- (or RLL1-).');
   let o; try { o = JSON.parse(b64d(s.slice(5))); } catch (e) { throw new Error('The code is incomplete or damaged. Try copying it again.'); }
   if (!o || !C.TRACKS[o.tr] || !C.CARS[o.c] || !C.AERO[o.a]) throw new Error('This code is for a track or car this version doesn\'t have.');
   if (o.tr === 'daily' && o.dn !== DAY) throw new Error(`This code is for Daily #${o.dn}, and today's track is Daily #${DAY}. Daily codes only work on their own day.`);
-  const base = C.TRACKS[o.tr].pts;
-  if (!okPts(o.d, base.length)) throw new Error('The racing line in this code is damaged.');
-  const ctrl = o.d.map((q, i) => [base[i][0] + Math.max(-150, Math.min(150, q[0])), base[i][1] + Math.max(-150, Math.min(150, q[1]))]);
-  { const cur = S.track; C.setTrack(o.tr); ctrl[0] = C.snapStart(ctrl[0]); C.setTrack(cur); }
+  let ctrl; const cur = S.track; C.setTrack(o.tr);
+  try {
+    if (v === 1) {
+      const base = C.TRACKS[o.tr].pts;
+      if (!okPts(o.d, base.length)) throw new Error('The racing line in this code is damaged.');
+      const pts = o.d.map((q, i) => [base[i][0] + Math.max(-150, Math.min(150, q[0])), base[i][1] + Math.max(-150, Math.min(150, q[1]))]);
+      pts[0] = C.snapStart(pts[0]); ctrl = C.planFromPoints(pts);
+    } else {
+      if (!okPts(o.d, C.handles.length)) throw new Error('The racing line in this code is damaged, or made by a different version.');
+      ctrl = C.linePlan(o.d);
+    }
+  } finally { C.setTrack(cur); }
   const marks = cleanMarks((Array.isArray(o.m) ? o.m : []).slice(0, 80).map(k => Array.isArray(k) ? (k[0] === 'c' ? { type: 'corner', u: +k[1], v: +k[2], len: +k[3] } : k[0] === 't' ? { type: 'thr', u: +k[1], val: +k[2] } : { type: 'pass', u: +k[1], side: k[2] ? 'outside' : 'inside', late: +k[3], gap: +k[4] }) : null));
-  return { name: String(o.n || 'A friend').slice(0, 18), track: o.tr, car: o.c, aero: o.a, ctrl, marks };
+  return { name: String(o.n || 'A friend').slice(0, 18), track: o.tr, car: o.c, aero: o.a, ctrl, marks, ver: v };
 }
 function clearChallenge() { challenge = null; ghost = null; $('chal').classList.remove('on'); }
 function renderChallenge() {
@@ -1721,7 +1755,7 @@ function renderChallenge() {
   el.innerHTML = `<p><b></b></p><button type="button" id="chLoad">Use their plan</button><button type="button" id="chClear">Clear</button>`;
   el.querySelector('b').textContent = `Racing ${challenge.name}'s ghost: ${challenge.time.toFixed(2)} s · ${C.CARS[challenge.car].name}, ${challenge.aero} downforce`;
   el.classList.add('on');
-  $('chLoad').onclick = () => { pushHist(); S.plans[tKey()] = { ctrl: challenge.ctrl.map(p => p.slice()), marks: challenge.marks.map(m => ({ ...m, id: uid() })) }; sel = null; renderInsp(); recompute(); $('codeMsg').textContent = `Loaded ${challenge.name}'s plan into your editor. Undo brings yours back.`; };
+  $('chLoad').onclick = () => { pushHist(); S.plans[tKey()] = { ctrl: challenge.ctrl.map(p => p.slice()), marks: challenge.marks.map(m => ({ ...m, id: uid() })), pv: 2 }; sel = null; renderInsp(); recompute(); $('codeMsg').textContent = `Loaded ${challenge.name}'s plan into your editor. Undo brings yours back.`; };
   $('chClear').onclick = clearChallenge;
 }
 $('pname').addEventListener('input', e => { S.name = e.target.value.slice(0, 18); save(); });
@@ -1740,7 +1774,7 @@ $('loadCode').addEventListener('click', () => {
     S.car = C.setCar(ch.car);
     // their lap is replayed with their own setup, then your setup is restored
     C.setAero(ch.aero);
-    const ln = C.buildLine(ch.ctrl), r = C.simulate(ln, expand(ch.marks, ln.L), true);
+    const ln = C.planLine(ch.ctrl), r = C.simulate(ln, expand(ch.marks, ln.L), true);
     S.aero = C.setAero(S.aero);
     challenge = { ...ch, time: r.time, dnf: r.dnf };
     ghost = { frames: r.frames, color: '#c9a6ff' };
@@ -1751,7 +1785,7 @@ $('loadCode').addEventListener('click', () => {
 
 // Read-only hooks for automated tests (e2e/app.spec.js).
 window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () => makeCode(), share: () => shareText(), sectors: () => C.sectors.slice(), pbSectors: () => S.sec[comboKey()] || null,
-  marks: () => PL().marks.map(m => ({ type: m.type, u: m.u })), ctrl: () => JSON.stringify(PL().ctrl), ctrlXY: k => { const r = cv.getBoundingClientRect(), [x, y] = w2s(PL().ctrl[k][0], PL().ctrl[k][1]); return { x: r.left + x, y: r.top + y }; }, selected: () => sel && PL().marks.indexOf(sel),
+  marks: () => PL().marks.map(m => ({ type: m.type, u: m.u })), ctrl: () => JSON.stringify(PL().ctrl), ctrlXY: k => { const r = cv.getBoundingClientRect(), [x, y] = w2s(HX()[k][0], HX()[k][1]); return { x: r.left + x, y: r.top + y }; }, handles: () => C.handles.map(h => ({ ...h, name: C.handleName(h) })), selected: () => sel && PL().marks.indexOf(sel),
   markXY: k => { const m = PL().marks[k], i = posAt(m.u * line.L), r = cv.getBoundingClientRect(), [x, y] = w2s(line.x[i], line.y[i]); return { x: r.left + x, y: r.top + y }; } };
 // ---------- boot ----------
 function start(d) {
@@ -1759,7 +1793,7 @@ function start(d) {
   $('pname').value = S.name;
   C.setCar(S.car); C.setAero(S.aero); S.track = C.setTrack(S.track); if (S.track === 'daily') dailyPro();
   bounds(); buildScene(); cam.cx = BB[0] + BW / 2; cam.cy = BB[1] + BH / 2;
-  snapAll();
+  fixPlans();
   renderSetup(); renderInsp(); resize(); recompute(); setCamMode(S.cam);
   if (!S.intro && !navigator.webdriver) showIntro();
   window.claude?.hot?.snapshot?.(() => S);

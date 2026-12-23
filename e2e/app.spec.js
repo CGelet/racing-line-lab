@@ -163,14 +163,62 @@ test('a challenge code made in one browser loads as a ghost in another', async (
   const pa = await a.newPage(); await pa.goto(URL);
   await pa.click('[data-car=hatch]'); await pa.fill('#pname', 'Sam <b>'); await pa.click('#copyCode');
   const code = await pa.evaluate(() => navigator.clipboard.readText());
-  expect(code.startsWith('RLL1-')).toBe(true);
+  expect(code.startsWith('RLL2-')).toBe(true);
   const b = await browser.newContext(); const pb = await b.newPage(); await pb.goto(URL);
   await pb.fill('#codeIn', 'not a code'); await pb.click('#loadCode');
-  await expect(pb.locator('#codeMsg')).toContainText('RLL1-');
+  await expect(pb.locator('#codeMsg')).toContainText('RLL2-');
   await pb.fill('#codeIn', code); await pb.click('#loadCode');
   await expect(pb.locator('#chal')).toContainText("Sam <b>'s ghost");          // shown as text, never as markup
   await expect(pb.locator('[data-car=hatch]')).toHaveAttribute('aria-pressed', 'true');
   await a.close(); await b.close();
+});
+
+test('corner handles: every corner has turn-in, apex and exit; dragging slides a handle across and along the track', async ({ page }) => {
+  test.skip(test.info().project.name === 'phone', 'mouse drag');
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  const info = await page.evaluate(() => ({ turns: CORE.turns.map(t => t.n), handles: RLL_TEST.handles() }));
+  for (const n of info.turns) expect(info.handles.filter(h => h.turn === n).map(h => h.name).sort()).toEqual([`T${n} apex`, `T${n} exit`, `T${n} turn-in`]);   // a corner across the start line lists its exit first
+  await page.locator('#stage').scrollIntoViewIfNeeded();
+  const k = info.handles.findIndex(h => h.kind === 'apex');
+  const before = JSON.parse(await page.evaluate(() => RLL_TEST.ctrl()));
+  const h = await page.evaluate(k => RLL_TEST.ctrlXY(k), k);
+  await page.mouse.move(h.x, h.y); await page.mouse.down();
+  for (let s = 1; s <= 6; s++) await page.mouse.move(h.x + s * 2, h.y + s * 2);
+  await page.mouse.up();
+  const after = JSON.parse(await page.evaluate(() => RLL_TEST.ctrl()));
+  expect(after[k]).not.toEqual(before[k]);
+  expect(after[k][0]).toBeGreaterThan(after[k - 1][0]); expect(after[k][0]).toBeLessThan(after[k + 1][0]);
+  after.forEach((p, j) => { if (j !== k) expect(p).toEqual(before[j]); });
+  expect(await errors()).toEqual([]);
+});
+
+test('old saves and RLL1 codes (before corner handles) load as corner-handle plans', async ({ page }) => {
+  test.skip(test.info().project.name === 'phone', 'same on every device');
+  const errors = watchErrors(page);
+  // a save from the previous version: the Ardena line as offsets of the track's own points, all 2 m to the right
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1');
+    const pts = [[80, 362], [200, 368], [320, 362], [392, 340], [414, 282], [402, 210], [350, 176], [298, 196], [248, 236], [196, 226], [176, 170], [218, 120], [300, 104], [376, 84],
+      [404, 42], [352, 16], [250, 20], [150, 28], [82, 40], [42, 88], [62, 150], [112, 192], [102, 252], [52, 290], [40, 336]];
+    localStorage.setItem('racing-line-lab-v1', JSON.stringify({ ver: 4, track: 'ardena', plans: { ardena: { ctrl: pts.map(p => [p[0], p[1] + 2]), marks: [{ id: 'a', type: 'thr', u: 0.5, val: 70 }] } }, best: {} }));
+  });
+  await page.goto(URL);
+  const plan = await page.evaluate(() => ({ ctrl: JSON.parse(RLL_TEST.ctrl()), n: CORE.handles.length, marks: RLL_TEST.marks() }));
+  expect(plan.ctrl.length).toBe(plan.n);
+  expect(plan.ctrl[0][0]).toBe(0);
+  expect(plan.ctrl.some(q => q[1] !== 0)).toBe(true);
+  expect(plan.marks).toEqual([{ type: 'thr', u: 0.5 }]);
+  // an RLL1 code: offsets from the track's points
+  const code = await page.evaluate(() => {
+    const d = CORE.TRACKS.ardena.pts.map((p, i) => [0, i % 2 ? 1.5 : -1.5]), b64 = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return 'RLL1-' + b64(JSON.stringify({ n: 'Old', tr: 'ardena', c: 'gt', a: 'medium', d, m: [['t', 0.25, 60]] }));
+  });
+  await page.fill('#codeIn', code); await page.click('#loadCode');
+  await expect(page.locator('#chal')).toContainText("Old's ghost");
+  const again = await page.evaluate(() => RLL_TEST.code());
+  expect(again.startsWith('RLL2-')).toBe(true);
+  expect(await errors()).toEqual([]);
 });
 
 test('camera modes: follow zooms in, chase turns with the car, whole track fits, stop restores the plan view', async ({ page }) => {
