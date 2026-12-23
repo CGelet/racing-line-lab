@@ -9,6 +9,63 @@ const CORE = (() => {
   let DT = 1 / 120;        // sim step, s
   const VTOP = 100;        // m/s cap for "flat out"
 
+  // ---------- deterministic maths ----------
+  // JavaScript only promises + - * / and Math.sqrt round identically everywhere; Math.hypot, sin, cos, tan, atan2,
+  // acos, cbrt and exp may differ in the last bit between engines (Safari, Firefox, even Node vs Chrome). Those tiny
+  // gaps spread through the physics, and a plan sitting on a spin threshold could spin on one device and not another.
+  // So the core uses these instead: built only from exact operations, they give bit-identical results everywhere.
+  // Accuracy is within a few units in the last place of Math. Never call those Math functions in this file
+  // (tests/determinism.test.js checks).
+  const DM = (() => {
+    const PI = 3.141592653589793, PIO2 = 1.5707963267948966;
+    const P1 = 1.57079632673412561417, P2 = 6.07710050630396597660e-11, P3 = 2.02226624871116645580e-21;   // pi/2 split
+    const sinK = (r, z) => r + r * z * (-1.66666666666666324348e-01 + z * (8.33333333332248946124e-03 + z * (-1.98412698298579493134e-04
+      + z * (2.75573137070700676789e-06 + z * (-2.50507602534068634195e-08 + z * 1.58969099521155010221e-10)))));
+    const cosK = z => 1 - 0.5 * z + z * z * (4.16666666666666019037e-02 + z * (-1.38888888888741095749e-03 + z * (2.48015872894767294178e-05
+      + z * (-2.75573143513906633035e-07 + z * (2.08757232129817482790e-09 + z * -1.13596475577881948265e-11)))));
+    // x = k * pi/2 + r with |r| <= pi/4; returns [sin, cos] of x.
+    function sincos(x) {
+      const k = Math.round(x / PIO2), r = ((x - k * P1) - k * P2) - k * P3, z = r * r;
+      const s = sinK(r, z), c = cosK(z), q = ((k % 4) + 4) % 4;
+      return q === 0 ? [s, c] : q === 1 ? [c, -s] : q === 2 ? [-s, -c] : [-c, s];
+    }
+    // atan for |t| <= 1: halve the angle twice (atan t = 2 atan(t / (1 + sqrt(1 + t^2)))), then a series.
+    function atan01(t) {
+      for (let h = 0; h < 2; h++) t = t / (1 + Math.sqrt(1 + t * t));
+      const z = t * t; let p = 0;
+      for (let n = 23; n >= 1; n -= 2) p = 1 / n - z * p;      // 1 - z/3 + z^2/5 - ...
+      return 4 * t * p;
+    }
+    const atan = t => (t > 1 ? PIO2 - atan01(1 / t) : t < -1 ? -PIO2 - atan01(1 / t) : atan01(t));
+    function atan2(y, x) {
+      if (x === 0 && y === 0) return 0;
+      if (x === 0) return y > 0 ? PIO2 : -PIO2;
+      if (Math.abs(y) > Math.abs(x)) return (y > 0 ? PIO2 : -PIO2) - atan(x / y);
+      const a = atan(y / x);
+      return x > 0 ? a : y >= 0 ? a + PI : a - PI;
+    }
+    const LN2H = 6.93147180369123816490e-01, LN2L = 1.90821492927058770002e-10;
+    function exp(x) {
+      if (x > 709) return Infinity; if (x < -745) return 0;
+      const k = Math.round(x / 0.6931471805599453), r = (x - k * LN2H) - k * LN2L;   // |r| <= ln2 / 2
+      let p = 1; for (let n = 18; n >= 1; n--) p = 1 + r * p / n;
+      let s = 1; const b = k > 0 ? 2 : 0.5; for (let i = Math.abs(k); i > 0; i--) s *= b;   // exact powers of two
+      return p * s;
+    }
+    function cbrt(x) {
+      if (x === 0 || !Number.isFinite(x)) return x;
+      const a = Math.abs(x); let y = a > 1 ? a / 3 + 0.7 : 1;
+      for (let i = 0; i < 200; i++) { const n = y - (y * y * y - a) / (3 * y * y); if (n === y) break; y = n; }
+      return x < 0 ? -y : y;
+    }
+    return {
+      PI, hypot: (x, y) => Math.sqrt(x * x + y * y), sin: x => sincos(x)[0], cos: x => sincos(x)[1], sincos,
+      sq: v => v * v, tan: x => { const v = sincos(x); return v[0] / v[1]; }, atan2, atan,
+      acos: x => atan2(Math.sqrt((1 - x) * (1 + x)), x), exp, cbrt
+    };
+  })();
+  const sq = DM.sq;                  // square: use instead of the power operator, which is engine-dependent
+
   // ---------- cars ----------
   // grip = mu * (g + df * v²) (downforce); drive = min(aMax, pm / v) (power-limited); drag = drag * v² + roll.
   const CARS = {
@@ -51,11 +108,11 @@ const CORE = (() => {
   const MERGE = 0.5;        // handles closer than this to the previous one are merged (no zero-length spans)
   function splineClosed(raw) {
     const P = [];
-    for (const q of raw) { const l = P[P.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) >= MERGE) P.push([q[0], q[1]]); }
-    while (P.length > 3 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < MERGE) P.pop();
+    for (const q of raw) { const l = P[P.length - 1]; if (!l || DM.hypot(q[0] - l[0], q[1] - l[1]) >= MERGE) P.push([q[0], q[1]]); }
+    while (P.length > 3 && DM.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < MERGE) P.pop();
     const m = P.length, h = new Float64Array(m);
     const chord = new Float64Array(m);
-    for (let i = 0; i < m; i++) { const j = (i + 1) % m; chord[i] = Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]); h[i] = Math.sqrt(Math.max(MERGE, chord[i])); }
+    for (let i = 0; i < m; i++) { const j = (i + 1) % m; chord[i] = DM.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]); h[i] = Math.sqrt(Math.max(MERGE, chord[i])); }
     // periodic system for second derivatives: h[i-1] M[i-1] + 2(h[i-1]+h[i]) M[i] + h[i] M[i+1] = 6 (slope[i] - slope[i-1])
     const solve = c => {
       const A = Array.from({ length: m }, () => new Float64Array(m + 1));
@@ -100,7 +157,7 @@ const CORE = (() => {
       const cur = q < nf ? ev(seg[q], ts[q]) : ev(m - 1, h[m - 1]);
       // Simpson on |r'| for the arc length of this small step
       const a = q - 1, tm = (ts[a] + (q < nf && seg[q] === seg[a] ? ts[q] : h[seg[a]])) / 2, mid = ev(seg[a], tm);
-      const sp0 = Math.hypot(prev[2], prev[3]), sp1 = Math.hypot(cur[2], cur[3]), spm = Math.hypot(mid[2], mid[3]);
+      const sp0 = DM.hypot(prev[2], prev[3]), sp1 = DM.hypot(cur[2], cur[3]), spm = DM.hypot(mid[2], mid[3]);
       const dt = (q < nf && seg[q] === seg[a] ? ts[q] : h[seg[a]]) - ts[a];
       cs.push(cs[a] + dt * (sp0 + 4 * spm + sp1) / 6);
       prev = q < nf ? cur : prev;
@@ -120,7 +177,7 @@ const CORE = (() => {
     return { x, y, k, tx, ty, n, L, ds: step };
   }
 
-  const api = { G, SLIP_OK, SPIN_AT, KERB, GRASS, DS, VTOP, CARS, AERO, TRACKS, CAR };
+  const api = { DM, G, SLIP_OK, SPIN_AT, KERB, GRASS, DS, VTOP, CARS, AERO, TRACKS, CAR };
   let center = null, W = 14, trackId = null, TRACK = null;
 
   // Distance from (px,py) to the centerline; local search near hint index.
@@ -128,9 +185,9 @@ const CORE = (() => {
     const n = center.n;
     let best = 1e18, bi = 0;
     if (hint < 0) {
-      for (let i = 0; i < n; i++) { const d = (center.x[i] - px) ** 2 + (center.y[i] - py) ** 2; if (d < best) { best = d; bi = i; } }
+      for (let i = 0; i < n; i++) { const d = sq(center.x[i] - px) + sq(center.y[i] - py); if (d < best) { best = d; bi = i; } }
     } else {
-      for (let o = -60; o <= 60; o++) { const i = (hint + o + n) % n; const d = (center.x[i] - px) ** 2 + (center.y[i] - py) ** 2; if (d < best) { best = d; bi = i; } }
+      for (let o = -60; o <= 60; o++) { const i = (hint + o + n) % n; const d = sq(center.x[i] - px) + sq(center.y[i] - py); if (d < best) { best = d; bi = i; } }
     }
     return { d: Math.sqrt(best), i: bi };
   }
@@ -175,39 +232,39 @@ const CORE = (() => {
     const r = seeded(seed), K = 9 + Math.floor(r() * 6), Lt = 1350 + r() * 650, stretch = 1 + r() * 0.6;
     const P = [];
     // some corners are pulled deep toward the middle: those make the hairpins and esses
-    for (let i = 0; i < K; i++) { const a = (i + 0.15 + r() * 0.7) / K * 2 * Math.PI, rad = r() < 0.32 ? 0.22 + r() * 0.25 : 0.68 + r() * 0.32; P.push([Math.cos(a) * rad * stretch, Math.sin(a) * rad]); }
-    const m = P.length, len = i => Math.hypot(P[(i + 1) % m][0] - P[i][0], P[(i + 1) % m][1] - P[i][1]);
+    for (let i = 0; i < K; i++) { const a = (i + 0.15 + r() * 0.7) / K * 2 * DM.PI, rad = r() < 0.32 ? 0.22 + r() * 0.25 : 0.68 + r() * 0.32; P.push([DM.cos(a) * rad * stretch, DM.sin(a) * rad]); }
+    const m = P.length, len = i => DM.hypot(P[(i + 1) % m][0] - P[i][0], P[(i + 1) % m][1] - P[i][1]);
     let per = 0; for (let i = 0; i < m; i++) per += len(i);
     for (const p of P) { p[0] *= Lt * 1.06 / per; p[1] *= Lt * 1.06 / per; }
     const E = P.map((_, i) => len(i));
     const fil = P.map((V, i) => {
       const ip = (i - 1 + m) % m, A = P[ip], B = P[(i + 1) % m];
       const a = [(V[0] - A[0]) / E[ip], (V[1] - A[1]) / E[ip]], b = [(B[0] - V[0]) / E[i], (B[1] - V[1]) / E[i]];
-      const phi = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))), turn = a[0] * b[1] - a[1] * b[0] > 0 ? 1 : -1;
-      const q = r(), R = Math.min(13 + q * q * 75, 0.45 * Math.min(E[ip], E[i]) / Math.max(1e-6, Math.tan(phi / 2)));
-      return { V, a, b, phi, turn, R, t: R * Math.tan(phi / 2) };
+      const phi = DM.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))), turn = a[0] * b[1] - a[1] * b[0] > 0 ? 1 : -1;
+      const q = r(), R = Math.min(13 + q * q * 75, 0.45 * Math.min(E[ip], E[i]) / Math.max(1e-6, DM.tan(phi / 2)));
+      return { V, a, b, phi, turn, R, t: R * DM.tan(phi / 2) };
     });
     const out = [], straights = [];
     fil.forEach((f, i) => {
       const { V, a, b, phi, turn, R, t } = f, T1 = [V[0] - a[0] * t, V[1] - a[1] * t];
-      const O = [T1[0] - a[1] * turn * R, T1[1] + a[0] * turn * R], s0 = Math.atan2(T1[1] - O[1], T1[0] - O[0]), segs = Math.max(2, Math.ceil(phi / 0.9));
-      for (let k = 0; k <= segs; k++) { const th = s0 + turn * phi * k / segs; out.push([O[0] + Math.cos(th) * R, O[1] + Math.sin(th) * R]); }
+      const O = [T1[0] - a[1] * turn * R, T1[1] + a[0] * turn * R], s0 = DM.atan2(T1[1] - O[1], T1[0] - O[0]), segs = Math.max(2, Math.ceil(phi / 0.9));
+      for (let k = 0; k <= segs; k++) { const th = s0 + turn * phi * k / segs; out.push([O[0] + DM.cos(th) * R, O[1] + DM.sin(th) * R]); }
       const nx = fil[(i + 1) % m], A = [V[0] + b[0] * t, V[1] + b[1] * t], B = [nx.V[0] - nx.a[0] * nx.t, nx.V[1] - nx.a[1] * nx.t];
-      const sl = Math.hypot(B[0] - A[0], B[1] - A[1]), pieces = Math.max(1, Math.round(sl / 100));
+      const sl = DM.hypot(B[0] - A[0], B[1] - A[1]), pieces = Math.max(1, Math.round(sl / 100));
       straights.push({ A, B, sl, at: out.length });
       for (let k = 1; k < pieces; k++) out.push([A[0] + (B[0] - A[0]) * k / pieces, A[1] + (B[1] - A[1]) * k / pieces]);
     });
     // start line 35% along the longest straight; turn the map so it runs left to right along the bottom
     const st = straights.reduce((p, q) => q.sl > p.sl ? q : p), S0 = [st.A[0] + (st.B[0] - st.A[0]) * 0.35, st.A[1] + (st.B[1] - st.A[1]) * 0.35];
-    const th = -Math.atan2(st.B[1] - st.A[1], st.B[0] - st.A[0]), co = Math.cos(th), si = Math.sin(th);
+    const th = -DM.atan2(st.B[1] - st.A[1], st.B[0] - st.A[0]), co = DM.cos(th), si = DM.sin(th);
     let pts = out.map(p => [(p[0] - S0[0]) * co - (p[1] - S0[1]) * si, (p[0] - S0[0]) * si + (p[1] - S0[1]) * co]);
     let cy = 0; for (const p of pts) cy += p[1];
     if (cy > 0) pts = pts.map(p => [p[0], -p[1]]);
     // the start point is handle 0; handles on the start straight after it follow, then the rest in order
     let j = st.at; while (j < pts.length && j < st.at + 3 && pts[j][0] <= 0) j++;
-    pts = [[0, 0], ...pts.slice(j), ...pts.slice(0, j)].filter((p, i) => i === 0 || Math.hypot(p[0], p[1]) > 25);
+    pts = [[0, 0], ...pts.slice(j), ...pts.slice(0, j)].filter((p, i) => i === 0 || DM.hypot(p[0], p[1]) > 25);
     const kept = [pts[0]];        // handles a few metres apart (nearly straight corners) are just clutter to drag
-    for (const p of pts.slice(1)) { const l = kept[kept.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= 20) kept.push(p); }
+    for (const p of pts.slice(1)) { const l = kept[kept.length - 1]; if (DM.hypot(p[0] - l[0], p[1] - l[1]) >= 20) kept.push(p); }
     pts = kept;
     let x0 = 1e9, y0 = 1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); }
     return { pts: pts.map(p => [Math.round(p[0] - x0 + 40), Math.round(p[1] - y0 + 20)]), width: r() < 0.5 ? 13 : 14 };
@@ -222,7 +279,7 @@ const CORE = (() => {
     let b = 0; while (b < n && Math.abs(c.k[b]) < 1 / 300) b++;
     if (a * c.ds < 70 || b * c.ds < 70) return null;                    // room for the grid, pit lane and grandstand
     const sep = Math.round(150 / c.ds);                                  // parts of the track 150 m apart stay 55 m apart
-    for (let i = 0; i < n; i += 3) for (let j = i + sep; j < n; j += 3) if (n - (j - i) >= sep && Math.hypot(c.x[i] - c.x[j], c.y[i] - c.y[j]) < 55) return null;
+    for (let i = 0; i < n; i += 3) for (let j = i + sep; j < n; j += 3) if (n - (j - i) >= sep && DM.hypot(c.x[i] - c.x[j], c.y[i] - c.y[j]) < 55) return null;
     const T = findTurns(c), slow = T.filter(t => t.r < 38).length;     // at least two proper slow corners
     return T.length >= 6 && T.length <= 12 && slow >= 2 ? { L: c.L, turns: T.length } : null;
   }
@@ -293,7 +350,7 @@ const CORE = (() => {
     return a > 1e-9 ? Math.min(VTOP, Math.sqrt(CAR.mu * G * f / a)) : VTOP;
   }
   const extraA = (off, v) => off ? GRASS.decel + GRASS.drag * v * v : 0;
-  function topSpeed() { let v = 40; for (let i = 0; i < 200; i++) v = Math.cbrt(Math.max(1, (CAR.pm - CAR.roll * v) / CAR.drag)); return v; }
+  function topSpeed() { let v = 40; for (let i = 0; i < 200; i++) v = DM.cbrt(Math.max(1, (CAR.pm - CAR.roll * v) / CAR.drag)); return v; }
 
   // Best possible speed along a line (friction circle, forward/backward pass). gs scales grip (AI skill).
   // startV: speed at s=0 (0 for a standing start). Returns speeds at every sample and the lap time.
@@ -336,7 +393,7 @@ const CORE = (() => {
   // Point on a line at distance s with offset d, interpolated between samples (no 1 m steps).
   function onLine(ln, s, d) {
     const n = ln.n, sl = ((s % ln.L) + ln.L) % ln.L, fi = sl / ln.ds, i = Math.min(n - 1, Math.floor(fi)), f = Math.min(1, fi - i), j = (i + 1) % n;
-    let tx = ln.tx[i] + (ln.tx[j] - ln.tx[i]) * f, ty = ln.ty[i] + (ln.ty[j] - ln.ty[i]) * f; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    let tx = ln.tx[i] + (ln.tx[j] - ln.tx[i]) * f, ty = ln.ty[i] + (ln.ty[j] - ln.ty[i]) * f; const l = DM.hypot(tx, ty) || 1; tx /= l; ty /= l;
     const bx = ln.x[i] + (ln.x[j] - ln.x[i]) * f, by = ln.y[i] + (ln.y[j] - ln.y[i]) * f;
     return { i, sl, tx, ty, k: ln.k[i] + (ln.k[j] - ln.k[i]) * f, x: bx - ty * d, y: by + tx * d };
   }
@@ -359,7 +416,7 @@ const CORE = (() => {
     let aLong, use;
     if (c.spin > 0) {
       c.spin -= DT; c.spinYaw += DT * 7;
-      aLong = -1.4 * g; use = 1.5; c.vd *= Math.exp(-3 * DT); c.sliding = true; c.slideT += DT;
+      aLong = -1.4 * g; use = 1.5; c.vd *= DM.exp(-3 * DT); c.sliding = true; c.slideT += DT;
       if (c.spin <= 0) { c.sliding = false; c.spinYaw = 0; }
     } else if (ov > 1 + SLIP_OK) {
       // Understeer: the car runs wide (which opens the radius) and the scrubbing tyres bleed speed.
@@ -373,7 +430,7 @@ const CORE = (() => {
     } else {
       c.sliding = false;
       const scrub = ov > 1 ? (ov - 1) / SLIP_OK * 0.1 * g : 0;   // a few % over: tyres just scrub
-      const avail = Math.sqrt(Math.max(0, g * g - Math.min(g, dem) ** 2));
+      const avail = Math.sqrt(Math.max(0, g * g - sq(Math.min(g, dem))));
       let cmd;
       if (c.st === 1) { cmd = -CAR.brakeMax; if (v <= c.target) c.st = 2; }
       if (c.st === 2) cmd = Math.max(-CAR.brakeMax, Math.min(drive(v), (c.target - v) * (c.kp || 3) + dragA(v) * dF));
@@ -381,8 +438,8 @@ const CORE = (() => {
       if (mods && mods.vcap != null && v > mods.vcap) cmd = Math.min(cmd, Math.max(-CAR.brakeMax, (mods.vcap - v) * 4));   // traffic ahead
       const tyre = Math.max(-avail, Math.min(avail, cmd));
       aLong = tyre - scrub;
-      use = Math.max(ov, Math.hypot(lat, tyre) / g);
-      c.vd *= Math.exp(-5 * DT);
+      use = Math.max(ov, DM.hypot(lat, tyre) / g);
+      c.vd *= DM.exp(-5 * DT);
       if (c.dTarget != null) {             // deliberate move across the track (passing)
         const dd = c.dTarget - c.d, step = c.latRate * DT;
         c.d += Math.abs(dd) < step ? dd : Math.sign(dd) * step;
@@ -396,7 +453,7 @@ const CORE = (() => {
     const aNet = aLong - dragA(v) * dF - extraA(off, v);
     if (off) c.grassT += DT;
     c.lastUse = use;
-    c.h = Math.atan2(P.ty, P.tx) - Math.sign(keff || 1) * (c.spinYaw + Math.min(0.9, Math.abs(c.vd) * 0.08) * (c.sliding ? 1 : 0.4));
+    c.h = DM.atan2(P.ty, P.tx) - Math.sign(keff || 1) * (c.spinYaw + Math.min(0.9, Math.abs(c.vd) * 0.08) * (c.sliding ? 1 : 0.4));
     const v2 = Math.max(c.spin > 0 ? 0.3 : 1, v + aNet * DT);
     if (mods && mods.hardCap != null) c.v = Math.min(v2, Math.max(0.3, mods.hardCap)); else c.v = v2;
     const ds = (v + c.v) * 0.5 * DT / denom;
@@ -441,7 +498,7 @@ const CORE = (() => {
     const order = o.grid != null ? o.grid : entrants.map((_, j) => j);     // grid slot per entrant
     entrants.forEach((e, j) => {
       const gp = gridPos(order[j]), ln = e.line;
-      let best = 1e18, bi = 0; for (let q = 0; q < ln.n; q++) { const dd = (ln.x[q] - gp.x) ** 2 + (ln.y[q] - gp.y) ** 2; if (dd < best) { best = dd; bi = q; } }
+      let best = 1e18, bi = 0; for (let q = 0; q < ln.n; q++) { const dd = sq(ln.x[q] - gp.x) + sq(ln.y[q] - gp.y); if (dd < best) { best = dd; bi = q; } }
       const s0 = bi * ln.ds - (bi * ln.ds > ln.L / 2 ? ln.L : 0);
       const d0 = (gp.x - ln.x[bi]) * -ln.ty[bi] + (gp.y - ln.y[bi]) * ln.tx[bi];
       const c = newCar(ln, s0, d0);
@@ -480,7 +537,7 @@ const CORE = (() => {
           // Where the car ahead is, measured across this car's own line at that point (not the centreline):
           // a racing line sweeps edge to edge, so two cars on the same line some metres apart have rel = 0.
           const ln = c.ln, j0 = c.i + Math.round(gap / ln.ds); let bd = 1e18, bj = j0;
-          for (let o = -25; o <= 25; o++) { const j = ((j0 + o) % ln.n + ln.n) % ln.n, dd = (ln.x[j] - ahead.qx) ** 2 + (ln.y[j] - ahead.qy) ** 2; if (dd < bd) { bd = dd; bj = j; } }
+          for (let o = -25; o <= 25; o++) { const j = ((j0 + o) % ln.n + ln.n) % ln.n, dd = sq(ln.x[j] - ahead.qx) + sq(ln.y[j] - ahead.qy); if (dd < bd) { bd = dd; bj = j; } }
           bj = ((bj % ln.n) + ln.n) % ln.n;
           rel = (ahead.qx - ln.x[bj]) * -ln.ty[bj] + (ahead.qy - ln.y[bj]) * ln.tx[bj];   // + = left of this car's line
           relLat = ln.lat[bj] + rel;                                                        // its place across the track
@@ -586,7 +643,7 @@ const CORE = (() => {
   // Nearest line index to a point (for tapping / dragging markers).
   function nearestOnLine(ln, px, py) {
     let best = 1e18, bi = 0;
-    for (let i = 0; i < ln.n; i++) { const d = (ln.x[i] - px) ** 2 + (ln.y[i] - py) ** 2; if (d < best) { best = d; bi = i; } }
+    for (let i = 0; i < ln.n; i++) { const d = sq(ln.x[i] - px) + sq(ln.y[i] - py); if (d < best) { best = d; bi = i; } }
     return { i: bi, d: Math.sqrt(best), s: bi * ln.ds };
   }
   // ---------- line optimiser (daily pro lines) ----------

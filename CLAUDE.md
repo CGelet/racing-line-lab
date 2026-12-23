@@ -38,6 +38,7 @@ Guidance for working on Racing Line Lab. Read `README.md` for the overview and `
 - A global `[hidden]{display:none!important}` is needed because `button{display:inline-flex}` otherwise beats the `hidden` attribute.
 - The first line handle is constrained to the start line (`CORE.snapStart`); saved and shared plans are re-snapped on load.
 - Values from challenge codes (names) are untrusted: set them with `textContent` or `esc()`, never as markup.
+- The core must stay bit-identical in every browser: use `DM.hypot/sin/cos/tan/atan2/acos/exp/cbrt` and `sq(x)`, never `Math.hypot`, trig, `exp`, `pow`, `cbrt` or the power operator in `src/core.js` (engines round those differently in the last bit; `tests/determinism.test.js` fails on them). `+ - * /`, `Math.sqrt`, `round/floor/abs/min/max` are exact everywhere. The app's drawing and touch code may use Math freely, as long as nothing it computes feeds the simulation.
 - Challenge code format `RLL1-` + base64url JSON (see `docs/design.md`). Keep old codes loading; add a new prefix for breaking changes.
 
 ## Claude artifact integration (optional, inert elsewhere)

@@ -24,6 +24,10 @@ function rllFingerprint(C, D, opt = {}) {
   for (const f of ['sin', 'cos', 'tan', 'atan2', 'exp', 'hypot', 'acos', 'cbrt', 'sqrt', 'pow'])
     put('math ' + f, xs.map(x => String(f === 'atan2' || f === 'hypot' || f === 'pow' ? Math[f](x, 1.3) : f === 'acos' ? Math.acos(Math.max(-1, Math.min(1, x / 4))) : Math[f](x))));
 
+  // The core's own maths (CORE.DM) must match exactly: it is what the physics uses.
+  for (const f of ['sin', 'cos', 'tan', 'atan2', 'exp', 'hypot', 'acos', 'cbrt'])
+    put('dm ' + f, xs.map(x => String(f === 'atan2' || f === 'hypot' ? C.DM[f](x, 1.3) : f === 'acos' ? C.DM.acos(Math.max(-1, Math.min(1, x / 4))) : C.DM[f](x))));
+
   C.setDT(1 / 120);
   for (const id of Object.keys(C.TRACKS)) for (const car of Object.keys(C.CARS)) for (const aero of Object.keys(C.AERO)) {
     C.setTrack(id); C.setCar(car); C.setAero(aero);
