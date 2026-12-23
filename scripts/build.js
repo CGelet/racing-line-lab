@@ -12,7 +12,11 @@ if (shell.split(MARK).length !== 2) throw new Error(`src/app.html must contain e
 // Inline as-is. A literal "</script" inside core.js would end the script tag early.
 if (/<\/script/i.test(core)) throw new Error('src/core.js must not contain "</script"');
 
-const out = shell.replace(MARK, () => core);
+// precomputed daily pro lines (tools/daily-lines.js); the game works without them, just slower on first open
+const dailyFile = path.join(root, 'src', 'daily-pro.js');
+const daily = fs.existsSync(dailyFile) ? fs.readFileSync(dailyFile, 'utf8') : '';
+if (shell.split('/*DAILY*/').length !== 2) throw new Error('src/app.html must contain exactly one /*DAILY*/ placeholder');
+const out = shell.replace(MARK, () => core).replace('/*DAILY*/', () => daily);
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist', 'index.html'), out);
 console.log(`dist/index.html written (${(out.length / 1024).toFixed(1)} KB)`);
