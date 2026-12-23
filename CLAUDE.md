@@ -31,6 +31,8 @@ Guidance for working on Racing Line Lab. Read `README.md` for the overview and `
 - The replay clock must never go negative (`requestAnimationFrame` time can precede the run start). A negative frame index made the camera NaN and shrank the map. `clampCam` resets a non-finite camera.
 - Don't resize the canvas inside a `ResizeObserver` callback; defer to the next frame.
 - A map tap that opens the phone editor sheet is followed by a ghost click on the sheet; clicks within 450 ms of a canvas tap are ignored.
+- Phone marker editing: the sheet is compact (speed graph opt-in, `S.graph`), and while it's open `clampCam` lets the map scroll past its bottom edge so `keepVisible` can lift a marker above it; otherwise markers on the bottom straight sat under the sheet's Delete button and a second tap deleted them. Delete needs two taps on touch screens and shows an Undo toast. A marker or line handle only moves once the finger travels 10 px (3 px with a mouse); touch hit radius is 40 px.
+- A global `[hidden]{display:none!important}` is needed because `button{display:inline-flex}` otherwise beats the `hidden` attribute.
 - The first line handle is constrained to the start line (`CORE.snapStart`); saved and shared plans are re-snapped on load.
 - Values from challenge codes (names) are untrusted: set them with `textContent` or `esc()`, never as markup.
 - Challenge code format `RLL1-` + base64url JSON (see `docs/design.md`). Keep old codes loading; add a new prefix for breaking changes.

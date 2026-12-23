@@ -47,6 +47,7 @@ claude-share{--claude-radius:10px}
 @media(max-width:600px){.timing{width:100%;gap:10px 18px}.medal{flex:1;min-width:170px;width:auto}}
 .helpb{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;font:800 15px Inter,system-ui,sans-serif;color:var(--mute);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);flex:none;align-self:center}
 .intro{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,6,8,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:fadein .25s ease-out}
+[hidden]{display:none!important}
 .intro[hidden]{display:none}
 .introcard{width:min(940px,100%);max-height:100%;overflow:auto;background:linear-gradient(180deg,rgba(255,212,0,.07),rgba(255,212,0,0) 30%),#111419;border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:22px 20px 18px;box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center}
 .introcard h2{margin:0;font-family:var(--hd);font-size:28px}
@@ -203,6 +204,7 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
       <button type="button" id="tags" class="t" aria-pressed="true" aria-label="Show projected speeds on the track">km/h</button>
     </div>
     <div class="sheet" id="sheet"></div>
+    <div class="toast" id="toast" role="status"><span></span><button type="button" id="toastUndo">Undo</button></div>
     <div class="secflash" id="secflash" aria-live="polite"><small id="sfL">S1</small><span id="sfT"></span><span class="dl" id="sfD"></span></div>
     <div class="result" id="result" role="dialog" aria-label="Result">
       <span class="ribbon" id="rM"></span>
@@ -293,8 +295,20 @@ aside{display:grid;gap:16px}
 .card h2{margin:0 0 4px;font-size:21px;line-height:1.15}
 .card>p{margin:0;color:var(--mute);font-size:14px}
 .hd{display:flex;align-items:center;gap:8px}
-.hd h2{flex:1;margin:0;font-size:21px}
+.hd h2{margin:0;font-size:21px}
 .hd button{min-height:38px;padding:0 12px;font-size:14px}
+.hd .sp{flex:1}
+.hd .del{display:flex;align-items:center;gap:6px;white-space:nowrap;background:none;border-color:rgba(255,64,64,.3)}
+.hd .del.armed{position:relative;overflow:hidden;background:rgba(255,64,64,.14);color:#ff7070;border-color:rgba(255,64,64,.75);animation:arm .18s ease-out}
+.hd .del.armed::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:#ff5050;transform-origin:left;animation:drain 3s linear forwards}
+@keyframes drain{to{transform:scaleX(0)}}
+@keyframes arm{from{transform:scale(.94)}to{transform:none}}
+@keyframes tin{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.hd .del.armed,.hd .del.armed::after{animation:none}}
+.hd .gr{display:none;width:40px;padding:0;justify-content:center}.hd .gr[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
+.toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:none;align-items:center;gap:12px;padding:6px 6px 6px 16px;border-radius:14px;background:rgba(10,12,15,.92);border:1px solid var(--edge);font-size:14px;font-weight:600;white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.toast.on{display:flex;animation:tin .2s ease-out}
+.toast button{min-height:36px;padding:0 14px;color:var(--acc)}
 .hd .kind{width:12px;height:12px;border-radius:50%;flex:none}
 .del{color:var(--red)}
 .proj{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
@@ -317,9 +331,17 @@ aside{display:grid;gap:16px}
 input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
 .tip{margin:4px 0 0;color:var(--mute);font-size:13px}
 .sheet .tip{display:none}
-.sheet .hd h2{font-size:19px}.sheet .hd button{min-height:36px}
-.sheet .proj{margin-top:6px}.sheet .pt{padding:4px 8px}.sheet .pt b{font-size:19px}
-.sheet .msg{font-size:12px;margin-top:6px;min-height:0}.sheet .row{margin-top:2px}.sheet input[type=range]{height:36px}
+/* phone sheet: compact so the corner stays in view; the speed graph is opt-in */
+.sheet{padding:8px 10px 6px}
+.sheet .hd h2{font-size:18px}.sheet .hd button{min-height:38px}
+.sheet .hd .del span{display:none}.sheet .hd .del.armed span{display:inline}
+.sheet .hd .gr{display:flex}
+.sheet .mini{display:none}.sheet.graph .mini{display:block}
+.sheet .proj{margin-top:6px;gap:4px}.sheet .pt{padding:2px 6px;border:0;background:none}.sheet .pt span{font-size:10px}.sheet .pt b{font-size:18px}
+.sheet .pt.bad,.sheet .pt.ok{background:rgba(255,255,255,.04)}
+.sheet .msg{font-size:12px;margin-top:2px;min-height:0;line-height:1.3}.sheet .msg button{min-height:32px}
+.sheet .row{grid-template-columns:6.6em 40px minmax(0,1fr) 40px;margin-top:2px}.sheet .row output{font-size:17px;white-space:nowrap}
+.sheet .row button{min-height:38px}.sheet input[type=range]{height:34px}
 #trace{display:block;width:100%;height:150px;touch-action:pan-y;cursor:crosshair}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-top:8px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
@@ -526,6 +548,7 @@ function load(d) {
   if (typeof d.name === 'string') S.name = d.name.slice(0, 18);
   if (CAMS.includes(d.cam)) S.cam = d.cam;
   if (d.intro) S.intro = 1;
+  if (d.graph === true) S.graph = true;
 }
 const uid = () => Math.random().toString(36).slice(2, 9);
 const posAt = s => { const n = line.n; return ((Math.floor(s / line.ds) % n) + n) % n; };
@@ -602,7 +625,9 @@ function sx2w(sx, sy) {
 function clampCam() {
   if (!Number.isFinite(cam.cx) || !Number.isFinite(cam.cy) || !Number.isFinite(cam.z) || !Number.isFinite(cam.rot)) { cam.z = 1; cam.rot = 0; cam.cx = BB[0] + BW / 2; cam.cy = BB[1] + BH / 2; }
   cam.z = Math.max(1, Math.min(ZMAX, cam.z));
-  cam.cx = Math.max(BB[0], Math.min(BB[2], cam.cx)); cam.cy = Math.max(BB[1], Math.min(BB[3], cam.cy));
+  // with the phone editor open, the map may scroll up past its edge so a marker near the bottom can sit above the sheet
+  const sh = $('sheet').classList.contains('on') ? $('sheet').offsetHeight / S_() : 0;
+  cam.cx = Math.max(BB[0], Math.min(BB[2], cam.cx)); cam.cy = Math.max(BB[1], Math.min(BB[3] + sh, cam.cy));
 }
 function zoomAt(sx, sy, f) {
   if (run && run.follow) {   // stay on the car; the zoom you pick sticks for the rest of the run
@@ -1063,17 +1088,21 @@ function row(id, lab, val, unit, min, max, step) {
     `<button type="button" data-n="${id}" data-d="${step}" aria-label="Increase ${lab}">+</button></div>`;
 }
 function editorHTML(m) {
-  const hd = (t, col) => `<div class="hd"><span class="kind" style="background:${col}"></span><h2>${t}</h2><button type="button" class="del" id="del">Delete</button><button type="button" id="done">Done</button></div>`;
-  if (m.type === 'thr') return hd('Throttle', '#3aa0ff') + `<p class="tip">Caps engine power from here until the next corner marker. Part throttle adds a little engine braking, but it can't slow the car the way the brakes can.</p>` + row('mt', 'Throttle', Math.round(m.val), '%', 10, 100, 5);
+  const k = KIND[m.type], hd = (t, col) => `<div class="hd"><span class="kind" style="background:${col}"></span><h2>${t}</h2>` +
+    `<button type="button" class="del" id="del" aria-label="Delete ${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Delete</span></button><i class="sp"></i>` +
+    (m.type === 'corner' ? `<button type="button" class="gr" id="graph" aria-label="Speed graph" aria-pressed="${!!S.graph}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v15h18"/><path d="m6 15 4-5 3 3 6-7"/></svg></button>` : '') +
+    `<button type="button" id="done">Done</button></div>`;
+  const ft = () => '';
+  if (m.type === 'thr') return hd('Throttle', '#3aa0ff') + `<p class="tip">Caps engine power from here until the next corner marker. Part throttle adds a little engine braking, but it can't slow the car the way the brakes can.</p>` + row('mt', 'Throttle', Math.round(m.val), '%', 10, 100, 5) + ft('throttle');
   if (m.type === 'pass') return hd('Pass', '#a46bff') + `<p class="tip">Races only. If a car is within the trigger distance ahead when you reach this marker, you move across and brake later at your next corner marker.</p>` +
     `<div class="side"><span>Go</span><div class="seg" role="group" aria-label="Side"><button type="button" data-side="inside" aria-pressed="${m.side === 'inside'}">Inside</button><button type="button" data-side="outside" aria-pressed="${m.side === 'outside'}">Outside</button></div></div>` +
-    row('mp', 'Brake later', Math.round(m.late), 'm', 0, 30, 1) + row('mg', 'Trigger', Math.round(m.gap), 'm', 10, 50, 5);
+    row('mp', 'Brake later', Math.round(m.late), 'm', 0, 30, 1) + row('mg', 'Trigger', Math.round(m.gap), 'm', 10, 50, 5) + ft('pass');
   return hd('Corner', '#ff4040') +
     `<div class="proj"><div class="pt"><span>Arrive</span><b id="pA">–</b></div><div class="pt"><span>Target</span><b id="pT">–</b></div><div class="pt" id="pLb"><span>Limit</span><b id="pL">–</b></div><div class="pt"><span>Exit</span><b id="pE">–</b></div></div>` +
     `<p class="tip">km/h. Arrive is your speed at the brake point, Limit is the fastest the corner allows, Exit is your speed at the green tick.</p>` +
     `<div class="msg"><p id="pMsg"></p><button type="button" id="match">Use limit</button></div>` +
     `<canvas class="mini" id="mini" aria-label="Speed through this corner"></canvas>` +
-    row('mv', 'Brake to', Math.round(m.v), 'km/h', 20, 300, 1) + row('ml', 'Hold for', Math.round(m.len), 'm', 0, 250, 5);
+    row('mv', 'Brake to', Math.round(m.v), 'km/h', 20, 300, 1) + row('ml', 'Hold for', Math.round(m.len), 'm', 0, 250, 5) + ft('corner');
 }
 function updateProj() {
   if (!sel || sel.type !== 'corner' || !$('pA')) return;
@@ -1101,9 +1130,10 @@ function renderInsp() {
   const narrow = mq.matches, ed = sel ? editorHTML(sel) : '';
   const [t, p] = HINT[mode], hint = `<h2>${t}</h2><p>${p}</p>`;
   $('sheet').innerHTML = narrow ? ed : '';
-  $('sheet').classList.toggle('on', narrow && !!sel);
+  $('sheet').classList.toggle('on', narrow && !!sel); $('sheet').classList.toggle('graph', !!S.graph);
   $('insp').innerHTML = !narrow && sel ? ed : hint;
   if (sel) requestAnimationFrame(() => { updateProj(); keepVisible(); });
+  else { clampCam(); drawSoon(); }   // the sheet closed: pull the map back inside its edges
 }
 function keepVisible() {
   if (!sel || !mq.matches || !line) return;
@@ -1120,6 +1150,13 @@ function setVal(id, v) {
   soon();
 }
 let canvasUpT = 0;
+const COARSE = matchMedia('(pointer: coarse)'), KIND = { corner: 'corner', thr: 'throttle', pass: 'pass' };
+let toastT = 0;
+function toast(msg) {   // short notice with an Undo button, e.g. after a delete
+  const el = $('toast'); el.querySelector('span').textContent = msg; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 5000);
+}
+$('toastUndo').addEventListener('click', () => { clearTimeout(toastT); $('toast').classList.remove('on'); undo(); });
 for (const box of [$('insp'), $('sheet')]) {
   box.addEventListener('pointerdown', e => { if (e.target.matches('input,button[data-n]')) pushHist(); });
   box.addEventListener('keydown', e => { if (e.target.matches('input')) pushHist(); });
@@ -1127,7 +1164,17 @@ for (const box of [$('insp'), $('sheet')]) {
   box.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (performance.now() - canvasUpT < 450) return;   // ignore the ghost click from a map tap that just opened this panel
-    if (b.id === 'del') { pushHist(); PL().marks = PL().marks.filter(m => m !== sel); sel = null; renderInsp(); recompute(); return; }
+    if (b.id === 'del') {
+      if (COARSE.matches && !b.classList.contains('armed')) {   // touch: a second, deliberate tap deletes
+        b.classList.add('armed');
+        b.querySelector('span').textContent = 'Tap again';
+        clearTimeout(b._t); b._t = setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.querySelector('span').textContent = 'Delete'; } }, 3000);
+        return;
+      }
+      pushHist(); const kind = KIND[sel.type]; PL().marks = PL().marks.filter(m => m !== sel); sel = null; renderInsp(); recompute();
+      toast(kind[0].toUpperCase() + kind.slice(1) + ' deleted'); return;
+    }
+    if (b.id === 'graph') { S.graph = !S.graph; save(); b.setAttribute('aria-pressed', S.graph); $('sheet').classList.toggle('graph', S.graph); updateProj(); keepVisible(); return; }
     if (b.id === 'done') { sel = null; renderInsp(); draw(); drawTrace(); return; }
     if (b.dataset.side) { pushHist(); sel.side = b.dataset.side; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); soon(); return; }
     if (b.id === 'match') {
@@ -1196,15 +1243,15 @@ cv.addEventListener('pointerdown', e => {
   ptrs.set(e.pointerId, local(e));
   if (ptrs.size === 2) { drag = null; startPinch(); drawSoon(); return; }
   if (ptrs.size > 2) return;
-  const [sx, sy] = local(e), [px, py] = sx2w(sx, sy), tol = 26 / S_();
+  const [sx, sy] = local(e), [px, py] = sx2w(sx, sy), tol = (e.pointerType === 'mouse' ? 26 : 40) / S_(), slop = e.pointerType === 'mouse' ? 3 : 10;
   if (!run) {
     let hit = null, hd = tol;
     for (const m of PL().marks) { const i = posAt(m.u * line.L), d = Math.hypot(line.x[i] - px, line.y[i] - py); if (d < hd) { hd = d; hit = m; } }
-    if (hit) { pushHist(); const was = sel; sel = hit; drag = { kind: 'mark', m: hit }; if (was !== hit) renderInsp(); else updateProj(); draw(); return; }
+    if (hit) { const was = sel; sel = hit; drag = { kind: 'mark', m: hit, x0: sx, y0: sy, slop }; if (was !== hit) renderInsp(); else updateProj(); draw(); return; }
     if (mode === 'line') {
       let ci = -1; hd = tol;
       for (let k = 0; k < PL().ctrl.length; k++) { const d = Math.hypot(PL().ctrl[k][0] - px, PL().ctrl[k][1] - py); if (d < hd) { hd = d; ci = k; } }
-      if (ci >= 0) { pushHist(); drag = { kind: 'ctrl', k: ci }; draw(); return; }
+      if (ci >= 0) { drag = { kind: 'ctrl', k: ci, x0: sx, y0: sy, slop }; draw(); return; }
     }
   }
   gest = { type: 'maybe', x0: sx, y0: sy, cx0: cam.cx, cy0: cam.cy };
@@ -1229,6 +1276,10 @@ cv.addEventListener('pointermove', e => {
     clampCam(); drawSoon(); return;
   }
   if (drag) {
+    if (drag.slop) {   // a tap that wobbles a few pixels shouldn't move anything
+      if (Math.hypot(sx - drag.x0, sy - drag.y0) < drag.slop) return;
+      drag.slop = 0; pushHist();
+    }
     const [px, py] = sx2w(sx, sy);
     if (drag.kind === 'ctrl') PL().ctrl[drag.k] = drag.k === 0 ? C.snapStart([px, py]) : [Math.max(BB[0], Math.min(BB[2], px)), Math.max(BB[1], Math.min(BB[3], py))];
     else { const r = C.nearestOnLine(line, px, py); drag.m.u = r.s / line.L; }
@@ -1611,7 +1662,9 @@ $('loadCode').addEventListener('click', () => {
 });
 
 // Read-only hooks for automated tests (e2e/app.spec.js).
-window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () => makeCode(), share: () => shareText(), sectors: () => C.sectors.slice(), pbSectors: () => S.sec[comboKey()] || null };
+window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () => makeCode(), share: () => shareText(), sectors: () => C.sectors.slice(), pbSectors: () => S.sec[comboKey()] || null,
+  marks: () => PL().marks.map(m => ({ type: m.type, u: m.u })), selected: () => sel && PL().marks.indexOf(sel),
+  markXY: k => { const m = PL().marks[k], i = posAt(m.u * line.L), r = cv.getBoundingClientRect(), [x, y] = w2s(line.x[i], line.y[i]); return { x: r.left + x, y: r.top + y }; } };
 // ---------- boot ----------
 function start(d) {
   load(d);

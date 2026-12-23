@@ -78,6 +78,40 @@ test('tapping the line in corner mode opens the corner editor with projected spe
   await expect(page.locator('#pL')).not.toHaveText('–');
 });
 
+test('phone corner editing: the marker stays above the sheet, a wobbly tap does not move it, delete needs two taps and can be undone', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'touch editor');
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await press(page, '[data-mode=corner]');
+  const p = await trackPoint(page, 0);                    // the start straight runs along the bottom of the map
+  await page.touchscreen.tap(p.x, p.y);
+  await expect(page.locator('#sheet')).toContainText('Arrive');
+  await page.waitForTimeout(300);
+  const sheetTop = (await page.locator('#sheet').boundingBox()).y;
+  let m = await page.evaluate(() => RLL_TEST.markXY(0));
+  expect(m.y).toBeLessThan(sheetTop - 12);                // the map scrolled so the marker isn't hidden under the sheet
+  // a tap that drifts a few pixels selects the marker without moving it
+  await press(page, '#done');
+  m = await page.evaluate(() => RLL_TEST.markXY(0));
+  const u0 = (await page.evaluate(() => RLL_TEST.marks()))[0].u;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await touch('touchStart', m.x + 6, m.y - 6); await touch('touchMove', m.x + 9, m.y - 4); await touch('touchEnd');
+  await expect(page.locator('#sheet')).toHaveClass(/on/);
+  expect((await page.evaluate(() => RLL_TEST.marks()))[0].u).toBe(u0);
+  // delete: the first tap only arms it (taps within 450 ms of a map touch are ignored as ghost clicks)
+  await page.waitForTimeout(500);
+  await press(page, '#del');
+  await expect(page.locator('#del')).toContainText('Tap again');
+  expect(await page.evaluate(() => RLL_TEST.marks().length)).toBe(1);
+  await press(page, '#del');
+  expect(await page.evaluate(() => RLL_TEST.marks().length)).toBe(0);
+  await expect(page.locator('#toast')).toContainText('Corner deleted');
+  await press(page, '#toastUndo');
+  expect(await page.evaluate(() => RLL_TEST.marks().length)).toBe(1);
+  expect(await errors()).toEqual([]);
+});
+
 test('a challenge code made in one browser loads as a ghost in another', async ({ browser }) => {
   test.skip(test.info().project.name === 'phone', 'clipboard flow is desktop-only in this test');
   const a = await browser.newContext(); await a.grantPermissions(['clipboard-read', 'clipboard-write']);
