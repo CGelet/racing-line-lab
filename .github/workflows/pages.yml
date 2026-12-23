@@ -6,6 +6,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:            # used by nightly.yml after a midnight merge
+    inputs:
+      ref:
+        description: Branch to build (a scheduled run would otherwise build the commit from before its merge)
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -21,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
