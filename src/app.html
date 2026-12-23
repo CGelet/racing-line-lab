@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b0e">
 <title>Racing line lab</title>
 <meta name="claude:search" content="A top-down motorsport strategy game: shape a racing line on one of three circuits, place brake, throttle and overtake markers, pick a car and downforce, then run a time trial or race three AI drivers over several laps with slipstream and passing. Projected speeds, a telemetry speed trace, medals and shareable challenge codes for racing a friend's ghost. Like a racing-line puzzle, a programmable time trial or a race engineer's strategy tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -129,7 +130,9 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
 @media(min-width:900px){#fsBtn{display:none}}
 .fsbar,.fsgraph{display:none}
 body.fs{overflow:hidden}
-.stage.fs{position:fixed;inset:0;z-index:60;border-radius:0;border:0;box-shadow:none}
+html{background:#090b0e}
+/* Safari tints its bars from the background colour of fixed elements at the screen edges: keep that dark (the map canvas covers it) */
+.stage.fs{position:fixed;inset:0;z-index:60;border-radius:0;border:0;box-shadow:none;background:#090b0e}
 .stage.fs .fsbar{display:flex;position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));gap:6px;align-items:stretch}
 .stage.fs.running .fsbar,.stage.fs #fsBtn{display:none}
 .fsbar button,.stage.fs .ctl .seg,.fsinfo,.fsgraph{background:rgba(12,14,17,.8);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.3)}
@@ -1203,7 +1206,7 @@ function setFS(on) {
   else { ctlHome.after.after(ctlHome.el); trHome.after.after(trHome.el); }
   $('fsGr').setAttribute('aria-pressed', !!S.fsGraph);
   resize(); fit(); renderInfo(); drawTrace();
-  if (!on) st.scrollIntoView({ block: 'nearest' });
+  if (!on) { st.scrollIntoView({ block: 'nearest' }); scrollBy(0, 1); requestAnimationFrame(() => scrollBy(0, -1)); }   // nudge so Safari re-reads the page colour for its bars
 }
 $('fsBtn').addEventListener('click', () => setFS(true));
 $('fsExit').addEventListener('click', () => setFS(false));
