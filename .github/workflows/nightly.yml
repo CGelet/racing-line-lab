@@ -1,0 +1,148 @@
+# Midnight release, every night at 00:00 Eastern time (EST in winter, EDT in summer).
+#  1. release: merges each open PR labelled "release-at-midnight" whose checks all passed, then redeploys Pages.
+#     Starts ~23:30 ET (GitHub often starts scheduled jobs late) and waits for midnight.
+#  2. topup: when fewer than 45 days of daily pro lines are stored ahead, computes the next 60 days, commits them
+#     to a branch and opens a PR for review (it is never merged automatically unless someone labels it).
+# The daily tracks themselves need nothing: each device picks today's track from its own clock at local midnight.
+# Run it by hand from the Actions tab: dry_run (default on) only reports what it would merge.
+# Needs: Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull
+# requests" (for the topup PR). Merges made with the workflow token don't trigger other workflows, so this file
+# deploys Pages itself, and runs the tests before opening the topup PR.
+name: Nightly release
+
+on:
+  schedule:
+    - cron: '30 4 * * *'   # 23:30 EST (winter)
+    - cron: '30 3 * * *'   # 23:30 EDT (summer)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only report what would be merged
+        type: boolean
+        default: true
+      topup:
+        description: Check the stored daily pro lines and top them up if needed
+        type: boolean
+        default: false
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+      merged: ${{ steps.merge.outputs.merged }}
+    steps:
+      - name: Is this the right run for tonight?
+        id: gate
+        run: |
+          off=$(TZ=America/New_York date +%z)
+          case "${{ github.event.schedule }}" in
+            '30 4 * * *') want=-0500 ;;
+            '30 3 * * *') want=-0400 ;;
+            *) want=$off ;;                       # manual run
+          esac
+          echo "Eastern time now: $(TZ=America/New_York date '+%F %T %Z'), offset $off, this trigger is for $want"
+          if [ "$off" = "$want" ]; then echo go=true >> "$GITHUB_OUTPUT"; else echo "Not tonight's trigger (daylight saving), skipping."; echo go=false >> "$GITHUB_OUTPUT"; fi
+      - name: Wait for midnight Eastern
+        if: steps.gate.outputs.go == 'true' && github.event_name == 'schedule'
+        run: |
+          if [ "$(TZ=America/New_York date +%H)" = "23" ]; then
+            s=$(( $(TZ=America/New_York date -d 'tomorrow 00:00:05' +%s) - $(date +%s) ))
+            echo "Sleeping ${s}s until 00:00 ET"; sleep "$s"
+          fi
+          echo "Releasing at $(TZ=America/New_York date '+%F %T %Z')"
+      - name: Merge PRs labelled release-at-midnight
+        id: merge
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          merged=false
+          for n in $(gh pr list --label release-at-midnight --state open --json number --jq '.[].number'); do
+            for i in 1 2 3 4 5; do                # GitHub computes mergeability lazily
+              m=$(gh pr view "$n" --json mergeable --jq .mergeable); [ "$m" != UNKNOWN ] && break; sleep 5
+            done
+            checks=$(gh pr view "$n" --json statusCheckRollup --jq '.statusCheckRollup | length')
+            bad=$(gh pr view "$n" --json statusCheckRollup --jq '[.statusCheckRollup[] | (.conclusion // .state) | select(. != "SUCCESS" and . != "SKIPPED" and . != "NEUTRAL")] | length')
+            echo "PR #$n: mergeable=$m checks=$checks not-passed=$bad"
+            if [ "$m" != MERGEABLE ] || [ "$checks" = 0 ] || [ "$bad" != 0 ]; then
+              echo "  not ready, left open"
+              [ "$DRY" = true ] || gh pr comment "$n" --body "Midnight release skipped this PR: mergeable=$m, $bad of $checks checks not passed. It stays labelled and will be tried again tomorrow night."
+              continue
+            fi
+            if [ "$DRY" = true ]; then echo "  dry run: would merge"; continue; fi
+            gh pr merge "$n" --merge && merged=true && gh pr comment "$n" --body "Released by the midnight workflow at $(TZ=America/New_York date '+%F %T %Z')." || echo "  merge failed"
+          done
+          echo "merged=$merged" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: release
+    if: needs.release.outputs.merged == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      ref: main
+
+  topup:
+    needs: release
+    if: needs.release.outputs.go == 'true' && (github.event_name == 'schedule' || inputs.topup)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main                               # after tonight's merges
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: How many days are stored ahead?
+        id: need
+        run: |
+          node -e "
+            const D = require('./src/daily-pro.js'), d = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
+            const today = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 23)) / 864e5) + 1;
+            const last = D.first + D.days.length - 1, ahead = last - today;
+            console.log('today #' + today + ', stored to #' + last + ', ' + ahead + ' days ahead');
+            require('fs').appendFileSync(process.env.GITHUB_OUTPUT, 'from=' + (last + 1) + '\nto=' + (last + 60) + '\nneed=' + (ahead < 45) + '\n');"
+          if gh pr list --state open --json headRefName --jq '.[].headRefName' | grep -q '^automation/daily-lines'; then
+            echo "A top-up PR is already open, not making another."; echo open=true >> "$GITHUB_OUTPUT"
+          fi
+      - name: Compute the next 60 days (two halves in parallel)
+        if: steps.need.outputs.need == 'true' && steps.need.outputs.open != 'true'
+        run: |
+          f=${{ steps.need.outputs.from }}; t=${{ steps.need.outputs.to }}; m=$(( (f + t) / 2 ))
+          node tools/daily-lines.js --from $f --to $m --out a.json > a.log 2>&1 & pa=$!
+          node tools/daily-lines.js --from $((m + 1)) --to $t --out b.json > b.log 2>&1 & pb=$!
+          wait $pa && wait $pb || { tail -20 a.log b.log; exit 1; }
+          node tools/daily-lines.js --merge a.json b.json && rm a.json b.json a.log b.log
+          npm test
+      - name: Commit to a branch and open a PR
+        if: steps.need.outputs.need == 'true' && steps.need.outputs.open != 'true'
+        run: |
+          b=automation/daily-lines-${{ steps.need.outputs.to }}
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$b" && git add src/daily-pro.js
+          git commit -m "Store daily pro lines through #${{ steps.need.outputs.to }}"
+          git push origin "$b"
+          gh pr create --head "$b" --title "Daily pro lines through #${{ steps.need.outputs.to }}" --body "Automated top-up from the nightly workflow: precomputed pro lines for Daily #${{ steps.need.outputs.from }} to #${{ steps.need.outputs.to }}. \`npm test\` passed in the workflow (PRs opened by the workflow token don't start CI on their own; close and reopen the PR to run it). Add the \`release-at-midnight\` label to have it merged at the next midnight, or merge by hand." \
+            || echo "::warning::Branch $b is pushed but the PR could not be opened. Enable Settings > Actions > General > Allow GitHub Actions to create and approve pull requests, or open it by hand."
