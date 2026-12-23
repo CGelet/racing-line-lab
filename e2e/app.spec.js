@@ -130,6 +130,27 @@ test('phone full screen: the map fills the screen with the tools on it, the spee
   expect(await errors()).toEqual([]);
 });
 
+test('phone line handles: dragging near a handle pans the map; a handle moves only after a tap picks it', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'touch editing');
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const swipe = async (x, y) => { await touch('touchStart', x, y); for (let s = 1; s <= 6; s++) await touch('touchMove', x + s * 8, y + s * 4); await touch('touchEnd'); };
+  const k = 5, before = await page.evaluate(() => RLL_TEST.ctrl());
+  let h = await page.evaluate(k => RLL_TEST.ctrlXY(k), k);
+  await swipe(h.x + 4, h.y + 3);                                   // right on the handle, but not picked: pans
+  expect(await page.evaluate(() => RLL_TEST.ctrl())).toBe(before);
+  await page.locator('#zFit').tap(); await page.waitForTimeout(300);
+  h = await page.evaluate(k => RLL_TEST.ctrlXY(k), k);
+  await page.touchscreen.tap(h.x, h.y); await page.waitForTimeout(400);   // pick it
+  await swipe(h.x, h.y);                                           // now it drags
+  const after = JSON.parse(await page.evaluate(() => RLL_TEST.ctrl())), was = JSON.parse(before);
+  expect(Math.hypot(after[k][0] - was[k][0], after[k][1] - was[k][1])).toBeGreaterThan(5);
+  after.forEach((p, j) => { if (j !== k) expect(p).toEqual(was[j]); });
+  expect(await errors()).toEqual([]);
+});
+
 test('a challenge code made in one browser loads as a ghost in another', async ({ browser }) => {
   test.skip(test.info().project.name === 'phone', 'clipboard flow is desktop-only in this test');
   const a = await browser.newContext(); await a.grantPermissions(['clipboard-read', 'clipboard-write']);

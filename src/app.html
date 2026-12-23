@@ -86,7 +86,7 @@ claude-share{--claude-radius:10px}
     <p class="lead">Plan the perfect lap, then let the physics drive it.</p>
     <div class="igrid">
       <div class="itile" style="--i:0"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M10 58 Q40 58 110 14" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><path d="M10 58 Q60 58 110 14" fill="none" stroke="#2fd07a" stroke-width="2.4" stroke-linecap="round"><animate attributeName="d" dur="3s" repeatCount="indefinite" values="M10 58 Q60 58 110 14;M10 58 Q34 28 110 14;M10 58 Q60 58 110 14" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></path>
-<circle r="4.2" fill="#fff" stroke="#111" stroke-width="1.6" cx="60" cy="47"><animate attributeName="cx" dur="3s" repeatCount="indefinite" values="60;47;60" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/><animate attributeName="cy" dur="3s" repeatCount="indefinite" values="47;32;47" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></circle></svg><b>Shape your line</b><span>Drag the white handles. Wider corners carry more speed.</span></div>
+<circle r="4.2" fill="#fff" stroke="#111" stroke-width="1.6" cx="60" cy="47"><animate attributeName="cx" dur="3s" repeatCount="indefinite" values="60;47;60" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/><animate attributeName="cy" dur="3s" repeatCount="indefinite" values="47;32;47" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></circle></svg><b>Shape your line</b><span>Drag the white handles (on a phone, tap one, then drag). Wider corners carry more speed.</span></div>
       <div class="itile" style="--i:1"><svg viewBox="0 0 120 70" aria-hidden="true"><path id="ip2" d="M6 56 H62 Q100 56 100 18 V4" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g transform="translate(46 56)"><circle r="6" fill="#ff4040"/><text y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">B</text></g>
 <g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" rotate="auto" keyPoints="0;.36;.55;.8;1" keyTimes="0;.25;.6;.8;1" calcMode="linear" path="M6 56 H62 Q100 56 100 18 V4"/></g></svg><b>+ Corner: brake</b><span>Tap where to brake and set the corner speed.</span></div>
       <div class="itile" style="--i:2"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M6 40 H114" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g transform="translate(30 40)"><circle r="6" fill="#3aa0ff"/><text y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">T</text></g>
@@ -422,7 +422,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
   <div class="card help">
     <h2>How it works</h2>
     <ul>
-      <li><b>Line:</b> drag the white handles to shape your racing line. Wider corners let you carry more speed.</li>
+      <li><b>Line:</b> drag the white handles to shape your racing line. On a phone, tap a handle to pick it (yellow ring), then drag it; dragging anywhere else moves the map. Wider corners let you carry more speed.</li>
       <li><b>+ Corner:</b> tap the line where you want to brake. The editor shows your speed arriving, your target, the corner's limit and your exit speed, and can find a brake point that works.</li>
       <li><b>+ Throttle:</b> caps engine power until the next corner marker. It limits acceleration, not speed. Only a corner marker uses the brakes.</li>
       <li><b>+ Pass (races):</b> if a car is close ahead when you reach this marker, you dive to the inside (or around the outside) and brake later by the amount you choose. Too late and you'll slide wide.</li>
@@ -900,7 +900,7 @@ function draw() {
   if (showTags && !run) drawTags();
   if (!run) drawMarks();
   if (!run && mode === 'line') {   // start handle: slides across the start line
-    const c = C.center, nx = -c.ty[0], ny = c.tx[0], R = C.W / 2 - 1, p = PL().ctrl[0], on = drag && drag.kind === 'ctrl' && drag.k === 0;
+    const c = C.center, nx = -c.ty[0], ny = c.tx[0], R = C.W / 2 - 1, p = PL().ctrl[0], on = drag && drag.kind === 'ctrl' && drag.k === 0 || hsel === 0;
     ctx.strokeStyle = 'rgba(255,212,0,.9)'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]);
     ctx.beginPath(); ctx.moveTo(wx(c.x[0] - nx * R), wy(c.y[0] - ny * R)); ctx.lineTo(wx(c.x[0] + nx * R), wy(c.y[0] + ny * R)); ctx.stroke(); ctx.setLineDash([]);
     const x = wx(p[0]), y = wy(p[1]), ang = Math.atan2(ny, nx), sc = on ? 1.15 : 1;
@@ -911,8 +911,9 @@ function draw() {
     ctx.restore();
   }
   if (!run) for (let k = 1; k < PL().ctrl.length; k++) {
-    const x = wx(PL().ctrl[k][0]), y = wy(PL().ctrl[k][1]), on = drag && drag.kind === 'ctrl' && drag.k === k;
+    const x = wx(PL().ctrl[k][0]), y = wy(PL().ctrl[k][1]), on = drag && drag.kind === 'ctrl' && drag.k === k || hsel === k;
     if (mode === 'line') {
+      if (hsel === k) { ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2.5; ctx.stroke(); }
       ctx.beginPath(); ctx.arc(x, y, on ? 10 : 7, 0, 7); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
       ctx.beginPath(); ctx.arc(x, y, on ? 8.5 : 5.8, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
       ctx.beginPath(); ctx.arc(x, y, on ? 3.5 : 2.2, 0, 7); ctx.fillStyle = '#15171a'; ctx.fill();
@@ -1119,7 +1120,7 @@ function medalBar() {
   $('mfill').style.width = b ? mpos(b) + '%' : '0';
 }
 const HINT = {
-  line: ['Edit line', 'Drag the white handles to reshape your line. The handle on the start line slides across the track. Tap a marker to edit it. Tags on the track show your projected speed at each braking point and apex.'],
+  line: ['Edit line', 'Drag the white handles to reshape your line (on a touch screen, tap a handle first, then drag it). The handle on the start line slides across the track. Tap a marker to edit it. Tags on the track show your projected speed at each braking point and apex.'],
   corner: ['Place corner markers', 'Tap the line just before a corner. The marker starts just under that corner\'s speed limit, and you can fine-tune it here.'],
   thr: ['Place throttle markers', 'Tap the line to cap engine power from that point until the next corner marker.'],
   pass: ['Place pass markers', 'Tap the line about 100 m before a braking zone. In a race, if a car is close ahead there, you\'ll attack: move inside or outside and brake later.']
@@ -1193,7 +1194,7 @@ function setVal(id, v) {
   soon();
 }
 // ---------- full-screen map ----------
-let FS = false;
+let FS = false, hsel = -1;   // hsel: the line handle picked on a touch screen
 const ctlHome = { el: document.querySelector('.ctl'), after: $('chal') }, trHome = { el: $('trace'), after: $('trace').previousElementSibling };
 function setFS(on) {
   FS = on; const st = $('stage');
@@ -1271,7 +1272,7 @@ function renderSetup() {
 function snapAll() { const cur = S.track; for (const t in C.TRACKS) { const p = S.plans[tKey(t)]; if (!p || !p.ctrl) continue; C.setTrack(t); p.ctrl[0] = C.snapStart(p.ctrl[0]); delete p.snap; } C.setTrack(cur); }
 function switchTrack(id) {
   if (run) stopRun();
-  S.track = C.setTrack(id); if (S.track === 'daily') dailyPro(); bounds(); buildScene(); MM = null; sel = null; hist = []; probe = null; ghost = null;
+  S.track = C.setTrack(id); if (S.track === 'daily') dailyPro(); bounds(); buildScene(); MM = null; sel = null; hsel = -1; hist = []; probe = null; ghost = null;
   if (challenge && challenge.track !== S.track) clearChallenge();
   fit(); renderSetup(); renderInsp(); resize(); recompute();
 }
@@ -1303,15 +1304,25 @@ cv.addEventListener('pointerdown', e => {
   ptrs.set(e.pointerId, local(e));
   if (ptrs.size === 2) { drag = null; startPinch(); drawSoon(); return; }
   if (ptrs.size > 2) return;
-  const [sx, sy] = local(e), [px, py] = sx2w(sx, sy), tol = (e.pointerType === 'mouse' ? 26 : 40) / S_(), slop = e.pointerType === 'mouse' ? 3 : 10;
+  // Hit zones in screen pixels, so they don't grow relative to the track when you zoom out. Only a touch on the dot
+  // itself grabs it; a touch a little further from a marker selects it on a tap but pans the map if you drag.
+  const [sx, sy] = local(e), [px, py] = sx2w(sx, sy), touch = e.pointerType !== 'mouse', slop = touch ? 10 : 3;
+  // On touch screens nothing moves until it has been picked: the first tap picks a marker or handle, and dragging
+  // something that isn't picked pans the map. Zoomed out, the handles sit a finger-width apart, so grabbing whatever
+  // was nearest turned most pans into accidental edits. A picked item is easier to grab again (bigger zone).
+  const HIT = touch ? { mark: 32, ctrl: 22, picked: 30 } : { mark: 22, ctrl: 14, picked: 14 };
   if (!run) {
-    let hit = null, hd = tol;
-    for (const m of PL().marks) { const i = posAt(m.u * line.L), d = Math.hypot(line.x[i] - px, line.y[i] - py); if (d < hd) { hd = d; hit = m; } }
-    if (hit) { const was = sel; sel = hit; drag = { kind: 'mark', m: hit, x0: sx, y0: sy, slop }; if (was !== hit) renderInsp(); else updateProj(); draw(); return; }
-    if (mode === 'line') {
-      let ci = -1; hd = tol;
-      for (let k = 0; k < PL().ctrl.length; k++) { const d = Math.hypot(PL().ctrl[k][0] - px, PL().ctrl[k][1] - py); if (d < hd) { hd = d; ci = k; } }
-      if (ci >= 0) { drag = { kind: 'ctrl', k: ci, x0: sx, y0: sy, slop }; draw(); return; }
+    let hit = null, hd = (touch && sel ? Math.max(HIT.mark, HIT.picked) : HIT.mark) / S_();
+    for (const m of PL().marks) { const i = posAt(m.u * line.L), d = Math.hypot(line.x[i] - px, line.y[i] - py), lim = touch && m !== sel ? HIT.mark / S_() : hd; if (d < Math.min(hd, lim)) { hd = d; hit = m; } }
+    let ci = -1, cd = 1e9;
+    if (mode === 'line') for (let k = 0; k < PL().ctrl.length; k++) { const d = Math.hypot(PL().ctrl[k][0] - px, PL().ctrl[k][1] - py), lim = (k === hsel ? HIT.picked : HIT.ctrl) / S_(); if (d < lim && d < cd) { cd = d; ci = k; } }
+    const picked = it => !touch || (it.kind === 'mark' ? it.m === sel : it.k === hsel);
+    const it = hit && (ci < 0 || hd <= cd) ? { kind: 'mark', m: hit } : ci >= 0 ? { kind: 'ctrl', k: ci } : null;
+    if (it) {
+      const base = { x0: sx, y0: sy, slop, cx0: cam.cx, cy0: cam.cy, pickOnly: !picked(it), touch };
+      if (it.kind === 'mark') { const i = posAt(hit.u * line.L); drag = { ...it, ...base, ox: line.x[i] - px, oy: line.y[i] - py }; if (!touch) pick(hit); }
+      else { drag = { ...it, ...base }; if (!touch) draw(); }
+      return;
     }
   }
   gest = { type: 'maybe', x0: sx, y0: sy, cx0: cam.cx, cy0: cam.cy };
@@ -1338,11 +1349,12 @@ cv.addEventListener('pointermove', e => {
   if (drag) {
     if (drag.slop) {   // a tap that wobbles a few pixels shouldn't move anything
       if (Math.hypot(sx - drag.x0, sy - drag.y0) < drag.slop) return;
+      if (drag.pickOnly) { gest = { type: 'pan', x0: drag.x0, y0: drag.y0, cx0: drag.cx0, cy0: drag.cy0 }; drag = null; return; }   // not picked yet: that's a pan
       drag.slop = 0; pushHist();
     }
     const [px, py] = sx2w(sx, sy);
     if (drag.kind === 'ctrl') PL().ctrl[drag.k] = drag.k === 0 ? C.snapStart([px, py]) : [Math.max(BB[0], Math.min(BB[2], px)), Math.max(BB[1], Math.min(BB[3], py))];
-    else { const r = C.nearestOnLine(line, px, py); drag.m.u = r.s / line.L; }
+    else drag.m.u = slideOnLine(drag.m.u * line.L, px + drag.ox, py + drag.oy) / line.L;
     soon(); return;
   }
   if (gest && (gest.type === 'maybe' || gest.type === 'pan')) {
@@ -1352,6 +1364,14 @@ cv.addEventListener('pointermove', e => {
   }
 });
 cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && probe && !probe.held) { probe = null; drawSoon(); drawTrace(); } });
+// The point on the line nearest (px, py), searching only within 60 m either side of s0, so a dragged marker slides
+// along its own stretch of line and never jumps across to a neighbouring part of the track.
+function pick(m) { const was = sel; sel = m; if (was !== m) renderInsp(); else updateProj(); draw(); }
+function slideOnLine(s0, px, py) {
+  const n = line.n, i0 = Math.round(s0 / line.ds), w = Math.round(60 / line.ds); let best = 1e18, bi = i0;
+  for (let k = -w; k <= w; k++) { const i = ((i0 + k) % n + n) % n, d = (line.x[i] - px) ** 2 + (line.y[i] - py) ** 2; if (d < best) { best = d; bi = i; } }
+  return Math.min(line.L - 0.01, bi * line.ds);
+}
 function tap(sx, sy) {
   const now = performance.now();
   if (lastTap && now - lastTap.t < 320 && Math.hypot(sx - lastTap.x, sy - lastTap.y) < 30) { lastTap = null; cam.z > ZMAX * 0.7 ? fit() : zoomAt(sx, sy, 2.2); return; }
@@ -1367,6 +1387,7 @@ function tap(sx, sy) {
       PL().marks.push(m); sel = m; renderInsp(); recompute(); return;
     }
   }
+  if (hsel >= 0) { hsel = -1; draw(); }
   if (sel) { sel = null; renderInsp(); draw(); drawTrace(); }
 }
 function up(e) {
@@ -1374,7 +1395,11 @@ function up(e) {
   canvasUpT = performance.now();
   ptrs.delete(e.pointerId);
   if (gest && gest.type === 'pinch') { gest = ptrs.size === 0 ? null : { type: 'done' }; return; }
-  if (drag) { drag = null; soon(); return; }
+  if (drag) {
+    if (drag.slop && drag.kind === 'mark') { hsel = -1; pick(drag.m); }                       // a tap picks it
+    else if (drag.slop && drag.kind === 'ctrl' && drag.touch) { hsel = drag.k; if (sel) { sel = null; renderInsp(); } draw(); }
+    drag = null; soon(); return;
+  }
   if (gest && gest.type === 'maybe' && e.type === 'pointerup') { const [sx, sy] = local(e); tap(sx, sy); }
   if (ptrs.size === 0) gest = null;
 }
@@ -1402,7 +1427,7 @@ tr.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && prob
 
 // ---------- toolbar ----------
 document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
-  mode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  mode = b.dataset.mode; hsel = -1; document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
   renderInsp(); draw();
 }));
 document.querySelectorAll('[data-spd]').forEach(b => b.addEventListener('click', () => {
@@ -1723,7 +1748,7 @@ $('loadCode').addEventListener('click', () => {
 
 // Read-only hooks for automated tests (e2e/app.spec.js).
 window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () => makeCode(), share: () => shareText(), sectors: () => C.sectors.slice(), pbSectors: () => S.sec[comboKey()] || null,
-  marks: () => PL().marks.map(m => ({ type: m.type, u: m.u })), selected: () => sel && PL().marks.indexOf(sel),
+  marks: () => PL().marks.map(m => ({ type: m.type, u: m.u })), ctrl: () => JSON.stringify(PL().ctrl), ctrlXY: k => { const r = cv.getBoundingClientRect(), [x, y] = w2s(PL().ctrl[k][0], PL().ctrl[k][1]); return { x: r.left + x, y: r.top + y }; }, selected: () => sel && PL().marks.indexOf(sel),
   markXY: k => { const m = PL().marks[k], i = posAt(m.u * line.L), r = cv.getBoundingClientRect(), [x, y] = w2s(line.x[i], line.y[i]); return { x: r.left + x, y: r.top + y }; } };
 // ---------- boot ----------
 function start(d) {
