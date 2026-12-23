@@ -84,3 +84,26 @@ create function rank_of(d int, c text, p uuid) returns table (rank bigint, of_n 
 $$;
 revoke execute on function rate_hit(text, bigint), best_run(jsonb), rank_of(int, text, uuid) from public, anon, authenticated;
 grant execute on function rank_of(int, text, uuid) to anon;   -- the game asks "my rank" with its own random id
+
+-- Feedback from the in-game form. The browser can only insert, through send_feedback; nobody can read it with the anon key.
+create table feedback (
+  id         bigint generated always as identity primary key,
+  kind       text not null check (kind in ('bug','idea','other')),
+  message    text not null check (char_length(message) between 10 and 1000),
+  name       text check (char_length(name) <= 18),
+  plan       text check (char_length(plan) <= 8192),    -- optional, only if the player ticks "attach my plan"
+  context    jsonb not null,                            -- { core, screen, track, car, viewport, browser }
+  issue      int,                                       -- GitHub issue it was collected into
+  created_at timestamptz not null default now()
+);
+alter table feedback enable row level security;
+create index feedback_new on feedback (created_at) where issue is null;
+-- Rate limiting needs the request's IP, so the in-game form posts to a tiny "feedback" Edge Function that
+-- computes the daily-salted key (as submit does) and then calls this with the service role.
+create function send_feedback(f jsonb, k text) returns void language plpgsql security definer as $$
+begin
+  if rate_hit('fb:' || k, extract(epoch from now())::bigint / 3600) > 5 then raise exception 'rate limited'; end if;
+  insert into feedback (kind, message, name, plan, context)
+  values (f->>'kind', f->>'message', nullif(f->>'name', ''), nullif(f->>'plan', ''), coalesce(f->'context', '{}'::jsonb));
+end $$;
+revoke execute on function send_feedback(jsonb, text) from public, anon, authenticated;

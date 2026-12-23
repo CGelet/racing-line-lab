@@ -8,6 +8,12 @@ Status: design only. Nothing here is deployed or wired into CI. No Cloudflare or
 - **Homelab-agnostic (Colton, 2026-12-23).** Nothing runs on, or connects to, Colton's home network: no self-hosting, no Cloudflare Tunnel, no database at home. Everything is Cloudflare + Supabase + GitHub, so it keeps working whoever maintains it.
 - **Truly externally hosted under its own domain**, not `cgelet.github.io/racing-line-lab`.
 - **Free to run.** The only cost is the domain (about $10–15 a year).
+- **Instant checking (design A), decided 2026-12-23.** Every posted run is re-run by the Edge Function before it reaches the board; the nightly job re-checks everything as a safety net.
+- **One global release: 00:00 America/New_York for everyone, decided 2026-12-23.** Same moment as `nightly.yml`'s midnight release.
+- **No monetisation.** No ads, donations or paid extras; the privacy statement stays as written.
+- **Release cadence unchanged:** merges to main still ship at once (Cloudflare Pages builds every push), and labelled PRs still ship at midnight.
+- **CI runs only the tests that cover changed files** (see "Actions minutes").
+- **A feedback page** in the game, stored in the same Supabase project (see "Feedback").
 - **Built for a large public audience.** The repo goes private. The game's code still ships to every browser, so secrecy isn't the protection; the server re-running every plan is.
 
 ## The pieces
@@ -43,7 +49,7 @@ Measured on dev-vm (Node 22, deterministic core), in ms per check:
 | Build the player's line | 5.7 | 19 | 45 | no |
 | Simulate the lap | 8.2 | 20 | 48 | no |
 
-## When runs are checked: instant or nightly (open question 1)
+## When runs are checked: instant (chosen) or nightly
 
 Both are free. They differ in what the board shows during the day.
 
@@ -74,7 +80,7 @@ Today every device generates the daily from its own date, so anyone can generate
 
 - The nightly workflow generates the track for day N+1 from `RLL_DAILY_SECRET` (a GitHub secret), computes its pro line (~16 s), and writes both to the `days` table with `opens_at`.
 - The `today_track` view only returns rows whose `opens_at` has passed, so tomorrow's track isn't readable anywhere public.
-- **One global release time.** With a server-held track, "local midnight" would let anyone in a time zone east of you play first, or move their clock to UTC+14. So the daily opens for everyone at **00:00 America/New_York**, the same moment `nightly.yml` releases updates, and each board closes 24 hours later. This changes today's behaviour (each device switches at its own local midnight). Open question 2.
+- **One global release time.** With a server-held track, "local midnight" would let anyone in a time zone east of you play first, or move their clock to UTC+14. So the daily opens for everyone at **00:00 America/New_York**, the same moment `nightly.yml` releases updates, and each board closes 24 hours later. This changes today's behaviour (each device switches at its own local midnight). Decided: global midnight Eastern.
 - Offline, or if Supabase is unreachable: the game uses the built-in generator (as now), marks the run "practice", and doesn't offer posting.
 
 ## API (all through Supabase)
@@ -111,9 +117,20 @@ Submit body: `{ day, car, aero, fmt: "RLL2", code, core, claimed: { time, splits
 - **Names:** 18 characters at most, letters, digits, spaces and `-_.`. If free-text names are chosen, a small word filter plus an admin delete (SQL in the Supabase dashboard is enough).
 - **Not prevented:** someone using an optimiser to find a near-perfect plan. It's still a legal plan in a planning game. Hiding tomorrow's track stops pre-solving.
 
+## Feedback
+
+A **Feedback** screen in the game (from the menu and the Help page), stored in the same Supabase project.
+
+- **Form:** a type (Bug / Idea / Other), a message (10–1,000 characters), and an optional "attach my current plan" tick that adds the plan code, so a bug can be replayed exactly. An optional name; no email field (nothing to protect, and players who want a reply can leave a nickname).
+- **Sent automatically with it:** game version (core hash), the screen it came from, track/car, screen size and browser name. No IP, no account.
+- **Storage:** a `feedback` table with RLS. The browser can **insert only** (it can never read anyone's feedback) through a `send_feedback` function that checks lengths and rate-limits (5 an hour per client, same daily-salted key as runs). A hidden honeypot field drops simple spam bots.
+- **Reading it:** the nightly job collects the day's new feedback into **one GitHub issue** in the (private) repo, labelled `feedback`, with a link per item to replay an attached plan; Colton can also browse the table in the Supabase dashboard. Bugs can then go straight into the normal `claude/` branch → PR flow.
+- **Retention:** feedback is deleted after 180 days, or when its issue is closed, whichever comes later.
+- **Before Supabase exists:** the screen can be built and shown with a "coming soon" note, or left out until phase 2. Not via GitHub issues directly: once the repo is private, players can't open them.
+
 ## Privacy statement (for the help page)
 
-> Posting a daily lap stores the name you enter, your plan, your time and a random ID made by your browser. Your IP address is never stored; a scrambled one-day key is kept for two days to stop spam. Runs are deleted after 90 days.
+> Posting a daily lap stores the name you enter, your plan, your time and a random ID made by your browser. Feedback stores what you write, the game version and your browser and screen size, plus your plan if you choose to attach it. Your IP address is never stored; a scrambled one-day key is kept for two days to stop spam. Runs are deleted after 90 days and feedback after 180.
 
 ## Prerequisites in the code (before the leaderboard)
 
@@ -128,7 +145,12 @@ Submit body: `{ day, car, aero, fmt: "RLL2", code, core, claimed: { time, splits
 
 Private repos get 2,000 free minutes a month, and **macOS runners count 10×**. Today every push runs CI (~4 min) and Determinism (3 Linux jobs plus a ~5 min macOS job, so ~60 billed minutes). That would run out in about 30 pushes.
 
-- Run `determinism.yml` only on PRs that touch `src/core.js` or `tests/fingerprint.js`, plus weekly, with the macOS job only on those PRs and weekly.
+- **Only test what changed** (decided). A small first job looks at the changed files and the heavy jobs run only when their inputs changed; skipped jobs count as passed, so the midnight release still sees green checks:
+  - unit tests: `src/core.js`, `src/daily-pro.js`, `tests/**`, `tools/**`
+  - build + browser tests: `src/**`, `e2e/**`, `scripts/**`, `playwright.config.js`, `package*.json`
+  - every-browser determinism (macOS included): `src/core.js`, `src/daily-pro.js`, `tests/fingerprint.js`, `tools/*fingerprint*`, `e2e/determinism.spec.js`, plus once a week
+  - any workflow file changed → everything runs
+  - the deploy itself still runs `npm test` before publishing
 - `nightly.yml`: a few minutes a night (A), or about 10 minutes at 10,000 runs a day (B). The hourly top-20 check for B would add about 60–90 minutes a month.
 - Pro-line top-ups go away with the server-held seed (the nightly job makes one pro line a night, ~16 s).
 - Cloudflare Pages builds the site itself, so the GitHub Pages deploy workflow is retired.
@@ -169,15 +191,13 @@ Each phase works on its own. Stop after any phase.
    - `RLL_SECRET` and `RLL_DAILY_SECRET`: two different random strings, for example from `openssl rand -hex 32` on your own machine
 5. Tell Claude. Claude opens the PR that adds the deploy workflow, the schema and (for A) the function. The first deploy runs from Actions, and no secret ever reaches dev-vm.
 
-**Phase 3: switch on** (Claude, after a preview): the "Post to leaderboard" button, the board screen, the server-held daily, and the privacy line in Help.
+**Phase 3: switch on** (Claude, after a preview): the "Post to leaderboard" button, the board screen, the Feedback screen, the server-held daily, and the privacy line in Help.
 
 ## Open questions for Colton
 
-1. **Checking:** instant (A, recommended) or nightly with claimed times shown during the day (B)? Both are free.
-2. **Global release time:** everyone gets the new daily at 00:00 Eastern (recommended, and required for fairness once the track is server-held), or keep local midnight?
-3. **Domain:** which name?
-4. **Names:** free-text nicknames with a filter, or generated names like "Driver 4821"?
-5. **Boards:** one per day per car (recommended), or all cars mixed?
-6. **Scope:** daily only (recommended), or built-in tracks too?
-7. **Posting:** a "Post to leaderboard" button (recommended), or automatic?
-8. **Retention:** 90 days?
+1. **Domain:** which name?
+2. **Names:** free-text nicknames with a filter, or generated names like "Driver 4821"?
+3. **Boards:** one per day per car (recommended), or all cars mixed?
+4. **Scope:** daily only (recommended), or built-in tracks too?
+5. **Posting:** a "Post to leaderboard" button (recommended), or automatic?
+6. **Retention:** 90 days?
