@@ -164,6 +164,80 @@ const CORE = (() => {
     turns.forEach((t, j) => { t.n = j + 1; t.s = t.i * c.ds; });
     return turns;
   }
+  // ---------- daily tracks ----------
+  // Daily #n is generated from n alone, so every player gets the same track with no server:
+  // a seeded star-shaped polygon (never crosses itself) has its corners rounded with arcs of random radius,
+  // then handles go at the arc ends and along the straights. Candidates that are too tight, too close to
+  // themselves, too long or short, or lack a start straight are rejected and the next seed is tried.
+  // Handles are whole metres, so small floating-point differences between browsers can't change the track.
+  function seeded(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function dailyCandidate(seed) {
+    const r = seeded(seed), K = 9 + Math.floor(r() * 6), Lt = 1350 + r() * 650, stretch = 1 + r() * 0.6;
+    const P = [];
+    // some corners are pulled deep toward the middle: those make the hairpins and esses
+    for (let i = 0; i < K; i++) { const a = (i + 0.15 + r() * 0.7) / K * 2 * Math.PI, rad = r() < 0.32 ? 0.22 + r() * 0.25 : 0.68 + r() * 0.32; P.push([Math.cos(a) * rad * stretch, Math.sin(a) * rad]); }
+    const m = P.length, len = i => Math.hypot(P[(i + 1) % m][0] - P[i][0], P[(i + 1) % m][1] - P[i][1]);
+    let per = 0; for (let i = 0; i < m; i++) per += len(i);
+    for (const p of P) { p[0] *= Lt * 1.06 / per; p[1] *= Lt * 1.06 / per; }
+    const E = P.map((_, i) => len(i));
+    const fil = P.map((V, i) => {
+      const ip = (i - 1 + m) % m, A = P[ip], B = P[(i + 1) % m];
+      const a = [(V[0] - A[0]) / E[ip], (V[1] - A[1]) / E[ip]], b = [(B[0] - V[0]) / E[i], (B[1] - V[1]) / E[i]];
+      const phi = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1]))), turn = a[0] * b[1] - a[1] * b[0] > 0 ? 1 : -1;
+      const q = r(), R = Math.min(13 + q * q * 75, 0.45 * Math.min(E[ip], E[i]) / Math.max(1e-6, Math.tan(phi / 2)));
+      return { V, a, b, phi, turn, R, t: R * Math.tan(phi / 2) };
+    });
+    const out = [], straights = [];
+    fil.forEach((f, i) => {
+      const { V, a, b, phi, turn, R, t } = f, T1 = [V[0] - a[0] * t, V[1] - a[1] * t];
+      const O = [T1[0] - a[1] * turn * R, T1[1] + a[0] * turn * R], s0 = Math.atan2(T1[1] - O[1], T1[0] - O[0]), segs = Math.max(2, Math.ceil(phi / 0.9));
+      for (let k = 0; k <= segs; k++) { const th = s0 + turn * phi * k / segs; out.push([O[0] + Math.cos(th) * R, O[1] + Math.sin(th) * R]); }
+      const nx = fil[(i + 1) % m], A = [V[0] + b[0] * t, V[1] + b[1] * t], B = [nx.V[0] - nx.a[0] * nx.t, nx.V[1] - nx.a[1] * nx.t];
+      const sl = Math.hypot(B[0] - A[0], B[1] - A[1]), pieces = Math.max(1, Math.round(sl / 100));
+      straights.push({ A, B, sl, at: out.length });
+      for (let k = 1; k < pieces; k++) out.push([A[0] + (B[0] - A[0]) * k / pieces, A[1] + (B[1] - A[1]) * k / pieces]);
+    });
+    // start line 35% along the longest straight; turn the map so it runs left to right along the bottom
+    const st = straights.reduce((p, q) => q.sl > p.sl ? q : p), S0 = [st.A[0] + (st.B[0] - st.A[0]) * 0.35, st.A[1] + (st.B[1] - st.A[1]) * 0.35];
+    const th = -Math.atan2(st.B[1] - st.A[1], st.B[0] - st.A[0]), co = Math.cos(th), si = Math.sin(th);
+    let pts = out.map(p => [(p[0] - S0[0]) * co - (p[1] - S0[1]) * si, (p[0] - S0[0]) * si + (p[1] - S0[1]) * co]);
+    let cy = 0; for (const p of pts) cy += p[1];
+    if (cy > 0) pts = pts.map(p => [p[0], -p[1]]);
+    // the start point is handle 0; handles on the start straight after it follow, then the rest in order
+    let j = st.at; while (j < pts.length && j < st.at + 3 && pts[j][0] <= 0) j++;
+    pts = [[0, 0], ...pts.slice(j), ...pts.slice(0, j)].filter((p, i) => i === 0 || Math.hypot(p[0], p[1]) > 25);
+    const kept = [pts[0]];        // handles a few metres apart (nearly straight corners) are just clutter to drag
+    for (const p of pts.slice(1)) { const l = kept[kept.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= 20) kept.push(p); }
+    pts = kept;
+    let x0 = 1e9, y0 = 1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); }
+    return { pts: pts.map(p => [Math.round(p[0] - x0 + 40), Math.round(p[1] - y0 + 20)]), width: r() < 0.5 ? 13 : 14 };
+  }
+  function dailyCheck(t) {
+    const c = sampleClosed(t.pts, DS), n = c.n;
+    let kmax = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < n; i++) { kmax = Math.max(kmax, Math.abs(c.k[i])); x0 = Math.min(x0, c.x[i]); x1 = Math.max(x1, c.x[i]); y0 = Math.min(y0, c.y[i]); y1 = Math.max(y1, c.y[i]); }
+    if (c.L < 1250 || c.L > 2150 || kmax > 1 / 14) return null;
+    const asp = (x1 - x0) / (y1 - y0); if (asp < 0.8 || asp > 2) return null;
+    let a = 0; while (a < n && Math.abs(c.k[n - 1 - a]) < 1 / 300) a++;
+    let b = 0; while (b < n && Math.abs(c.k[b]) < 1 / 300) b++;
+    if (a * c.ds < 70 || b * c.ds < 70) return null;                    // room for the grid, pit lane and grandstand
+    const sep = Math.round(150 / c.ds);                                  // parts of the track 150 m apart stay 55 m apart
+    for (let i = 0; i < n; i += 3) for (let j = i + sep; j < n; j += 3) if (n - (j - i) >= sep && Math.hypot(c.x[i] - c.x[j], c.y[i] - c.y[j]) < 55) return null;
+    const T = findTurns(c), slow = T.filter(t => t.r < 38).length;     // at least two proper slow corners
+    return T.length >= 6 && T.length <= 12 && slow >= 2 ? { L: c.L, turns: T.length } : null;
+  }
+  // try: the candidate that passed (stored with the precomputed pro lines, so a known day needs no search)
+  function dailyTrack(n, hint) {
+    const seedOf = k => Math.imul(n, 0x9E3779B1) ^ Math.imul(k + 1, 0x85EBCA77);
+    const tries = hint != null ? [hint] : [];
+    for (let k = 0; k < 400; k++) tries.push(k);
+    for (const k of tries) {
+      const t = dailyCandidate(seedOf(k)), ok = dailyCheck(t);
+      if (ok) return { name: `Daily #${n}`, blurb: `A new circuit every day at midnight. Today: ${ok.turns} turns`, width: t.width, pts: t.pts, day: n, try: k };
+    }
+    return null;
+  }
+
   function setTrack(id) {
     const t = typeof id === 'object' ? id : TRACKS[id] || TRACKS.ardena;
     trackId = typeof id === 'object' ? 'custom' : (TRACKS[id] ? id : 'ardena');
@@ -172,7 +246,15 @@ const CORE = (() => {
     api.center = center; api.W = W; api.TRACK = TRACK; api.trackId = trackId; api.trackName = t.name || 'Custom';
     api.turns = findTurns(center);
     api.pro = (t.pro || TRACK).map(p => p.slice());
+    // three sectors: boundaries near a third and two thirds of the lap, moved to the straightest point nearby
+    api.sectors = [1, 2].map(j => { const n = center.n, a = Math.round(n * j / 3), w = Math.round(n * 0.08); let bi = a, bk = 1e9;
+      for (let o = -w; o <= w; o++) { const i = (a + o + n) % n, k = Math.abs(center.k[i]) + Math.abs(o) * 2e-6; if (k < bk) { bk = k; bi = i; } } return bi; });
     return trackId;
+  }
+  // distances along a line where it crosses the sector boundaries (the line can sit anywhere across the track)
+  function sectorS(ln) {
+    return api.sectors.map(b => { let bi = 0, bd = 1e9; const n = center.n;
+      for (let i = 0; i < ln.n; i++) { let d = Math.abs(ln.ci[i] - b); d = Math.min(d, n - d); if (d < bd) { bd = d; bi = i; } } return bi * ln.ds; });
   }
   function defaultCtrl() { return TRACK.map(p => p.slice()); }
   // The first handle sits on the start/finish line: it may slide across the track, not along it.
@@ -332,6 +414,7 @@ const CORE = (() => {
     const frames = record ? [] : null;
     const c = newCar(ln, 0, 0); c.v = opt.startV || 0;
     let t = 0, mi = 0, step = 0;
+    const splitS = opt.splits || [], splits = [];
     while (c.s < L && t < (opt.maxT || 240)) {
       while (mi < mk.length && mk[mi].s <= c.s) applyEvent(c, mk[mi++]);
       const s0 = c.s;
@@ -340,11 +423,12 @@ const CORE = (() => {
       if (c.lastUse > usage[i]) usage[i] = c.lastUse;
       speed[i] = c.v; state[i] = st;
       if (record && (step & 1) === 0) frames.push(c.px, c.py, c.h, c.v, st, c.off);
+      while (splits.length < splitS.length && c.s >= splitS[splits.length]) splits.push(t + DT * (splitS[splits.length] - s0) / Math.max(1e-9, c.s - s0));
       if (c.s >= L) { t += DT * (L - s0) / (c.s - s0); break; }
       t += DT; step++;
     }
     for (let i = 1; i < n; i++) if (speed[i] === 0) { speed[i] = speed[i - 1]; state[i] = state[i - 1]; }
-    return { time: t, dnf: c.s < L, usage, speed, state, frames, slides: c.slides, slideT: c.slideT, grassT: c.grassT, slideAt: c.slideAt, spins: c.spins, spinAt: c.spinAt };
+    return { time: t, splits, dnf: c.s < L, usage, speed, state, frames, slides: c.slides, slideT: c.slideT, grassT: c.grassT, slideAt: c.slideAt, spins: c.spins, spinAt: c.spinAt };
   }
 
   // ---------- race: player plan vs AI drivers ----------
@@ -505,10 +589,59 @@ const CORE = (() => {
     for (let i = 0; i < ln.n; i++) { const d = (ln.x[i] - px) ** 2 + (ln.y[i] - py) ** 2; if (d < best) { best = d; bi = i; } }
     return { i: bi, d: Math.sqrt(best), s: bi * ln.ds };
   }
+  // ---------- line optimiser (daily pro lines) ----------
+  // On the current track and car: slide each handle across the track with shrinking steps, then random-search,
+  // minimising the ideal lap while keeping the car on the track. ~16 s for 4000 iterations in Node.
+  function optimizeLine(ctrl, iters = 4000, seed = 11) {
+    const lim = W / 2 - 1;
+    const score = c => { const ln = buildLine(c); let pen = 0; for (let i = 0; i < ln.n; i++) if (ln.cd[i] > lim) pen += ln.cd[i] - lim; return ideal(ln).time + pen * 0.5; };
+    ctrl = ctrl.map(p => p.slice()); ctrl[0] = snapStart(ctrl[0]);
+    let best = score(ctrl);
+    const nrm = ctrl.map(p => { const i = lateral(p[0], p[1], -1).i; return [-center.ty[i], center.tx[i]]; });
+    for (const st of [4, 2, 1, 0.5]) for (let pass = 0; pass < 2; pass++) {
+      let imp = false;
+      for (let k = 0; k < ctrl.length; k++) for (const sg of [1, -1]) for (;;) {
+        const c = ctrl.map(p => p.slice()); c[k] = [c[k][0] + nrm[k][0] * st * sg, c[k][1] + nrm[k][1] * st * sg]; if (k === 0) c[0] = snapStart(c[0]);
+        const s = score(c); if (s < best - 1e-5) { best = s; ctrl = c; imp = true; } else break;
+      }
+      if (!imp) break;
+    }
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let it = 0; it < iters; it++) {
+      const c = ctrl.map(p => p.slice()), k = it % 5 === 0 ? 0 : Math.floor(rnd() * c.length);
+      const sc = it < iters * 0.45 ? 3 : it < iters * 0.78 ? 1.2 : 0.5;
+      c[k] = [c[k][0] + (rnd() - 0.5) * sc * 2, c[k][1] + (rnd() - 0.5) * sc * 2]; if (k === 0) c[0] = snapStart(c[0]);
+      const s = score(c); if (s < best) { best = s; ctrl = c; }
+    }
+    return ctrl;
+  }
+  // A daily pro line is stored compactly: [candidate try, checksum of the track's handles, then each handle's
+  // offset from the track handle in 0.25 m steps], as URL-safe base64. The checksum catches data made for a
+  // different generator, which is then ignored and the line worked out again.
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const ptsSum = pts => { let s = 0; for (const p of pts) s = (s * 31 + p[0] * 7 + p[1]) % 251; return s; };
+  function dailyEncode(t, pro) {
+    const b = [Math.min(255, t.try), ptsSum(t.pts)];
+    pro.forEach((p, i) => { for (const a of [0, 1]) b.push((Math.max(-127, Math.min(127, Math.round((p[a] - t.pts[i][a]) * 4))) + 256) & 255); });
+    let s = ''; for (let i = 0; i < b.length; i += 3) { const v = (b[i] << 16) | ((b[i + 1] || 0) << 8) | (b[i + 2] || 0), q = Math.min(4, b.length - i + 1); for (let j = 0; j < q; j++) s += B64[(v >> (18 - 6 * j)) & 63]; }
+    return s;
+  }
+  function dailyBytes(s) {
+    const b = []; let v = 0, bits = 0;
+    for (const ch of s) { const d = B64.indexOf(ch); if (d < 0) return null; v = (v << 6) | d; bits += 6; if (bits >= 8) { bits -= 8; b.push((v >> bits) & 255); } }
+    return b;
+  }
+  const dailyHint = s => { const b = s && dailyBytes(s); return b && b[0] < 255 ? b[0] : undefined; };
+  function dailyDecode(t, s) {
+    const b = s && dailyBytes(s);
+    if (!b || b[1] !== ptsSum(t.pts) || b.length !== 2 + t.pts.length * 2) return null;
+    return t.pts.map((p, i) => { const g = j => { const v = b[2 + i * 2 + j]; return (v > 127 ? v - 256 : v) / 4; }; return [p[0] + g(0), p[1] + g(1)]; });
+  }
+
   function setDT(v) { DT = v; }
 
   Object.assign(api, { snapStart, onLine, gsForLap, setDT, setCar, setAero, setTrack, topSpeed, cornerLimit, gripOf, buildLine, ideal, loopProfile, simulate, race,
-    defaultCtrl, nearestOnLine, trackDist, lateral, turnAt, sampleClosed });
+    defaultCtrl, nearestOnLine, trackDist, lateral, turnAt, sampleClosed, sectorS, dailyTrack, optimizeLine, dailyEncode, dailyDecode, dailyHint });
   setTrack('ardena');
   return api;
 })();

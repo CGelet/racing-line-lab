@@ -51,11 +51,31 @@ All cars step together. Positions are compared by progress along the centerline 
 
 From the fastest ideal lap on the pro line across all downforce settings for that track and car (`best`): gold `best × 1.04`, silver `× 1.10`, bronze `× 1.18`. Pro lines are found by `tools/optimize-prolines.js` and stored in `TRACKS[id].pro`.
 
+## Daily tracks
+
+Daily #n (#1 = 23 Dec 2026, changing at local midnight) is generated from n alone by `dailyTrack` in `core.js`:
+
+1. A seeded random number generator picks 9–14 corner points around a circle at random distances from the middle (about a third are pulled deep inward, which makes hairpins and esses). Points ordered by angle never make the polygon cross itself.
+2. Each corner is rounded with an arc of random radius (usually tight), and handles go at the arc ends, along the arc and every ~100 m on straights. Handles closer than 20 m are merged.
+3. The start line goes 35% along the longest straight, and the map is turned so that straight runs left to right along the bottom. Handles are rounded to whole metres, so tiny floating-point differences between browsers can't change the track.
+4. The candidate is rejected if it is shorter than 1.25 km or longer than 2.15 km, has a corner tighter than 14 m, comes within 55 m of itself between parts 150 m apart, lacks 70 m of straight either side of the start line, has fewer than 6 or more than 12 turns or fewer than 2 slow corners (under 38 m), or is too long and thin. The next seed is tried; about 1 in 16 pass.
+
+The pro line (AI line and medal reference) comes from `optimizeLine` (sideways search per handle, then 4000 random-search steps, GT3 medium downforce), precomputed by `tools/daily-lines.js` and stored in `src/daily-pro.js` as base64url: the passing candidate's index, a checksum of the track's handles, then each handle's offset in 0.25 m steps. Data whose checksum doesn't match is ignored. For a day past the stored range the game runs a shorter search once on the device and caches it.
+
+Plans, bests and race results for the daily are stored under `daily<n>`; challenge codes made on a daily carry `dn: n` and only load on that day.
+
+## Sectors
+
+Each track has two sector boundaries (`C.sectors`, centreline indices): near a third and two thirds of the lap, moved to the straightest point within 8% of the lap either side. `sectorS(line)` gives the distance along a line where it crosses each one, and `simulate(..., { splits })` returns the interpolated crossing times. A sector's colour compares it with the same sector of the medal reference lap (the ideal lap on the pro line with the best downforce): within 4% green, 10% yellow, 18% orange, slower red. Personal best sectors are kept per track and car (`sec`), each the best of that sector across laps.
+
 ## Save format (localStorage `racing-line-lab-v1`)
 
     { ver, track, car, aero, gm: 'tt'|'race', diff, laps, name,
       plans: { [track]: { ctrl: [[x,y]...], marks: [...] } },
-      best: { 'track|car': seconds }, last: {...}, races: { 'track|car|diff': { pos, time } } }
+      best: { 'track|car': seconds }, last: {...}, races: { 'track|car|diff': { pos, time } },
+      sec: { 'track|car': [s1, s2, s3] }, intro: 1 once the intro has been seen }
+
+For the daily, `track` in these keys is `daily<n>`.
 
 Markers: `{ id, type: 'corner'|'thr'|'pass', u (0..1 along the line), v, len, val, side, late, gap }`.
 
@@ -63,7 +83,7 @@ Markers: `{ id, type: 'corner'|'thr'|'pass', u (0..1 along the line), v, len, va
 
 `RLL1-` followed by base64url of JSON:
 
-    { n: name, tr: track, c: car, a: aero,
+    { n: name, tr: track, dn: daily number (daily only), c: car, a: aero,
       d: [[dx,dy]...],      // handle offsets from the track's points, rounded to 0.5 m
       m: [['c', u, v, len] | ['t', u, val] | ['p', u, outside?1:0, late, gap]] }
 

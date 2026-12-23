@@ -112,3 +112,58 @@ test('camera modes: follow zooms in, chase turns with the car, whole track fits,
   await expect(page.locator('#mm')).not.toHaveClass(/on/);
   expect(await errors()).toEqual([]);
 });
+
+test('daily track: its own tab, numbered, drives a lap and shares a code', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await expect(page.locator('#segDaily button')).toHaveText(/^Daily #\d+$/);
+  await press(page, '#segDaily button');
+  await expect(page.locator('#sub')).toContainText(/Daily #\d+ · \d\.\d\d km/);
+  await expect(page.locator('#segDaily button')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, '[data-spd="4"]'); await press(page, '#go');
+  await expect(page.locator('#result')).toHaveClass(/on/, { timeout: 45_000 });
+  await press(page, '#rClose');
+  // a code made on the daily loads back onto the daily
+  const code = await page.evaluate(() => RLL_TEST.code());
+  await page.fill('#codeIn', code); await press(page, '#loadCode');
+  await expect(page.locator('#codeMsg')).toContainText('Ready');
+  expect(await errors()).toEqual([]);
+});
+
+test('sectors: three timed sectors on the result that add up to the lap, kept as personal bests, and a share text', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await press(page, '[data-spd="4"]'); await press(page, '#go');
+  await expect(page.locator('#secflash')).toHaveClass(/on/, { timeout: 30_000 });
+  await expect(page.locator('#sfL')).toHaveText('S1');
+  await expect(page.locator('#result')).toHaveClass(/on/, { timeout: 45_000 });
+  const secs = await page.locator('#rSec b').allTextContents();
+  expect(secs).toHaveLength(3);
+  const lap = parseFloat(await page.locator('#rT').textContent());
+  expect(Math.abs(secs.reduce((a, b) => a + parseFloat(b), 0) - lap)).toBeLessThan(0.02);
+  const pb = await page.evaluate(() => RLL_TEST.pbSectors());
+  pb.forEach((v, j) => expect(Math.abs(v - parseFloat(secs[j]))).toBeLessThan(0.006));
+  const share = await page.evaluate(() => RLL_TEST.share());
+  expect(share).toMatch(/^Racing Line Lab · Ardena Circuit · GT3\n.+ · \d+\.\d\d s\nS1 \S+ \d+\.\d\d {2}S2 \S+ \d+\.\d\d {2}S3 \S+ \d+\.\d\d\nhttps?:\/\//u);
+  await expect(page.locator('#rShare')).toBeVisible();
+  // a second lap shows each sector against the first
+  await press(page, '#rClose'); await press(page, '#go');
+  await expect(page.locator('#result')).toHaveClass(/on/, { timeout: 45_000 });
+  await expect(page.locator('#rSec i').first()).toHaveText(/^[+−]\d+\.\d\d$/);
+  expect(await errors()).toEqual([]);
+});
+
+test('intro: the ? button opens every action in a grid, and it closes with the button or Escape', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await expect(page.locator('#intro')).toBeHidden();          // automated browsers skip the first-visit intro
+  await press(page, '#helpBtn');
+  await expect(page.locator('#intro')).toBeVisible();
+  await expect(page.locator('.itile')).toHaveCount(8);
+  await expect(page.locator('.itile b').nth(6)).toHaveText(/^Daily #\d+$/);
+  await press(page, '#introGo');
+  await expect(page.locator('#intro')).toBeHidden();
+  await press(page, '#helpBtn'); await page.keyboard.press('Escape');
+  await expect(page.locator('#intro')).toBeHidden();
+  expect(await errors()).toEqual([]);
+});

@@ -9,14 +9,17 @@ Guidance for working on Racing Line Lab. Read `README.md` for the overview and `
 - `npm run test:e2e` builds and runs Playwright on desktop and phone viewports. Set `CHROME_PATH` to use a local Chrome instead of `npx playwright install chromium`.
 - `npm run calibrate` prints medal targets and AI balance for every track and car. Run it after physics, track, car or AI changes and check gold stays reachable (a careful plan on the pro line with the best downforce should land near gold, a little above is fine).
 - `npm run optimize-lines -- --write` recomputes each track's pro line (AI line and medal reference) after track or physics changes (~20 s).
+- `node tools/daily-lines.js --from A --to B --out part.json`, then `--merge part.json`, precomputes daily pro lines into `src/daily-pro.js` (~16 s a day; run two ranges in parallel). Redo all stored days after changing the daily generator or the physics. `tests/daily.test.js` fails when fewer than 30 days ahead are stored, as a reminder to extend it.
 
 ## Architecture
 
 - `src/core.js` is pure simulation (no DOM). It exposes one global `CORE` (and `module.exports` in Node). Keep it deterministic: the same plan must always give the same lap time, because challenge codes rely on recomputing a friend's time from their plan.
 - `src/app.html` is the whole UI in one file: CSS, markup, then one script block in `{ }`. Keep the single-file output; it has to run from `file://`, any static host, and as a Claude artifact.
 - Global state `S` holds settings, per-track plans (`S.plans[track] = { ctrl, marks }`), bests and race results. It's saved to `localStorage` key `racing-line-lab-v1`. Bump `PHYS` in `app.html` when the physics changes enough that old best times aren't comparable (it keeps plans and drops times).
+- Daily track: `C.dailyTrack(n)` builds Daily #n from n alone (seeded generator plus validity checks), so every player gets the same one; Daily #1 is 23 Dec 2026 (`DAILY_EPOCH`) and the number changes at local midnight. The app registers it as `C.TRACKS.daily` at boot. Anything stored per track must use `tKey()` (`'daily' + DAY` for the daily) so each day has its own plan and times; old days' results are dropped on load. Never change the generator casually: it changes every past and future day and invalidates `src/daily-pro.js`.
 - Rendering: `drawWorld` draws the scenery in metres under a world transform; overlays (markers, tags, labels) use screen pixels via `wx`/`wy`. The camera is `cam = { cx, cy, z }`; always go through `clampCam()`.
 - During runs the camera can rotate (`cam.rot`, Chase mode). `wx`/`wy` assume an unrotated view and are only for planning; anything drawn in screen space during a run must use `w2s(x, y)`, and screen-to-world goes through `sx2w`. Cars are drawn with `poseAt` (interpolated between frames), and camera smoothing runs on elapsed time in `updateCam`.
+- The intro (`#intro`) opens on the first visit except in automated browsers (`navigator.webdriver`), so e2e tests aren't blocked by it; its SVG animations are SMIL and are paused with reduced motion. Sector colours and the share text use `medals().sec`.
 - Runs (time trial and race) are fully precomputed, then replayed from frames at 60 fps (`frameAt`). Time trial frames have 6 numbers per frame; race frames have 9 (adds centerline progress, position, finished).
 
 ## Invariants and gotchas (each one was a real bug)
