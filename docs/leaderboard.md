@@ -3,6 +3,15 @@
 Status: design only. Nothing here is deployed. Nothing is wired into CI. No Cloudflare account, token or resource exists yet.
 `worker/` holds a sketch to make the design concrete. It is not built or deployed.
 
+## Decisions so far
+
+- **Homelab-agnostic (Colton, 2026-12-23).** Nothing runs on, or connects to, Colton's home network: no self-hosted API, no Cloudflare Tunnel, no database at home. The whole system is Cloudflare + GitHub, so it keeps working whoever maintains it and wherever they are.
+- **Built for a large public audience**, which brings these planned changes:
+  - **Private repo.** The game's code still ships to every browser; secrecy is not the protection, server verification is.
+  - **Game moves from GitHub Pages to Cloudflare Pages.** GitHub Pages from a private repo needs a paid GitHub plan; Cloudflare Pages builds from a private repo for free and serves any amount of traffic.
+  - **Its own domain** (about $10/year) rather than citadel-forge.com, which stays separate from the public game.
+  - **Daily track served by the Worker at midnight from a secret seed.** Today each device generates the daily from its date, so anyone can generate tomorrow's track today and optimise a plan overnight. With a server-held seed, the next track doesn't exist anywhere public until it goes live. The game keeps a built-in fallback for offline play, which simply isn't eligible for the board.
+
 ## Goal
 
 Players can post their **Daily #N** lap and see where they rank against everyone else on the same track that day.
@@ -29,9 +38,10 @@ A posted time must be one the plan really produces. The server re-runs the plan 
 ## Architecture
 
 ```
-Player's browser (GitHub Pages)  --HTTPS-->  Cloudflare Worker  --binding-->  D1 (SQLite)
-cgelet.github.io/racing-line-lab             rll-board.<acct>.workers.dev
+Player's browser (Cloudflare Pages, own domain)  --HTTPS-->  Cloudflare Worker  --binding-->  D1 (SQLite)
+                                                           (today's track, submit, ranks)
 ```
+Until the move, the game stays on GitHub Pages (`cgelet.github.io/racing-line-lab`) and the Worker allows that origin.
 
 - **Host:** the free `*.workers.dev` subdomain. It keeps the public game separate from citadel-forge.com, and it needs no DNS or zone access.
 - **Code:** the Worker bundles `src/core.js` (as an ES module through a tiny build step) and the leaderboard API.
@@ -192,6 +202,8 @@ Create a **custom** token. Don't use a global API key. Scope it to Colton's own 
 6. **Tell Claude it's done.** Claude then opens the PR that adds the workflow and the Worker, and the first deploy runs from Actions.
 
 ## Open questions for Colton
+
+0. **Domain name** for the public game, and when to make the repo private and move it to Cloudflare Pages (it can happen before or with the leaderboard).
 
 1. **Design A or B?** A costs $5/month and verifies instantly. B is free, with verification up to ~30 minutes late.
 2. **Names:** a free-text nickname (with a filter and an admin delete), or generated names like "Driver 4821" with nothing to moderate?
