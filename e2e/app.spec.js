@@ -93,3 +93,22 @@ test('a challenge code made in one browser loads as a ghost in another', async (
   await expect(pb.locator('[data-car=hatch]')).toHaveAttribute('aria-pressed', 'true');
   await a.close(); await b.close();
 });
+
+test('camera modes: follow zooms in, chase turns with the car, whole track fits, stop restores the plan view', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  const cam = () => page.evaluate(() => RLL_TEST.camera());
+  const finite = c => Object.values(c).every(Number.isFinite);
+  await press(page, '[data-spd="1"]'); await press(page, '#go'); await page.waitForTimeout(2500);
+  let c = await cam(); expect(finite(c)).toBe(true); expect(c.z).toBeGreaterThan(1.5); expect(Math.abs(c.rot)).toBeLessThan(1e-6);
+  await expect(page.locator('#mm')).toHaveClass(/on/);
+  await press(page, '#camBtn'); await page.waitForTimeout(2500);            // chase
+  c = await cam(); expect(finite(c)).toBe(true); expect(Math.abs(c.rot)).toBeGreaterThan(0.05);
+  await press(page, '#camBtn'); await page.waitForTimeout(2500);            // whole track
+  c = await cam(); expect(c.z).toBeLessThan(1.1); expect(Math.abs(Math.sin(c.rot))).toBeLessThan(0.05);
+  await press(page, '#camBtn');                                             // back to follow for later tests
+  await press(page, '#go');
+  c = await cam(); expect(c.rot).toBe(0); expect(finite(c)).toBe(true);
+  await expect(page.locator('#mm')).not.toHaveClass(/on/);
+  expect(await errors()).toEqual([]);
+});

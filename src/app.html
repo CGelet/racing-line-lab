@@ -9,29 +9,31 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#0b0d10;--panel:#13161b;--panel2:#1a1e24;--edge:#262b33;--ink:#eef1f4;--mute:#8e97a2;--acc:#ffd400;--pb:#b26cff;--grn:#2fd07a;--red:#ff4040;--org:#ff9a1f;--blu:#3aa0ff;--mag:#ff4fd8;--pas:#a46bff;--hd:"Titillium Web","Arial Narrow",system-ui,sans-serif}
+:root{color-scheme:dark;--bg:#090b0e;--panel:#12151a;--panel2:#1a1e25;--edge:#252a33;--line:rgba(255,255,255,.07);--hi:rgba(255,255,255,.05);--sh:0 1px 0 var(--hi) inset,0 10px 30px rgba(0,0,0,.28);--ink:#eef1f4;--mute:#8e97a2;--acc:#ffd400;--pb:#b26cff;--grn:#2fd07a;--red:#ff4040;--org:#ff9a1f;--blu:#3aa0ff;--mag:#ff4fd8;--pas:#a46bff;--hd:"Titillium Web","Arial Narrow",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(1100px 520px at 8% -12%,rgba(255,212,0,.075),transparent 62%),radial-gradient(900px 520px at 105% -8%,rgba(58,160,255,.07),transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3,.num{font-family:var(--hd);font-weight:700;font-variant-numeric:tabular-nums}
-button{touch-action:manipulation;font:inherit;font-weight:600;color:var(--ink);background:var(--panel2);border:1px solid var(--edge);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}
-button:hover{border-color:#3a414b}
+button{touch-action:manipulation;font:inherit;font-weight:600;color:var(--ink);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0)),var(--panel2);border:1px solid var(--edge);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background-color .15s,border-color .15s,color .15s,box-shadow .2s,transform .08s}
+button:hover{border-color:#3d4550}
+button:active:not(:disabled){transform:scale(.97)}
 button:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button svg{width:18px;height:18px;flex:none}
-input[type=text],textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--panel2);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;width:100%}
+input[type=text],textarea{font:inherit;font-size:16px;color:var(--ink);background:#0f1216;border:1px solid var(--edge);border-radius:12px;padding:10px 12px;width:100%;transition:border-color .15s}
+input[type=text]:focus,textarea:focus{border-color:rgba(255,212,0,.55)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-.top{max-width:1280px;margin:0 auto;padding:14px 16px 12px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between}
+.top{max-width:1280px;margin:0 auto;padding:18px 16px 14px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:12px}
-.brand svg{width:40px;height:40px;flex:none}
-.brand h1{margin:0;font-size:clamp(26px,5vw,34px);line-height:1}
+.brand svg{width:42px;height:42px;flex:none;filter:drop-shadow(0 6px 16px rgba(255,212,0,.28))}
+.brand h1{margin:0;font-size:clamp(26px,5vw,34px);line-height:1;letter-spacing:.2px}
 .brand p{margin:2px 0 0;color:var(--mute);font-size:13px}
 .timing{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
-.tm span{display:block;font-size:12px;color:var(--mute)}
+.tm span{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.8px;font-weight:600}
 .tm b{font-family:var(--hd);font-size:26px;line-height:1.05;font-variant-numeric:tabular-nums}
 .tm.pb b{color:var(--pb)}
 .medal{width:270px}
@@ -63,28 +65,33 @@ claude-share{--claude-radius:10px}
 <style>
 main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
 @media(min-width:900px){main{grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr);align-items:start}}
-.tabs{display:flex;gap:3px;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:3px;margin-bottom:10px}
-.tabs button{flex:1;border:0;background:transparent;min-height:40px}
-.tabs button[aria-pressed=true]{background:var(--acc);color:#111}
-.stage{position:relative;border-radius:16px;overflow:hidden;background:#2a5a33;border:1px solid var(--edge);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:10px;box-shadow:var(--sh)}
+.tabs button{flex:1;border:0;background:transparent;min-height:40px;border-radius:10px;color:var(--mute)}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-pressed=true]{background:linear-gradient(180deg,#ffe24a,#ffc400);color:#111;box-shadow:0 6px 18px rgba(255,200,0,.22)}
+.stage{position:relative;border-radius:18px;overflow:hidden;background:#2a5a33;border:1px solid var(--line);box-shadow:0 1px 0 var(--hi) inset,0 18px 44px rgba(0,0,0,.45)}
 #cv{display:block;width:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 .zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
-.zoom button{width:44px;padding:0;background:rgba(12,14,17,.82);border-color:rgba(255,255,255,.1);backdrop-filter:blur(4px)}
+.zoom button{width:44px;padding:0;background:rgba(12,14,17,.72);border-color:rgba(255,255,255,.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.zoom button:hover{background:rgba(22,25,30,.88)}
+#camBtn{color:var(--acc)}
 .zoom button[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
 .zoom .t{font-size:11px;font-weight:700}
 @media(max-width:899px){.zoom{flex-direction:row;top:auto;bottom:10px}}
-.hud{position:absolute;left:10px;top:10px;display:none;align-items:stretch;background:rgba(10,12,15,.86);border:1px solid rgba(255,255,255,.08);border-radius:12px;overflow:hidden;backdrop-filter:blur(4px)}
+.hud{position:absolute;left:10px;top:10px;display:none;align-items:stretch;background:rgba(10,12,15,.72);border:1px solid rgba(255,255,255,.09);border-radius:14px;overflow:hidden;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .hud.on{display:flex}
 .hud>div{padding:6px 12px;border-left:1px solid rgba(255,255,255,.08)}
 .hud>div:first-child{border-left:0}
-.hud small{display:block;font-size:11px;color:var(--mute);line-height:1.2}
+.hud small{display:block;font-size:10px;color:var(--mute);line-height:1.2;text-transform:uppercase;letter-spacing:.7px;font-weight:600}
 .hud b{font-family:var(--hd);font-size:24px;line-height:1.05;font-variant-numeric:tabular-nums}
 .hud .bar{height:3px;border-radius:2px;background:#2a2f37;margin-top:3px}
-.hud .bar i{display:block;height:100%;border-radius:2px;background:var(--acc);width:0}
+.hud .bar i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#2fd07a,#ffd400 70%,#ff4040);background-size:var(--bw,200px) 100%;width:0;transition:width .08s linear}
 .hud .st{display:flex;align-items:center}
 .hud [hidden]{display:none}
 .chip{font:700 12px Inter,system-ui,sans-serif;padding:3px 8px;border-radius:6px;background:#333;color:#fff}
-.tower{position:absolute;right:10px;top:10px;display:none;background:rgba(10,12,15,.86);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:6px 8px;min-width:150px;backdrop-filter:blur(4px)}
+.tower{position:absolute;right:10px;top:10px;display:none;background:rgba(10,12,15,.72);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:6px 8px;min-width:150px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.mmap{position:absolute;left:10px;bottom:10px;display:none;background:rgba(10,12,15,.62);border:1px solid rgba(255,255,255,.09);border-radius:14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none}
+.mmap.on{display:block}
 .tower.on{display:block}
 .tower div{display:grid;grid-template-columns:22px 6px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:13px;line-height:1.7;font-variant-numeric:tabular-nums}
 .tower div b{font-family:var(--hd)}
@@ -93,13 +100,15 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
 .tower div span:last-child{color:var(--mute);font-size:12px}
 .running #tags{display:none}
 .race .zoom{top:auto;bottom:10px}
+@media(max-width:899px){.mmap{left:auto;right:10px;top:10px;bottom:auto}}
 @media(max-width:600px){.tower{top:auto;bottom:10px;left:10px;right:auto;min-width:0;padding:4px 6px}.tower div{font-size:12px;line-height:1.55}.ticker{bottom:auto;top:64px}.race .hud .st{display:none}.hud>div{padding:5px 9px}.hud b{font-size:21px}}
-.ticker{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:none;background:rgba(10,12,15,.9);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:6px 14px;font-size:13px;font-weight:600;white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
+.ticker{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:none;background:rgba(10,12,15,.8);border:1px solid rgba(255,212,0,.35);border-radius:20px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:6px 14px;font-size:13px;font-weight:600;white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 .ticker.on{display:block}
 .sheet{position:absolute;left:8px;right:8px;bottom:8px;display:none;background:rgba(13,15,19,.96);border:1px solid var(--edge);border-radius:14px;padding:10px 12px 8px;box-shadow:0 -6px 24px rgba(0,0,0,.4)}
 .sheet.on{display:block}
-.result{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;display:none;text-align:center;background:rgba(13,15,19,.97);border:1px solid var(--edge);border-radius:16px;padding:18px 16px 14px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
-.result.on{display:block}
+.result{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;display:none;text-align:center;background:linear-gradient(180deg,rgba(255,212,0,.06),rgba(255,212,0,0) 40%),rgba(13,15,19,.9);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:20px 16px 14px;box-shadow:0 24px 60px rgba(0,0,0,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.result.on{display:block;animation:pop .22s ease-out}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-46%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
 .result .ribbon{display:inline-block;font:700 13px Inter,system-ui,sans-serif;padding:4px 12px;border-radius:20px;background:#2a2f37;color:var(--mute)}
 .result .t{font-family:var(--hd);font-size:48px;line-height:1;margin:10px 0 4px;font-variant-numeric:tabular-nums}
 .result .d{font-weight:600;font-size:15px}
@@ -122,11 +131,14 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
       <div id="hudPosBox" hidden><small>Pos</small><b id="hudPos">–</b></div>
       <div><small id="hudTl">Lap</small><b id="hudT">0.00</b></div>
       <div><small>Speed</small><b id="hudV">0</b><div class="bar"><i id="hudBar"></i></div></div>
+      <div id="hudDBox" hidden><small id="hudDl">vs best</small><b id="hudD">–</b></div>
       <div class="st"><span class="chip" id="hudS">Throttle</span></div>
     </div>
     <div class="tower" id="tower" aria-live="off"></div>
+    <canvas class="mmap" id="mm" aria-hidden="true"></canvas>
     <div class="ticker" id="ticker" aria-live="polite"></div>
     <div class="zoom" role="group" aria-label="Map view">
+      <button type="button" id="camBtn" aria-label="Follow camera"></button>
       <button type="button" id="zIn" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" id="zOut" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
       <button type="button" id="zFit" aria-label="Show whole track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -146,24 +158,29 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
 <style>
 .ctl{display:grid;gap:8px;margin-top:12px}
 .rowb{display:flex;flex-wrap:wrap;gap:8px}
-.seg{display:flex;gap:3px;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:3px}
-.seg button{border:0;background:transparent;padding:0 12px;min-height:40px}
-.seg button[aria-pressed=true]{background:var(--ink);color:#111}
+.seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;box-shadow:var(--sh)}
+.seg button{border:0;background:transparent;padding:0 12px;min-height:40px;border-radius:10px;color:var(--mute)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:rgba(255,212,0,.14);color:var(--acc);box-shadow:0 0 0 1px rgba(255,212,0,.45) inset}
 .modes{flex:1}.modes button{flex:1;padding:0 4px}
-#go{background:var(--acc);color:#111;border-color:var(--acc);font-size:17px;padding:0 22px;flex:1;min-height:50px}
-#go.stop{background:var(--red);border-color:var(--red);color:#fff}
+.modes button{white-space:nowrap}
+@media(max-width:440px){.modes button{font-size:13.5px;padding:0 2px}}
+#go{background:linear-gradient(180deg,#ffe24a,#ffc400);color:#111;border-color:#ffd400;font-size:17px;padding:0 22px;flex:1;min-height:52px;border-radius:14px;box-shadow:0 8px 24px rgba(255,200,0,.25),0 1px 0 rgba(255,255,255,.5) inset;letter-spacing:.2px}
+#go:hover{box-shadow:0 10px 30px rgba(255,200,0,.35),0 1px 0 rgba(255,255,255,.5) inset}
+#go.stop{background:linear-gradient(180deg,#ff5a5a,#e53030);border-color:#ff4040;color:#fff;box-shadow:0 8px 24px rgba(255,64,64,.25)}
 .tools{flex:1}.tools button{flex:1}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
-.stat{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:8px 12px}
-.stat span{display:block;font-size:12px;color:var(--mute)}
+.stat{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0)),var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 13px;box-shadow:var(--sh)}
+.stat span{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.7px;font-weight:600}
 .stat b{font-family:var(--hd);font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
 .stat b em{font-style:normal;font-size:14px;color:var(--mute);font-family:Inter,system-ui,sans-serif;font-weight:500}
 .warn{margin:8px 0 0;font-size:13px;color:var(--org)}
-.setup{display:grid;gap:8px;margin-top:12px;background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:10px 12px}
+.setup{display:grid;gap:8px;margin-top:12px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0)),var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--sh)}
 .setup .r{display:grid;grid-template-columns:6.2em minmax(0,1fr);align-items:center;gap:8px}
-.setup .r>span{font-weight:600;font-size:13px;color:var(--mute)}
-.setup .seg{border:0;padding:0;background:transparent}.setup .seg button{flex:1;background:var(--panel2);padding:0 6px;font-size:14px}
-.setup .seg button[aria-pressed=true]{background:var(--ink);color:#111}
+.setup .r>span{font-weight:600;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.7px}
+.setup .seg{border:0;padding:0;background:transparent;box-shadow:none}.setup .seg button{flex:1;background:var(--panel2);padding:0 6px;font-size:14px;color:var(--ink);opacity:.8}
+.setup .seg button:hover{opacity:1}
+.setup .seg button[aria-pressed=true]{opacity:1;background:rgba(255,212,0,.14);color:var(--acc);box-shadow:0 0 0 1px rgba(255,212,0,.5) inset}
 .setup p{margin:0;font-size:12.5px;color:var(--mute)}
 .setup .race-only{display:none}
 .race-mode .setup .race-only{display:grid}
@@ -210,7 +227,7 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
 
 <style>
 aside{display:grid;gap:16px}
-.card{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:14px 16px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 120px),var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:var(--sh)}
 .card h2{margin:0 0 4px;font-size:21px;line-height:1.15}
 .card>p{margin:0;color:var(--mute);font-size:14px}
 .hd{display:flex;align-items:center;gap:8px}
@@ -219,7 +236,7 @@ aside{display:grid;gap:16px}
 .hd .kind{width:12px;height:12px;border-radius:50%;flex:none}
 .del{color:var(--red)}
 .proj{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
-.pt{background:var(--panel2);border-radius:10px;padding:6px 8px;border:1px solid transparent}
+.pt{background:#0f1216;border-radius:12px;padding:7px 9px;border:1px solid var(--line)}
 .pt span{display:block;font-size:11px;color:var(--mute);line-height:1.2}
 .pt b{font-family:var(--hd);font-size:21px;line-height:1.1;font-variant-numeric:tabular-nums}
 .pt.bad{border-color:rgba(255,64,64,.6)}.pt.bad b{color:#ff7070}
@@ -291,7 +308,8 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
       <li><b>Races:</b> you start last of four over 1, 3 or 5 laps. Following closely on a straight gives you a slipstream (less drag); following closely through a corner costs grip. On straights you'll pull out and pass by yourself; in corners you need a pass marker.</li>
       <li><b>Grip and downforce:</b> one grip budget for braking, accelerating and turning. Downforce adds grip that grows with speed but costs top speed. The hot hatch has almost none, so its downforce setting barely matters.</li>
       <li><b>Medals</b> are set per track and car, from the fastest lap the physics allows on a well-chosen line with the best downforce setting: gold within 4%, silver within 10%, bronze within 18%.</li>
-      <li><b>Map:</b> pinch, scroll, use + / −, or double-tap the grass to zoom. Drag empty space to move around. Zoomed in, the camera follows your car.</li>
+      <li><b>Map:</b> pinch, scroll, use + / −, or double-tap the grass to zoom. Drag empty space to move around.</li>
+      <li><b>Camera:</b> the target button switches between <b>Follow</b> (zooms in and looks ahead of your car), <b>Chase</b> (turns with your car so it always points up) and <b>Whole track</b>. Zooming during a run sets how close it follows; dragging the map frees the camera, and the target button brings it back. A minimap shows everyone while you're zoomed in, and in time trials the HUD shows your gap to your best lap.</li>
     </ul>
   </div>
 </aside>
@@ -317,9 +335,11 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const TRACK_SHORT = { ardena: 'Ardena', coast: 'Coastline', kestrel: 'Kestrel' };
 const CAR_SHORT = { gt: 'GT3', formula: 'Formula', hatch: 'Hatch' };
 const AIS = [{ name: 'Vega', color: '#e8322a' }, { name: 'Okafor', color: '#11b5a4' }, { name: 'Lindqvist', color: '#8a5cff' }];
+const CAMS = ['follow', 'chase', 'overview'];
+const CAM_LABEL = { follow: 'Follow camera', chase: 'Chase camera (car points up)', overview: 'Whole track' };
 const DIFF = { easy: { m: 2, f: [1.0, 0.985, 0.97], label: 'Easy' }, medium: { m: 1, f: [1.0, 0.985, 0.97], label: 'Medium' }, hard: { m: 0, f: [1.01, 0.995, 0.98], label: 'Hard' } };
 
-let S = { ver: PHYS, track: 'ardena', car: 'gt', aero: 'medium', gm: 'tt', diff: 'medium', laps: 3, plans: {}, best: {}, last: {}, races: {}, name: '' };
+let S = { ver: PHYS, track: 'ardena', car: 'gt', aero: 'medium', gm: 'tt', diff: 'medium', laps: 3, plans: {}, best: {}, last: {}, races: {}, name: '', cam: 'follow' };
 let line, ideal, plan, tags = [], LP = null, sel = null, mode = 'line', hist = [], run = null, ghost = null, spd = 2, drag = null, pend = false;
 let showTags = true, probe = null, probeTimer = 0, challenge = null, medalCache = {}, proCache = {};
 let view = { w: 0, h: 0, dpr: 1, sc0: 1 };
@@ -388,6 +408,7 @@ function load(d) {
   if (DIFF[d.diff]) S.diff = d.diff;
   if ([1, 3, 5].includes(d.laps)) S.laps = d.laps;
   if (typeof d.name === 'string') S.name = d.name.slice(0, 18);
+  if (CAMS.includes(d.cam)) S.cam = d.cam;
 }
 const uid = () => Math.random().toString(36).slice(2, 9);
 const posAt = s => { const n = line.n; return ((Math.floor(s / line.ds) % n) + n) % n; };
@@ -443,7 +464,7 @@ function smartCorner(s) {
 
 // ---------- camera ----------
 let BB, BW, BH;
-const cam = { cx: 0, cy: 0, z: 1 };
+const cam = { cx: 0, cy: 0, z: 1, rot: 0 };   // rot: view rotation (chase camera only, during runs)
 function bounds() {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
   const cx = C.center.x, cy = C.center.y;
@@ -451,15 +472,26 @@ function bounds() {
   const m = C.W + 14; BB = [a - m, b - m, c + m, d + m]; BW = BB[2] - BB[0]; BH = BB[3] - BB[1];
 }
 const S_ = () => view.sc0 * cam.z;
+// wx/wy assume an unrotated view (planning); w2s/sx2w handle the chase camera's rotation too.
 const wx = x => (x - cam.cx) * S_() + view.w / 2, wy = y => (y - cam.cy) * S_() + view.h / 2;
-const sx2w = (sx, sy) => [(sx - view.w / 2) / S_() + cam.cx, (sy - view.h / 2) / S_() + cam.cy];
+function w2s(x, y) {
+  const s = S_(), c = Math.cos(cam.rot), n = Math.sin(cam.rot), dx = (x - cam.cx) * s, dy = (y - cam.cy) * s;
+  return [dx * c + dy * n + view.w / 2, -dx * n + dy * c + view.h / 2];
+}
+function sx2w(sx, sy) {
+  const s = S_(), c = Math.cos(cam.rot), n = Math.sin(cam.rot), X = (sx - view.w / 2) / s, Y = (sy - view.h / 2) / s;
+  return [X * c - Y * n + cam.cx, X * n + Y * c + cam.cy];
+}
 function clampCam() {
-  if (!Number.isFinite(cam.cx) || !Number.isFinite(cam.cy) || !Number.isFinite(cam.z)) { cam.z = 1; cam.cx = BB[0] + BW / 2; cam.cy = BB[1] + BH / 2; }
+  if (!Number.isFinite(cam.cx) || !Number.isFinite(cam.cy) || !Number.isFinite(cam.z) || !Number.isFinite(cam.rot)) { cam.z = 1; cam.rot = 0; cam.cx = BB[0] + BW / 2; cam.cy = BB[1] + BH / 2; }
   cam.z = Math.max(1, Math.min(ZMAX, cam.z));
   cam.cx = Math.max(BB[0], Math.min(BB[2], cam.cx)); cam.cy = Math.max(BB[1], Math.min(BB[3], cam.cy));
 }
 function zoomAt(sx, sy, f) {
-  if (run && run.follow) { cam.z = Math.max(1, Math.min(ZMAX, cam.z * f)); clampCam(); drawSoon(); return; }   // stay centred on the car
+  if (run && run.follow) {   // stay on the car; the zoom you pick sticks for the rest of the run
+    run.zb = Math.max(0.35, Math.min(3, run.zb * f)); if (run.cm === 'overview') run.cm = run.cm0 === 'overview' ? 'follow' : run.cm0;
+    cam.z = Math.max(1, Math.min(ZMAX, cam.z * f)); clampCam(); drawSoon(); return;
+  }
   const [x, y] = sx2w(sx, sy);
   cam.z = Math.max(1, Math.min(ZMAX, cam.z * f));
   cam.cx = x - (sx - view.w / 2) / S_(); cam.cy = y - (sy - view.h / 2) / S_();
@@ -467,14 +499,17 @@ function zoomAt(sx, sy, f) {
   clampCam(); drawSoon();
 }
 function fit() { cam.z = 1; cam.cx = BB[0] + BW / 2; cam.cy = BB[1] + BH / 2; drawSoon(); }
-function worldT(c) { const s = S_(), d = view.dpr; c.setTransform(d * s, 0, 0, d * s, d * (view.w / 2 - cam.cx * s), d * (view.h / 2 - cam.cy * s)); }
+function worldT(c) {
+  const s = S_(), d = view.dpr, co = Math.cos(cam.rot) * s, si = Math.sin(cam.rot) * s;
+  c.setTransform(d * co, -d * si, d * si, d * co, d * (view.w / 2 - (co * cam.cx + si * cam.cy)), d * (view.h / 2 - (-si * cam.cx + co * cam.cy)));
+}
 function screenT(c) { c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); }
 function resize() {
   const w = cv.parentElement.clientWidth; if (!w) return;
   const trackH = w * BH / BW, ih = window.innerHeight || 800;
   const h = Math.round(mq.matches ? Math.min(Math.max(trackH, ih * 0.6), ih - 80) : Math.min(Math.max(trackH, 380), Math.max(440, ih - 120)));
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  view = { w, h, dpr, sc0: Math.min(w / BW, h / BH) };
+  view = { w, h, dpr, sc0: Math.min(w / BW, h / BH) }; MM = null;
   cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   clampCam();
   if (line) { draw(); drawTrace(); updateProj(); }
@@ -570,7 +605,8 @@ function poly(c, q) { c.beginPath(); q.forEach((p, i) => i ? c.lineTo(p[0], p[1]
 function drawWorld(c) {
   const W = C.W, s = S_(), px = 1 / s;
   worldT(c);
-  const [vx0, vy0] = sx2w(0, 0), [vx1, vy1] = sx2w(view.w, view.h);
+  const corners = [sx2w(0, 0), sx2w(view.w, 0), sx2w(0, view.h), sx2w(view.w, view.h)];
+  const vx0 = Math.min(...corners.map(p => p[0])), vy0 = Math.min(...corners.map(p => p[1])), vx1 = Math.max(...corners.map(p => p[0])), vy1 = Math.max(...corners.map(p => p[1]));
   c.fillStyle = pat(c, 'grass', 0.5); c.fillRect(vx0 - 2, vy0 - 2, vx1 - vx0 + 4, vy1 - vy0 + 4);
   c.fillStyle = 'rgba(255,255,255,.035)';
   const vh = vy1 - vy0 + 40;
@@ -672,7 +708,7 @@ function draw() {
   screenT(ctx);
   // turn numbers
   ctx.font = '700 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const t of SC.turns) { const x = wx(t.p[0]), y = wy(t.p[1]); if (x < -10 || y < -10 || x > view.w + 10 || y > view.h + 10) continue; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText('T' + t.n, x, y); }
+  for (const t of SC.turns) { const [x, y] = w2s(t.p[0], t.p[1]); if (x < -10 || y < -10 || x > view.w + 10 || y > view.h + 10) continue; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText('T' + t.n, x, y); }
   ctx.strokeStyle = COL.mag; ctx.lineWidth = 3; ctx.lineCap = 'round';
   if (!run) for (const ss of plan.spinAt) { const k = posAt(ss), x = wx(line.x[k]), y = wy(line.y[k]); ctx.beginPath(); ctx.moveTo(x - 6, y - 6); ctx.lineTo(x + 6, y + 6); ctx.moveTo(x + 6, y - 6); ctx.lineTo(x - 6, y + 6); ctx.stroke(); }
   if (showTags && !run) drawTags();
@@ -703,6 +739,11 @@ function draw() {
     pill(x, y - 30, t, over ? '#b3261e' : 'rgba(12,14,17,.92)', '#fff', 13);
   }
   if (run && run.kind === 'race') drawNames();
+  // soft vignette: draws the eye to the middle, stronger while a run plays
+  screenT(ctx);
+  const R = Math.hypot(view.w, view.h) / 2, vg = ctx.createRadialGradient(view.w / 2, view.h / 2, R * 0.55, view.w / 2, view.h / 2, R);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, run ? 'rgba(0,0,0,.42)' : 'rgba(0,0,0,.22)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, view.w, view.h);
 }
 function drawTags() {
   for (const t of tags) {
@@ -764,24 +805,55 @@ function drawCar(x, y, h, color, ghostCar, braking, big) {
 }
 const NF = () => run.kind === 'race' ? 9 : 6;
 function frameAt(F, t, nf = 6) { const cnt = F.length / nf; return Math.max(0, Math.min(cnt - 1, Math.floor(t * 60))) * nf; }
+// Car pose between recorded frames (frames are 1/60 s apart), so cars glide instead of stepping when zoomed in.
+function poseAt(F, t, nf = 6) {
+  const cnt = F.length / nf, fi = Math.max(0, Math.min(cnt - 1, t * 60)), a = Math.floor(fi), b = Math.min(cnt - 1, a + 1), f = fi - a, A = a * nf, B = b * nf;
+  let dh = F[B + 2] - F[A + 2]; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+  return { x: F[A] + (F[B] - F[A]) * f, y: F[A + 1] + (F[B + 1] - F[A + 1]) * f, h: F[A + 2] + dh * f, v: F[A + 3] + (F[B + 3] - F[A + 3]) * f, st: F[A + 4], off: F[A + 5], i: A };
+}
+// Direction the car is actually travelling (not where it points: a spinning car still moves along the track).
+function travelDir(F, t, nf) {
+  const a = poseAt(F, Math.max(0, t - 0.08), nf), b = poseAt(F, t + 0.08, nf), dx = b.x - a.x, dy = b.y - a.y;
+  return Math.hypot(dx, dy) > 0.05 ? Math.atan2(dy, dx) : poseAt(F, t, nf).h;
+}
+function drawTrail(F, nf, color) {
+  if (RM.matches) return;
+  const N = 36; let prev = poseAt(F, run.t, nf);
+  ctx.lineCap = 'round'; ctx.strokeStyle = color;
+  for (let k = 1; k <= N; k++) {
+    const p = poseAt(F, run.t - k / 40, nf);
+    ctx.globalAlpha = 0.38 * (1 - k / N); ctx.lineWidth = 1.5 * (1 - k / N * 0.6);
+    ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke(); prev = p;
+  }
+  ctx.globalAlpha = 1;
+}
 function drawRun() {
   for (const p of run.smoke) { const a = 1 - p.age / p.life; ctx.fillStyle = `rgba(225,225,225,${0.28 * a})`; ctx.beginPath(); ctx.arc(p.x, p.y, 0.8 + p.age * 3.2, 0, 7); ctx.fill(); }
   if (run.kind === 'race') {
     const fr = run.r.frames;
+    drawTrail(fr[0], 9, C.CAR.color);
     for (let j = fr.length - 1; j >= 0; j--) {
-      const F = fr[j], i = frameAt(F, run.t, 9), car = run.r.cars[j];
-      drawCar(F[i], F[i + 1], F[i + 2], j === 0 ? C.CAR.color : car.color, false, F[i + 4] === 1, j === 0);
+      const P = poseAt(fr[j], run.t, 9), car = run.r.cars[j];
+      drawCar(P.x, P.y, P.h, j === 0 ? C.CAR.color : car.color, false, P.st === 1, j === 0);
     }
     return;
   }
-  if (ghost) { const g = frameAt(ghost.frames, run.t); drawCar(ghost.frames[g], ghost.frames[g + 1], ghost.frames[g + 2], ghost.color || '#ffffff', true, false); }
-  const F = run.r.frames, i = frameAt(F, run.t);
-  drawCar(F[i], F[i + 1], F[i + 2], C.CAR.color, false, F[i + 4] === 1, true);
+  if (ghost) { const G = poseAt(ghost.frames, run.t); drawCar(G.x, G.y, G.h, ghost.color || '#ffffff', true, false); }
+  const P = poseAt(run.r.frames, run.t);
+  drawTrail(run.r.frames, 6, C.CAR.color);
+  drawCar(P.x, P.y, P.h, C.CAR.color, false, P.st === 1, true);
 }
 function drawNames() {
   if (cam.z < 1.6) return;
   const fr = run.r.frames;
-  fr.forEach((F, j) => { const i = frameAt(F, run.t, 9); pill(wx(F[i]), wy(F[i + 1]) - 20, j === 0 ? 'You' : run.r.cars[j].name, 'rgba(10,12,15,.8)', j === 0 ? '#ffd400' : '#fff', 10); });
+  // stack labels upward when cars bunch up, so names never sit on top of each other
+  ctx.font = '700 10px Inter, system-ui, sans-serif';
+  const L = fr.map((F, j) => { const P = poseAt(F, run.t, 9), [x, y] = w2s(P.x, P.y), t = j === 0 ? (S.name || 'You') : run.r.cars[j].name; return { j, x, y: y - 22, t, w: ctx.measureText(t).width + 10 }; }).sort((a, b) => b.y - a.y);
+  const placed = [];
+  for (const l of L) {
+    for (let k = 0; k < 6 && placed.some(p => Math.abs(p.x - l.x) < (p.w + l.w) / 2 + 2 && Math.abs(p.y - l.y) < 19); k++) l.y -= 19;
+    placed.push(l); pill(l.x, l.y, l.t, 'rgba(10,12,15,.82)', l.j === 0 ? '#ffd400' : '#fff', 10);
+  }
 }
 
 // ---------- speed plots ----------
@@ -969,7 +1041,7 @@ function renderSetup() {
 function snapAll() { const cur = S.track; for (const t in S.plans) { const p = S.plans[t]; if (!p || !p.ctrl) continue; C.setTrack(t); p.ctrl[0] = C.snapStart(p.ctrl[0]); delete p.snap; } C.setTrack(cur); }
 function switchTrack(id) {
   if (run) stopRun();
-  S.track = C.setTrack(id); bounds(); buildScene(); sel = null; hist = []; probe = null; ghost = null;
+  S.track = C.setTrack(id); bounds(); buildScene(); MM = null; sel = null; hist = []; probe = null; ghost = null;
   if (challenge && challenge.track !== S.track) clearChallenge();
   fit(); renderSetup(); renderInsp(); resize(); recompute();
 }
@@ -994,7 +1066,7 @@ let gest = null, lastTap = null;
 function local(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
 function startPinch() {
   const [a, b] = [...ptrs.values()];
-  gest = { type: 'pinch', d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z0: cam.z, w: sx2w((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) };
+  gest = { type: 'pinch', d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z0: cam.z, zb0: run ? run.zb : 1, w: sx2w((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) };
 }
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
@@ -1029,6 +1101,7 @@ cv.addEventListener('pointermove', e => {
     const [a, b] = [...ptrs.values()];
     const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.hypot(a[0] - b[0], a[1] - b[1]);
     cam.z = Math.max(1, Math.min(ZMAX, gest.z0 * d / gest.d0));
+    if (run && run.follow) run.zb = Math.max(0.35, Math.min(3, gest.zb0 * d / gest.d0));
     if (!(run && run.follow)) { cam.cx = gest.w[0] - (mx - view.w / 2) / S_(); cam.cy = gest.w[1] - (my - view.h / 2) / S_(); }
     clampCam(); drawSoon(); return;
   }
@@ -1040,7 +1113,7 @@ cv.addEventListener('pointermove', e => {
   }
   if (gest && (gest.type === 'maybe' || gest.type === 'pan')) {
     const dx = sx - gest.x0, dy = sy - gest.y0;
-    if (gest.type === 'maybe' && Math.hypot(dx, dy) > 8) { gest.type = 'pan'; if (run) run.follow = false; }
+    if (gest.type === 'maybe' && Math.hypot(dx, dy) > 8) { gest.type = 'pan'; if (run) { run.follow = false; cam.rot = 0; gest.cx0 = cam.cx; gest.cy0 = cam.cy; } }
     if (gest.type === 'pan') { cam.cx = gest.cx0 - dx / S_(); cam.cy = gest.cy0 - dy / S_(); clampCam(); drawSoon(); }
   }
 });
@@ -1079,7 +1152,8 @@ cv.addEventListener('wheel', e => {
 }, { passive: false });
 $('zIn').addEventListener('click', () => { if (run) run.follow = true; zoomAt(view.w / 2, view.h / 2, 1.6); });
 $('zOut').addEventListener('click', () => zoomAt(view.w / 2, view.h / 2, 1 / 1.6));
-$('zFit').addEventListener('click', () => { if (run) run.follow = true; fit(); });
+$('zFit').addEventListener('click', () => { if (run) { run.follow = true; run.cm = 'overview'; drawSoon(); } else fit(); });
+$('camBtn').addEventListener('click', () => setCamMode(CAMS[(CAMS.indexOf(S.cam) + 1) % CAMS.length]));
 $('tags').addEventListener('click', () => { showTags = !showTags; $('tags').setAttribute('aria-pressed', showTags); draw(); });
 function traceS(e) { const r = tr.getBoundingClientRect(), pl = 32; return Math.max(0, Math.min(line.L - 1, (e.clientX - r.left - pl) / (r.width - pl - 4) * line.L)); }
 tr.addEventListener('pointerdown', e => { if (run || !line) return; clearTimeout(probeTimer); probe = { s: traceS(e), held: true }; tr.setPointerCapture(e.pointerId); draw(); drawTrace(); });
@@ -1121,8 +1195,10 @@ function startRun(r, kind) {
   $('result').classList.remove('on');
   sel = null; probe = null; renderInsp();
   const F = kind === 'race' ? r.frames[0] : r.frames, nf = kind === 'race' ? 9 : 6;
-  const camBefore = { ...cam };
-  run = { kind, r, t: 0, k: 0, last: performance.now(), s: 0, follow: true, camBefore, skids: skidsFrom(F, nf), smoke: [], prevBest: S.best[comboKey()], tick: 0, shown: -1 };
+  const camBefore = { ...cam, rot: 0 };
+  run = { kind, r, t: 0, k: 0, last: performance.now(), s: 0, follow: true, cm: S.cam, cm0: S.cam, zb: 1, camBefore, skids: skidsFrom(F, nf), smoke: [], prevBest: S.best[comboKey()], tick: 0, shown: -1 };
+  run.gS = kind === 'tt' && ghost ? ghostProgress(ghost.frames) : null; run.gk = 0;
+  $('hudDBox').hidden = !run.gS; $('hudDl').textContent = challenge ? 'vs ghost' : 'vs best';
   $('go').querySelector('path').setAttribute('d', 'M6 6h12v12H6z'); $('go').classList.add('stop');
   $('hud').classList.add('on'); $('hudPosBox').hidden = kind !== 'race'; $('hudTl').textContent = kind === 'race' ? 'Lap' : 'Time';
   $('tower').classList.toggle('on', kind === 'race'); $('stage').classList.toggle('race', kind === 'race'); $('stage').classList.add('running');
@@ -1140,8 +1216,71 @@ function stopRun() {
   if (run && run.camBefore) { Object.assign(cam, run.camBefore); clampCam(); }   // back to the view you were editing in
   $('stage').classList.remove('running');
   run = null; $('go').querySelector('path').setAttribute('d', 'M7 4.5v15l13-7.5z'); $('go').classList.remove('stop');
-  $('hud').classList.remove('on'); $('tower').classList.remove('on'); $('ticker').classList.remove('on'); $('stage').classList.remove('race');
+  $('hud').classList.remove('on'); $('tower').classList.remove('on'); $('ticker').classList.remove('on'); $('stage').classList.remove('race'); $('mm').classList.remove('on');
   renderSetup(); draw(); drawTrace();
+}
+// Camera during a run. Follow: zoomed in, looking ahead along the direction of travel. Chase: the same,
+// rotated so the car points up. Overview: the whole track. Smoothing runs on elapsed time, so it feels
+// the same at any frame rate and replay speed.
+function autoZoom(v) { const half = 34 + v * 1.5; return Math.max(1, Math.min(ZMAX, Math.min(view.w, view.h) * 0.5 / half / view.sc0)); }
+function updateCam(dt, F, nf) {
+  if (!run.follow) return;
+  const g = Math.min(0.1, dt * Math.min(spd, 4)), P = poseAt(F, run.t, nf), m = run.cm;
+  let tx, ty, tz, tr = 0;
+  if (m === 'overview') { tx = BB[0] + BW / 2; ty = BB[1] + BH / 2; tz = 1; }
+  else {
+    const h = travelDir(F, run.t, nf), la = m === 'chase' ? Math.min(60, 14 + P.v * 0.6) : Math.min(34, P.v * 0.45);
+    tx = P.x + Math.cos(h) * la; ty = P.y + Math.sin(h) * la; tz = Math.max(1, Math.min(ZMAX, autoZoom(P.v) * run.zb));
+    if (m === 'chase' && !RM.matches) tr = h + Math.PI / 2;
+  }
+  const kp = 1 - Math.exp(-g * 7), kz = 1 - Math.exp(-g * 2.6), kr = 1 - Math.exp(-g * 3.5);
+  cam.cx += (tx - cam.cx) * kp; cam.cy += (ty - cam.cy) * kp; cam.z += (tz - cam.z) * kz;
+  let dr = tr - cam.rot; while (dr > Math.PI) dr -= 2 * Math.PI; while (dr < -Math.PI) dr += 2 * Math.PI;
+  cam.rot += dr * kr; if (Math.abs(cam.rot) > 50) cam.rot %= 2 * Math.PI;
+  clampCam();
+}
+function setCamMode(m) {
+  S.cam = m; save();
+  if (run) { run.cm = run.cm0 = m; run.follow = true; run.zb = 1; }
+  const b = $('camBtn'); b.innerHTML = CAM_ICON[m]; b.setAttribute('aria-label', CAM_LABEL[m]); b.title = CAM_LABEL[m];
+  drawSoon();
+}
+const CAM_ICON = {
+  follow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+  chase: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 6 19l6-3.5 6 3.5z"/></svg>',
+  overview: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>'
+};
+// Where the ghost is along your line at each of its frames (unwrapped so it only grows).
+function ghostProgress(G) {
+  const out = new Float64Array(G.length / 6); let prev = 0;
+  for (let k = 0; k < out.length; k++) {
+    let s = C.nearestOnLine(line, G[k * 6], G[k * 6 + 1]).s;
+    if (k < 30 && s > line.L / 2) s -= line.L;          // still behind the start line
+    while (s < prev - line.L / 2) s += line.L;
+    out[k] = Math.max(prev, s); prev = out[k];
+  }
+  return out;
+}
+// Minimap: the whole track with every car, shown while the camera is zoomed in.
+let MM = null;
+function buildMini() {
+  const el = $('mm'), w = mq.matches ? 108 : 150, h = Math.round(w * BH / BW), dpr = view.dpr || 1;
+  el.style.width = w + 'px'; el.style.height = h + 'px'; el.width = Math.round(w * dpr); el.height = Math.round(h * dpr);
+  const pad = 8, sc = Math.min((w - 2 * pad) / BW, (h - 2 * pad) / BH), ox = (w - BW * sc) / 2 - BB[0] * sc, oy = (h - BH * sc) / 2 - BB[1] * sc;
+  const path = new Path2D(), c = C.center;
+  for (let i = 0; i <= c.n; i++) { const j = i % c.n; i ? path.lineTo(c.x[j] * sc + ox, c.y[j] * sc + oy) : path.moveTo(c.x[j] * sc + ox, c.y[j] * sc + oy); }
+  MM = { el, w, h, dpr, sc, ox, oy, path };
+}
+function drawMini() {
+  const el = $('mm'), show = run && cam.z > 1.5;
+  el.classList.toggle('on', !!show); if (!show) return;
+  if (!MM || MM.dpr !== (view.dpr || 1) || MM.w !== (mq.matches ? 108 : 150)) buildMini();
+  const g = el.getContext('2d'), { sc, ox, oy } = MM; g.setTransform(MM.dpr, 0, 0, MM.dpr, 0, 0); g.clearRect(0, 0, MM.w, MM.h);
+  g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 6; g.stroke(MM.path);
+  g.strokeStyle = 'rgba(220,226,232,.85)'; g.lineWidth = 2; g.stroke(MM.path);
+  const dot = (x, y, col, r, ring) => { g.beginPath(); g.arc(x * sc + ox, y * sc + oy, r, 0, 7); g.fillStyle = col; g.fill(); if (ring) { g.lineWidth = 2; g.strokeStyle = '#0b0d10'; g.stroke(); } };
+  if (run.kind === 'race') { run.r.frames.forEach((F, j) => { if (j) { const P = poseAt(F, run.t, 9); dot(P.x, P.y, run.r.cars[j].color, 3.2, true); } }); const P = poseAt(run.r.frames[0], run.t, 9); dot(P.x, P.y, C.CAR.color, 4.5, true); }
+  else { if (ghost) { const G = poseAt(ghost.frames, run.t); dot(G.x, G.y, 'rgba(255,255,255,.7)', 3, false); } const P = poseAt(run.r.frames, run.t); dot(P.x, P.y, C.CAR.color, 4.5, true); }
 }
 const fmt = t => t >= 60 ? `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}` : t.toFixed(2);
 function tick(now) {
@@ -1150,14 +1289,14 @@ function tick(now) {
   run.t += dtr * spd;
   const race = run.kind === 'race', nf = race ? 9 : 6;
   const F = race ? run.r.frames[0] : run.r.frames, i = frameAt(F, run.t, nf); run.k = i / nf;
-  if (run.follow && cam.z > 1.15) { const k = Math.min(1, 0.25 * spd); cam.cx += (F[i] - cam.cx) * k; cam.cy += (F[i + 1] - cam.cy) * k; clampCam(); }
+  updateCam(dtr, F, nf);
   for (const p of run.smoke) p.age += dtr;
   run.smoke = run.smoke.filter(p => p.age < p.life);
   const sources = race ? run.r.frames.map(G => frameAt(G, run.t, 9)).map((g, j) => [run.r.frames[j], g]) : [[F, i]];
   if (!RM.matches) for (const [G, g] of sources) if (G[g + 4] >= 3 && run.smoke.length < 200) { const h = G[g + 2]; for (const sd of [-0.9, 0.9]) run.smoke.push({ x: G[g] - Math.cos(h) * 1.6 - Math.sin(h) * sd, y: G[g + 1] - Math.sin(h) * 1.6 + Math.cos(h) * sd, age: 0, life: 0.9 }); }
   const st = F[i + 4];
   $('hudV').textContent = Math.round(F[i + 3] * 3.6);
-  $('hudBar').style.width = Math.min(100, F[i + 3] * 3.6 / (C.topSpeed() * 3.6) * 100) + '%';
+  const hb = $('hudBar'); hb.style.width = Math.min(100, F[i + 3] * 3.6 / (C.topSpeed() * 3.6) * 100) + '%'; hb.style.backgroundSize = hb.parentElement.clientWidth + 'px 100%';
   $('hudS').textContent = F[i + 5] ? 'Grass' : STATES[st]; $('hudS').style.background = F[i + 5] ? '#7a4a1e' : SCOL[st];
   $('hudS').style.color = st === 0 || st === 2 ? '#111' : '#fff';
   let end;
@@ -1172,9 +1311,14 @@ function tick(now) {
   } else {
     run.s = C.nearestOnLine(line, F[i], F[i + 1]).s;
     $('hudT').textContent = Math.min(run.t, run.r.time).toFixed(2);
+    if (run.gS) {   // gap to the ghost at the same point on the lap
+      const g = run.gS; while (run.gk < g.length - 1 && g[run.gk + 1] <= run.s) run.gk++;
+      const k = run.gk, f = g[k + 1] > g[k] ? Math.max(0, Math.min(1, (run.s - g[k]) / (g[k + 1] - g[k]))) : 0, d = run.t - (k + f) / 60;
+      const el = $('hudD'); el.textContent = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2); el.style.color = d <= 0 ? 'var(--grn)' : '#ff6b6b';
+    }
     end = run.r.time;
   }
-  draw(); if (!race) drawTrace();
+  draw(); drawMini(); if (!race) drawTrace();
   if (run.t >= end) return race ? finishRace() : finish();
   requestAnimationFrame(tick);
 }
@@ -1302,7 +1446,7 @@ function start(d) {
   C.setCar(S.car); C.setAero(S.aero); S.track = C.setTrack(S.track);
   bounds(); buildScene(); cam.cx = BB[0] + BW / 2; cam.cy = BB[1] + BH / 2;
   snapAll();
-  renderSetup(); renderInsp(); resize(); recompute();
+  renderSetup(); renderInsp(); resize(); recompute(); setCamMode(S.cam);
   window.claude?.hot?.snapshot?.(() => S);
 }
 // Resizing sets the canvas height, which changes the stage's size, so do it on the next frame,
