@@ -26,66 +26,96 @@ const CORE = (() => {
 
   // ---------- tracks (metres, screen coords, y down) ----------
   const TRACKS = {
-    ardena: { name: 'Ardena Circuit', blurb: 'Technical: hairpin, esses and a long back section', width: 14, pro: [[78.92,365.41],[173.2,368.4],[329.8,366],[390,333.5],[413.9,283.2],[399.9,214.9],[359.7,182.5],[318.3,189],[234.8,233.3],[193.9,216.4],[180.6,176.8],[202.3,138.5],[259.9,107.9],[375.3,78.5],[398.8,46.3],[371.6,21.5],[231.3,17.3],[131.5,26],[70,55.2],[48.1,87.8],[51.2,124.8],[108,198.3],[103.1,238.5],[48.6,306.1],[45.9,334.6]],
+    ardena: { name: 'Ardena Circuit', blurb: 'Technical: hairpin, esses and a long back section', width: 14, pro: [[78.69,367.7],[179.2,368.6],[319.7,367.5],[390.6,333],[418.2,275.7],[405.1,215.6],[363.3,184],[307.8,192],[239.7,232.2],[188.7,216.9],[180.1,175.7],[202.8,135.5],[257.1,107.1],[359.7,89.6],[399.2,49.1],[358.2,11.9],[244.7,17.2],[132.6,24.5],[74.5,48.9],[48.4,86.6],[58,135.9],[106.2,193],[98.9,248.2],[51,301.2],[47.2,341.2]],
       pts: [
       [80, 362], [200, 368], [320, 362], [392, 340], [414, 282], [402, 210], [350, 176],
       [298, 196], [248, 236], [196, 226], [176, 170], [218, 120], [300, 104], [376, 84],
       [404, 42], [352, 16], [250, 20], [150, 28], [82, 40], [42, 88], [62, 150],
       [112, 192], [102, 252], [52, 290], [40, 336]] },
-    coast: { name: 'Coastline GP', blurb: 'Fast: sweepers and long straights', width: 14, pro: [[82.71,324.8],[172.8,339.8],[377.8,335.1],[465.8,301.5],[506.8,249.8],[510.6,192.9],[478.5,139.7],[422.2,112.6],[366.5,118.2],[281.1,156.5],[236.9,159.6],[197.8,144.1],[157.3,107.2],[107.7,63.2],[63.6,74.8],[37.3,116.8],[33.9,201.6],[41.7,278.6]],
+    coast: { name: 'Coastline GP', blurb: 'Fast: sweepers and long straights', width: 14, pro: [[79.63,330.81],[195.6,341.4],[380.1,335.3],[466.1,304.1],[506.6,250.3],[509.5,189.2],[479.2,139.7],[426.3,113.6],[359,120],[287.6,155.2],[227.7,158.1],[186.8,138],[160.4,110.6],[119.4,71.3],[69.1,71.9],[32.8,125.9],[34.1,204],[37.1,266.9]],
       pts: [
       [80, 330], [220, 338], [360, 332], [460, 312], [512, 252], [508, 180], [470, 128], [408, 106], [348, 120],
       [300, 156], [240, 166], [188, 144], [158, 100], [112, 62], [56, 74], [28, 134], [40, 204], [32, 268]] },
-    kestrel: { name: 'Kestrel Street', blurb: 'Tight: 90-degree corners and a chicane', width: 13, pro: [[70.18,299.59],[189.2,309.5],[295.3,301.7],[331.7,278.5],[344.2,249.9],[338,221.5],[317.9,202.6],[253.1,184.1],[235.1,160.1],[236.2,128.5],[259,102.4],[349.4,84.5],[371.4,70.3],[375.7,49.2],[350,26.4],[227.7,19.4],[117.5,19.5],[73.4,37.2],[49.7,66.6],[44.9,106],[60.3,138.2],[104.1,167.9],[110.6,188.5],[101.6,212.2],[55.6,250.5],[49.8,273.8]],
+    kestrel: { name: 'Kestrel Street', blurb: 'Tight: 90-degree corners and a chicane', width: 13, pro: [[70.54,298.51],[189.2,308.1],[290.8,303.8],[329,281.5],[343.4,253],[339.8,223.2],[313.4,199.9],[262.2,189.8],[234.2,164.8],[234.1,128.5],[272.6,95.1],[344,87],[371.6,69.5],[374.6,48.2],[342,19.4],[220,17.7],[124.1,19.1],[76.8,34.4],[48.4,66.1],[43.3,109.5],[66.8,145.5],[100.9,164.3],[112.3,186.3],[98.9,216.3],[61.3,243.5],[49.4,270.5]],
       pts: [
       [70, 300], [190, 304], [300, 300], [332, 286], [340, 250], [336, 212], [316, 196], [262, 194], [240, 178],
       [238, 120], [256, 98], [330, 94], [368, 80], [378, 44], [352, 22], [240, 22], [120, 24], [70, 34], [46, 64],
       [48, 128], [66, 150], [104, 160], [116, 190], [100, 222], [60, 238], [44, 272]] }
   };
 
-  // Closed centripetal Catmull-Rom (no overshoot or kinks when handles bunch up),
-  // resampled every ds metres; curvature measured from the resampled path itself.
-  function cr2(p0, p1, p2, p3, u) {
-    const d = (a, b) => Math.max(1e-3, Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])));
-    const t0 = 0, t1 = t0 + d(p0, p1), t2 = t1 + d(p1, p2), t3 = t2 + d(p2, p3), t = t1 + (t2 - t1) * u;
-    const L = (a, b, ta, tb) => [(tb - t) / (tb - ta) * a[0] + (t - ta) / (tb - ta) * b[0], (tb - t) / (tb - ta) * a[1] + (t - ta) / (tb - ta) * b[1]];
-    const A1 = L(p0, p1, t0, t1), A2 = L(p1, p2, t1, t2), A3 = L(p2, p3, t2, t3);
-    const B1 = L(A1, A2, t0, t2), B2 = L(A2, A3, t1, t3);
-    return L(B1, B2, t1, t2);
+  // Closed C2 cubic spline through the handles (centripetal knot spacing, so it stays close to the handles):
+  // position, heading and curvature are all continuous, so a drawn line has no kinks or curvature spikes at its handles.
+  // Curvature comes straight from the spline's derivatives (no averaging), so a corner's real
+  // tightness reaches the physics and the result doesn't depend on the sample spacing.
+  const K_MAX = 1;          // |k| cap (1 m radius): a line that folds back on itself must be driven at walking pace
+  const MERGE = 0.5;        // handles closer than this to the previous one are merged (no zero-length spans)
+  function splineClosed(raw) {
+    const P = [];
+    for (const q of raw) { const l = P[P.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) >= MERGE) P.push([q[0], q[1]]); }
+    while (P.length > 3 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < MERGE) P.pop();
+    const m = P.length, h = new Float64Array(m);
+    const chord = new Float64Array(m);
+    for (let i = 0; i < m; i++) { const j = (i + 1) % m; chord[i] = Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]); h[i] = Math.sqrt(Math.max(MERGE, chord[i])); }
+    // periodic system for second derivatives: h[i-1] M[i-1] + 2(h[i-1]+h[i]) M[i] + h[i] M[i+1] = 6 (slope[i] - slope[i-1])
+    const solve = c => {
+      const A = Array.from({ length: m }, () => new Float64Array(m + 1));
+      for (let i = 0; i < m; i++) {
+        const a = (i - 1 + m) % m, b = (i + 1) % m;
+        A[i][a] += h[a]; A[i][i] += 2 * (h[a] + h[i]); A[i][b] += h[i];
+        A[i][m] = 6 * ((P[b][c] - P[i][c]) / h[i] - (P[i][c] - P[a][c]) / h[a]);
+      }
+      for (let i = 0; i < m; i++) {        // diagonally dominant: no pivoting needed
+        for (let r = i + 1; r < m; r++) { const f = A[r][i] / A[i][i]; if (f) for (let q = i; q <= m; q++) A[r][q] -= f * A[i][q]; }
+      }
+      const M = new Float64Array(m);
+      for (let i = m - 1; i >= 0; i--) { let acc = A[i][m]; for (let q = i + 1; q < m; q++) acc -= A[i][q] * M[q]; M[i] = acc / A[i][i]; }
+      return M;
+    };
+    const MX = solve(0), MY = solve(1);
+    // value, first and second derivative on span i at parameter t in [0, h[i]]
+    const ev = (i, t) => {
+      const j = (i + 1) % m, H = h[i], u = H - t, o = new Float64Array(6);
+      for (let c = 0; c < 2; c++) {
+        const Mi = c ? MY[i] : MX[i], Mj = c ? MY[j] : MX[j], pi = P[i][c], pj = P[j][c];
+        const A = pi / H - Mi * H / 6, B = pj / H - Mj * H / 6;
+        o[c] = Mi * u * u * u / (6 * H) + Mj * t * t * t / (6 * H) + A * u + B * t;
+        o[2 + c] = -Mi * u * u / (2 * H) + Mj * t * t / (2 * H) - A + B;
+        o[4 + c] = Mi * u / H + Mj * t / H;
+      }
+      return o;
+    };
+    return { m, h, chord, ev };
   }
   function sampleClosed(pts, ds) {
-    const m = pts.length, SUB = 48;
-    const fx = [], fy = [], fs = [0];
+    const sp = splineClosed(pts), { m, h, chord, ev } = sp;
+    // arc-length table over fine parameter steps (~0.2 m)
+    const seg = [], ts = [], cs = [0];
     for (let i = 0; i < m; i++) {
-      const p0 = pts[(i - 1 + m) % m], p1 = pts[i], p2 = pts[(i + 1) % m], p3 = pts[(i + 2) % m];
-      for (let j = 0; j < SUB; j++) { const q = cr2(p0, p1, p2, p3, j / SUB); fx.push(q[0]); fy.push(q[1]); }
+      const sub = Math.max(8, Math.ceil(chord[i] / 0.2));
+      for (let j = 0; j < sub; j++) { seg.push(i); ts.push(h[i] * j / sub); }
     }
-    const nf = fx.length;
-    for (let i = 1; i <= nf; i++) fs.push(fs[i - 1] + Math.hypot(fx[i % nf] - fx[i - 1], fy[i % nf] - fy[i - 1]));
-    const L = fs[nf], n = Math.max(8, Math.floor(L / ds)), step = L / n;
-    const x = new Float64Array(n), y = new Float64Array(n), k = new Float64Array(n);
-    let j = 0;
+    const nf = seg.length;
+    let prev = ev(seg[0], ts[0]);
+    for (let q = 1; q <= nf; q++) {
+      const cur = q < nf ? ev(seg[q], ts[q]) : ev(m - 1, h[m - 1]);
+      // Simpson on |r'| for the arc length of this small step
+      const a = q - 1, tm = (ts[a] + (q < nf && seg[q] === seg[a] ? ts[q] : h[seg[a]])) / 2, mid = ev(seg[a], tm);
+      const sp0 = Math.hypot(prev[2], prev[3]), sp1 = Math.hypot(cur[2], cur[3]), spm = Math.hypot(mid[2], mid[3]);
+      const dt = (q < nf && seg[q] === seg[a] ? ts[q] : h[seg[a]]) - ts[a];
+      cs.push(cs[a] + dt * (sp0 + 4 * spm + sp1) / 6);
+      prev = q < nf ? cur : prev;
+    }
+    const L = cs[nf], n = Math.max(8, Math.floor(L / ds)), step = L / n;
+    const x = new Float64Array(n), y = new Float64Array(n), k = new Float64Array(n), tx = new Float64Array(n), ty = new Float64Array(n);
+    let q = 0;
     for (let i = 0; i < n; i++) {
       const s = i * step;
-      while (fs[j + 1] < s) j++;
-      const u = (s - fs[j]) / ((fs[j + 1] - fs[j]) || 1e-9), j1 = (j + 1) % nf;
-      x[i] = fx[j] + (fx[j1] - fx[j]) * u; y[i] = fy[j] + (fy[j1] - fy[j]) * u;
-    }
-    // signed curvature from a circle through points 3 m either side, then a light 7 m average
-    const h = Math.max(1, Math.round(3 / step)), kr = new Float64Array(n);
-    for (let i = 0; i < n; i++) {
-      const a = (i - h + n) % n, c = (i + h) % n;
-      const ax = x[a], ay = y[a], bx = x[i], by = y[i], cx = x[c], cy = y[c];
-      const cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
-      const den = Math.hypot(bx - ax, by - ay) * Math.hypot(cx - bx, cy - by) * Math.hypot(cx - ax, cy - ay);
-      kr[i] = den > 1e-9 ? 2 * cross / den : 0;
-    }
-    for (let i = 0; i < n; i++) { let acc = 0; for (let o = -3; o <= 3; o++) acc += kr[(i + o + n) % n]; k[i] = acc / 7; }
-    const tx = new Float64Array(n), ty = new Float64Array(n);
-    for (let i = 0; i < n; i++) {
-      const a = (i - 1 + n) % n, b = (i + 1) % n;
-      const dx = x[b] - x[a], dy = y[b] - y[a], l = Math.hypot(dx, dy) || 1;
-      tx[i] = dx / l; ty[i] = dy / l;
+      while (cs[q + 1] < s) q++;
+      const f = (s - cs[q]) / ((cs[q + 1] - cs[q]) || 1e-12), t1 = q + 1 < nf && seg[q + 1] === seg[q] ? ts[q + 1] : h[seg[q]];
+      const o = ev(seg[q], ts[q] + (t1 - ts[q]) * f), sp2 = o[2] * o[2] + o[3] * o[3], spd = Math.sqrt(sp2);
+      x[i] = o[0]; y[i] = o[1];
+      if (spd > 1e-9) { tx[i] = o[2] / spd; ty[i] = o[3] / spd; k[i] = Math.max(-K_MAX, Math.min(K_MAX, (o[2] * o[5] - o[3] * o[4]) / (sp2 * spd))); }
+      else { tx[i] = i ? tx[i - 1] : 1; ty[i] = i ? ty[i - 1] : 0; k[i] = K_MAX; }
     }
     return { x, y, k, tx, ty, n, L, ds: step };
   }
@@ -253,6 +283,7 @@ const CORE = (() => {
       // Understeer: the car runs wide (which opens the radius) and the scrubbing tyres bleed speed.
       const ex = dem - g;
       c.vd += -Math.sign(keff) * ex * DT;
+      c.vd = Math.max(-0.35 * v, Math.min(0.35 * v, c.vd));   // sideways drift comes from the car's own speed (slip angle under ~20°)
       aLong = -Math.min(1, (ov - 1) / 0.25) * 0.45 * g; use = ov;
       if (!c.sliding) { c.slides++; c.slideAt.push(sl); }
       c.sliding = true; c.slideT += DT;
@@ -279,6 +310,7 @@ const CORE = (() => {
       }
     }
     c.d = Math.max(-14, Math.min(14, c.d + c.vd * DT));
+    { const kd = P.k * c.d; if (kd > 0.65) { c.d = 0.65 / P.k; c.vd = 0; } }   // inside a tight bend: stop short of its centre
     const aNet = aLong - dragA(v) * dF - extraA(off, v);
     if (off) c.grassT += DT;
     c.lastUse = use;
@@ -347,7 +379,7 @@ const CORE = (() => {
       // where is everyone along the centerline
       for (const c of cars) {
         const Q = onLine(c.ln, c.s, c.d), x = Q.x, y = Q.y;
-        const r = lateral(x, y, c.chint); c.chint = r.i; c.lat = r.lat;
+        const r = lateral(x, y, c.chint); c.chint = r.i; c.lat = r.lat; c.qx = x; c.qy = y;
         const along = Math.max(-center.ds, Math.min(center.ds, (x - center.x[r.i]) * center.tx[r.i] + (y - center.y[r.i]) * center.ty[r.i]));
         const local = r.i * center.ds + along; let cp = c.lapC * Lc + local;
         if (cp - c.cp < -Lc / 2) { c.lapC++; cp += Lc; } else if (cp - c.cp > Lc / 2) { c.lapC--; cp -= Lc; }
@@ -359,9 +391,16 @@ const CORE = (() => {
         let ahead = null, gap = 1e9;
         for (const b of cars) { if (b === c || b.done) continue; const gg = b.cp - c.cp; if (gg > 0 && gg < gap) { gap = gg; ahead = b; } }
         const mods = { grip: 1, drag: 1, vcap: null, hardCap: null };
-        let overlap = false;
+        let overlap = false, rel = 0, relLat = 0;
         if (ahead) {
-          const ld = Math.abs(ahead.lat - c.lat);
+          // Where the car ahead is, measured across this car's own line at that point (not the centreline):
+          // a racing line sweeps edge to edge, so two cars on the same line some metres apart have rel = 0.
+          const ln = c.ln, j0 = c.i + Math.round(gap / ln.ds); let bd = 1e18, bj = j0;
+          for (let o = -25; o <= 25; o++) { const j = ((j0 + o) % ln.n + ln.n) % ln.n, dd = (ln.x[j] - ahead.qx) ** 2 + (ln.y[j] - ahead.qy) ** 2; if (dd < bd) { bd = dd; bj = j; } }
+          bj = ((bj % ln.n) + ln.n) % ln.n;
+          rel = (ahead.qx - ln.x[bj]) * -ln.ty[bj] + (ahead.qy - ln.y[bj]) * ln.tx[bj];   // + = left of this car's line
+          relLat = ln.lat[bj] + rel;                                                        // its place across the track
+          const ld = Math.abs(rel - c.d);
           overlap = ld < 2.2;
           if (gap > 3 && gap < 35 && ld < 2.4) mods.drag = 1 - 0.38 * (1 - gap / 35);                     // slipstream
           if (gap < 20 && ld < 2.6 && Math.abs(c.k) > 1 / 150) mods.grip = 0.93;                          // dirty air in corners
@@ -377,21 +416,32 @@ const CORE = (() => {
         if (!c.passMode && ahead && (wantPass || c.blockedT > 0.8)) {
           const kNow = Math.abs(c.ln.k[c.i]);
           if (kNow < 1 / 160 || (c.blockedT > 0.8 && kNow < 1 / 60)) {
-            const left = room - ahead.lat, right = ahead.lat + room;   // space beside the car ahead
+            const left = room - relLat, right = relLat + room;   // space beside the car ahead
             const side = left >= right ? 1 : -1;
-            if (Math.max(left, right) > 2.8) c.passMode = { target: ahead, lat: ahead.lat + side * 3.1 };
+            if (Math.max(left, right) > 2.8) c.passMode = { target: ahead, side, gapW: 3.1 };
           }
         }
         if (c.passMode) {
-          const latT = Math.max(-room, Math.min(room, c.passMode.lat));
-          c.dTarget = latT - c.ln.lat[c.i]; c.latRate = 3;
-          if (Math.abs(c.lat - c.passMode.target.lat) > 2.3) { mods.vcap = null; mods.hardCap = null; }
+          // aim beside where the car ahead is now, in this car's line frame; switch sides if this one closes
+          const pm = c.passMode, here = c.ln.lat[c.i];
+          if (pm.target === ahead) {
+            if (pm.side > 0 ? room - relLat < 2.8 : relLat + room < 2.8) { if (Math.max(room - relLat, relLat + room) >= 2.8) pm.side = -pm.side; }
+            pm.rel = rel;
+          }
+          const want = pm.rel != null ? pm.rel + pm.side * pm.gapW : pm.side * pm.gapW;
+          c.dTarget = Math.max(-room, Math.min(room, here + want)) - here; c.latRate = 3;
+          if (pm.target === ahead && Math.abs(c.d - rel) > 2.3) { mods.vcap = null; mods.hardCap = null; }
         }
         if (c.kind === 'ai') {
           // AI holds its rolling speed profile; traffic and dirty air pull it down
           // look a little ahead so braking starts on time
           const look = Math.min(c.ln.n - 1, Math.round(c.v * 0.35 / c.ln.ds));
-          let tgt = Infinity; for (let q = 0; q <= look; q += 2) tgt = Math.min(tgt, c.prof[(c.i + q) % c.ln.n]);
+          // its profile is for its own line; beside another car it's on an offset path, tighter on the inside
+          let tgt = Infinity;
+          for (let q = 0; q <= look; q += 2) {
+            const j = (c.i + q) % c.ln.n, kj = c.ln.k[j], kOff = kj / Math.max(0.35, 1 - kj * c.d);
+            tgt = Math.min(tgt, c.prof[j], Math.abs(c.d) > 0.3 ? cornerLimit(kOff, 0, c.gs) : Infinity);
+          }
           tgt *= mods.grip < 1 ? 0.975 : 1;
           if (mods.vcap != null) tgt = Math.min(tgt, mods.vcap);
           c.st = 2; c.target = tgt; c.kp = 8; mods.vcap = null;
@@ -412,7 +462,7 @@ const CORE = (() => {
               let kk = 0, bestK = 0;
               for (let q = 0; q < 250; q++) { const kq = P.ln.k[(P.i + q) % P.ln.n]; if (Math.abs(kq) > bestK) { bestK = Math.abs(kq); kk = kq; } }
               const insideSide = Math.sign(kk) || 1, side = m.side === 'outside' ? -insideSide : insideSide;
-              P.passMode = { target: ahead, lat: ahead.lat + side * 3.2, marker: true };
+              P.passMode = { target: ahead, side, gapW: 3.2, marker: true };
               P.late = m.late || 0;
               events.push({ t, type: 'attack', a: P.name, b: ahead.name, turn: turnAt(c.cp % Lc + (c.cp < 0 ? Lc : 0)) });
             }
