@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Racing line lab</title>
 <meta name="claude:search" content="A top-down motorsport strategy game: shape a racing line on one of three circuits, place brake, throttle and overtake markers, pick a car and downforce, then run a time trial or race three AI drivers over several laps with slipstream and passing. Projected speeds, a telemetry speed trace, medals and shareable challenge codes for racing a friend's ghost. Like a racing-line puzzle, a programmable time trial or a race engineer's strategy tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,6 +47,7 @@ claude-share{--claude-radius:10px}
 @media(max-width:600px){.timing{width:100%;gap:10px 18px}.medal{flex:1;min-width:170px;width:auto}}
 .helpb{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;font:800 15px Inter,system-ui,sans-serif;color:var(--mute);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);flex:none;align-self:center}
 .intro{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,6,8,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:fadein .25s ease-out}
+[hidden]{display:none!important}
 .intro[hidden]{display:none}
 .introcard{width:min(940px,100%);max-height:100%;overflow:auto;background:linear-gradient(180deg,rgba(255,212,0,.07),rgba(255,212,0,0) 30%),#111419;border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:22px 20px 18px;box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center}
 .introcard h2{margin:0;font-family:var(--hd);font-size:28px}
@@ -85,7 +86,7 @@ claude-share{--claude-radius:10px}
     <p class="lead">Plan the perfect lap, then let the physics drive it.</p>
     <div class="igrid">
       <div class="itile" style="--i:0"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M10 58 Q40 58 110 14" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><path d="M10 58 Q60 58 110 14" fill="none" stroke="#2fd07a" stroke-width="2.4" stroke-linecap="round"><animate attributeName="d" dur="3s" repeatCount="indefinite" values="M10 58 Q60 58 110 14;M10 58 Q34 28 110 14;M10 58 Q60 58 110 14" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></path>
-<circle r="4.2" fill="#fff" stroke="#111" stroke-width="1.6" cx="60" cy="47"><animate attributeName="cx" dur="3s" repeatCount="indefinite" values="60;47;60" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/><animate attributeName="cy" dur="3s" repeatCount="indefinite" values="47;32;47" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></circle></svg><b>Shape your line</b><span>Drag the white handles. Wider corners carry more speed.</span></div>
+<circle r="4.2" fill="#fff" stroke="#111" stroke-width="1.6" cx="60" cy="47"><animate attributeName="cx" dur="3s" repeatCount="indefinite" values="60;47;60" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/><animate attributeName="cy" dur="3s" repeatCount="indefinite" values="47;32;47" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></circle></svg><b>Shape your line</b><span>Drag the white handles (on a phone, tap one, then drag). Wider corners carry more speed.</span></div>
       <div class="itile" style="--i:1"><svg viewBox="0 0 120 70" aria-hidden="true"><path id="ip2" d="M6 56 H62 Q100 56 100 18 V4" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g transform="translate(46 56)"><circle r="6" fill="#ff4040"/><text y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">B</text></g>
 <g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" rotate="auto" keyPoints="0;.36;.55;.8;1" keyTimes="0;.25;.6;.8;1" calcMode="linear" path="M6 56 H62 Q100 56 100 18 V4"/></g></svg><b>+ Corner: brake</b><span>Tap where to brake and set the corner speed.</span></div>
       <div class="itile" style="--i:2"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M6 40 H114" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g transform="translate(30 40)"><circle r="6" fill="#3aa0ff"/><text y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">T</text></g>
@@ -124,6 +125,35 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
 #camBtn{color:var(--acc)}
 .zoom button[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
 .zoom .t{font-size:11px;font-weight:700}
+/* full-screen map (phones): the map fills the screen, controls float over it, the speed trace is a panel you can hide */
+@media(min-width:900px){#fsBtn{display:none}}
+.fsbar,.fsgraph{display:none}
+body.fs{overflow:hidden}
+.stage.fs{position:fixed;inset:0;z-index:60;border-radius:0;border:0;box-shadow:none}
+.stage.fs .fsbar{display:flex;position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));gap:6px;align-items:stretch}
+.stage.fs.running .fsbar,.stage.fs #fsBtn{display:none}
+.fsbar button,.stage.fs .ctl .seg,.fsinfo,.fsgraph{background:rgba(12,14,17,.8);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.fsbar button{width:44px;min-height:44px;padding:0;border-radius:12px}
+.fsbar button[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
+.fsinfo{flex:1;min-width:0;border-radius:12px;padding:3px 12px;display:flex;flex-direction:column;justify-content:center}
+.fsinfo b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fsinfo span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stage.fs .zoom{top:calc(60px + env(safe-area-inset-top));bottom:auto;right:8px;flex-direction:row}
+.stage.fs.running .zoom{top:50%;flex-direction:column;transform:translateY(-50%)}
+.stage.fs .ctl{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));margin:0;gap:6px}
+.stage.fs .ctl .tools{display:none}
+.stage.fs.running .ctl .modes{display:none}
+.stage.fs .ctl #go{min-height:48px}
+.stage.fs .sheet{bottom:calc(8px + env(safe-area-inset-bottom))}
+.stage.fs .sheet.on~.ctl,.stage.fs .sheet.on~.fsgraph{display:none}
+.stage.fs.graph .fsgraph{display:block;position:absolute;left:8px;right:8px;bottom:calc(122px + env(safe-area-inset-bottom));border-radius:14px;padding:6px 8px 4px}
+.stage.fs.running .fsgraph,.stage.fs:has(.result.on) .fsgraph{display:none}
+.fsgh{display:flex;gap:8px;align-items:baseline;font-size:12px}.fsgh b{font-size:13px}.fsgh span{color:var(--mute);font-variant-numeric:tabular-nums}
+.fsgraph #trace{height:118px}
+.stage.fs .toast{top:calc(112px + env(safe-area-inset-top))}
+.stage.fs .tower{bottom:calc(70px + env(safe-area-inset-bottom))}
+.stage.fs .mmap{top:calc(8px + env(safe-area-inset-top))}
+.stage.fs .hud{top:calc(8px + env(safe-area-inset-top))}
 @media(max-width:899px){.zoom{flex-direction:row;top:auto;bottom:10px}}
 .hud{position:absolute;left:10px;top:10px;display:none;align-items:stretch;background:rgba(10,12,15,.72);border:1px solid rgba(255,255,255,.09);border-radius:14px;overflow:hidden;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .hud.on{display:flex}
@@ -196,13 +226,22 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
     <canvas class="mmap" id="mm" aria-hidden="true"></canvas>
     <div class="ticker" id="ticker" aria-live="polite"></div>
     <div class="zoom" role="group" aria-label="Map view">
+      <button type="button" id="fsBtn" aria-label="Full screen map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
       <button type="button" id="camBtn" aria-label="Follow camera"></button>
       <button type="button" id="zIn" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" id="zOut" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
       <button type="button" id="zFit" aria-label="Show whole track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button type="button" id="tags" class="t" aria-pressed="true" aria-label="Show projected speeds on the track">km/h</button>
     </div>
+    <div class="fsbar" id="fsbar">
+      <button type="button" id="fsExit" aria-label="Exit full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
+      <div class="fsinfo"><b id="fsName"></b><span id="fsTimes"></span></div>
+      <button type="button" id="fsUndo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button type="button" id="fsGr" aria-label="Speed trace" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v15h18"/><path d="m6 15 4-5 3 3 6-7"/></svg></button>
+    </div>
     <div class="sheet" id="sheet"></div>
+    <div class="fsgraph" id="fsgraph"><div class="fsgh"><b>Speed trace</b><span id="fsProbe"></span></div></div>
+    <div class="toast" id="toast" role="status"><span></span><button type="button" id="toastUndo">Undo</button></div>
     <div class="secflash" id="secflash" aria-live="polite"><small id="sfL">S1</small><span id="sfT"></span><span class="dl" id="sfD"></span></div>
     <div class="result" id="result" role="dialog" aria-label="Result">
       <span class="ribbon" id="rM"></span>
@@ -293,8 +332,20 @@ aside{display:grid;gap:16px}
 .card h2{margin:0 0 4px;font-size:21px;line-height:1.15}
 .card>p{margin:0;color:var(--mute);font-size:14px}
 .hd{display:flex;align-items:center;gap:8px}
-.hd h2{flex:1;margin:0;font-size:21px}
+.hd h2{margin:0;font-size:21px}
 .hd button{min-height:38px;padding:0 12px;font-size:14px}
+.hd .sp{flex:1}
+.hd .del{display:flex;align-items:center;gap:6px;white-space:nowrap;background:none;border-color:rgba(255,64,64,.3)}
+.hd .del.armed{position:relative;overflow:hidden;background:rgba(255,64,64,.14);color:#ff7070;border-color:rgba(255,64,64,.75);animation:arm .18s ease-out}
+.hd .del.armed::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:#ff5050;transform-origin:left;animation:drain 3s linear forwards}
+@keyframes drain{to{transform:scaleX(0)}}
+@keyframes arm{from{transform:scale(.94)}to{transform:none}}
+@keyframes tin{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.hd .del.armed,.hd .del.armed::after{animation:none}}
+.hd .gr{display:none;width:40px;padding:0;justify-content:center}.hd .gr[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
+.toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:none;align-items:center;gap:12px;padding:6px 6px 6px 16px;border-radius:14px;background:rgba(10,12,15,.92);border:1px solid var(--edge);font-size:14px;font-weight:600;white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.toast.on{display:flex;animation:tin .2s ease-out}
+.toast button{min-height:36px;padding:0 14px;color:var(--acc)}
 .hd .kind{width:12px;height:12px;border-radius:50%;flex:none}
 .del{color:var(--red)}
 .proj{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
@@ -317,9 +368,17 @@ aside{display:grid;gap:16px}
 input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
 .tip{margin:4px 0 0;color:var(--mute);font-size:13px}
 .sheet .tip{display:none}
-.sheet .hd h2{font-size:19px}.sheet .hd button{min-height:36px}
-.sheet .proj{margin-top:6px}.sheet .pt{padding:4px 8px}.sheet .pt b{font-size:19px}
-.sheet .msg{font-size:12px;margin-top:6px;min-height:0}.sheet .row{margin-top:2px}.sheet input[type=range]{height:36px}
+/* phone sheet: compact so the corner stays in view; the speed graph is opt-in */
+.sheet{padding:8px 10px 6px}
+.sheet .hd h2{font-size:18px}.sheet .hd button{min-height:38px}
+.sheet .hd .del span{display:none}.sheet .hd .del.armed span{display:inline}
+.sheet .hd .gr{display:flex}
+.sheet .mini{display:none}.sheet.graph .mini{display:block}
+.sheet .proj{margin-top:6px;gap:4px}.sheet .pt{padding:2px 6px;border:0;background:none}.sheet .pt span{font-size:10px}.sheet .pt b{font-size:18px}
+.sheet .pt.bad,.sheet .pt.ok{background:rgba(255,255,255,.04)}
+.sheet .msg{font-size:12px;margin-top:2px;min-height:0;line-height:1.3}.sheet .msg button{min-height:32px}
+.sheet .row{grid-template-columns:6.6em 40px minmax(0,1fr) 40px;margin-top:2px}.sheet .row output{font-size:17px;white-space:nowrap}
+.sheet .row button{min-height:38px}.sheet input[type=range]{height:34px}
 #trace{display:block;width:100%;height:150px;touch-action:pan-y;cursor:crosshair}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-top:8px}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
@@ -363,13 +422,14 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
   <div class="card help">
     <h2>How it works</h2>
     <ul>
-      <li><b>Line:</b> drag the white handles to shape your racing line. Wider corners let you carry more speed.</li>
+      <li><b>Line:</b> drag the white handles to shape your racing line. On a phone, tap a handle to pick it (yellow ring), then drag it; dragging anywhere else moves the map. Wider corners let you carry more speed.</li>
       <li><b>+ Corner:</b> tap the line where you want to brake. The editor shows your speed arriving, your target, the corner's limit and your exit speed, and can find a brake point that works.</li>
       <li><b>+ Throttle:</b> caps engine power until the next corner marker. It limits acceleration, not speed. Only a corner marker uses the brakes.</li>
       <li><b>+ Pass (races):</b> if a car is close ahead when you reach this marker, you dive to the inside (or around the outside) and brake later by the amount you choose. Too late and you'll slide wide.</li>
       <li><b>Races:</b> you start last of four over 1, 3 or 5 laps. Following closely on a straight gives you a slipstream (less drag); following closely through a corner costs grip. On straights you'll pull out and pass by yourself; in corners you need a pass marker.</li>
       <li><b>Grip and downforce:</b> one grip budget for braking, accelerating and turning. Downforce adds grip that grows with speed but costs top speed. The hot hatch has almost none, so its downforce setting barely matters.</li>
       <li><b>Medals</b> are set per track and car, from the fastest lap the physics allows on a well-chosen line with the best downforce setting: gold within 4%, silver within 10%, bronze within 18%.</li>
+      <li><b>Full screen (phones):</b> the arrows button on the map fills the screen with it. Your tools float on top, and the graph button shows or hides the speed trace.</li>
       <li><b>Daily:</b> a new circuit every day at midnight, the same for everyone, numbered from Daily #1. Your plan and times are kept for that day; challenge codes made on a daily work on the same day.</li>
       <li><b>Map:</b> pinch, scroll, use + / −, or double-tap the grass to zoom. Drag empty space to move around.</li>
       <li><b>Camera:</b> the target button switches between <b>Follow</b> (zooms in and looks ahead of your car), <b>Chase</b> (turns with your car so it always points up) and <b>Whole track</b>. Zooming during a run sets how close it follows; dragging the map frees the camera, and the target button brings it back. A minimap shows everyone while you're zoomed in, and in time trials the HUD shows your gap to your best lap.</li>
@@ -526,6 +586,8 @@ function load(d) {
   if (typeof d.name === 'string') S.name = d.name.slice(0, 18);
   if (CAMS.includes(d.cam)) S.cam = d.cam;
   if (d.intro) S.intro = 1;
+  if (d.graph === true) S.graph = true;
+  if (d.fsGraph === true) S.fsGraph = true;
 }
 const uid = () => Math.random().toString(36).slice(2, 9);
 const posAt = s => { const n = line.n; return ((Math.floor(s / line.ds) % n) + n) % n; };
@@ -602,7 +664,9 @@ function sx2w(sx, sy) {
 function clampCam() {
   if (!Number.isFinite(cam.cx) || !Number.isFinite(cam.cy) || !Number.isFinite(cam.z) || !Number.isFinite(cam.rot)) { cam.z = 1; cam.rot = 0; cam.cx = BB[0] + BW / 2; cam.cy = BB[1] + BH / 2; }
   cam.z = Math.max(1, Math.min(ZMAX, cam.z));
-  cam.cx = Math.max(BB[0], Math.min(BB[2], cam.cx)); cam.cy = Math.max(BB[1], Math.min(BB[3], cam.cy));
+  // with the phone editor open, the map may scroll up past its edge so a marker near the bottom can sit above the sheet
+  const sh = $('sheet').classList.contains('on') ? $('sheet').offsetHeight / S_() : 0;
+  cam.cx = Math.max(BB[0], Math.min(BB[2], cam.cx)); cam.cy = Math.max(BB[1], Math.min(BB[3] + sh, cam.cy));
 }
 function zoomAt(sx, sy, f) {
   if (run && run.follow) {   // stay on the car; the zoom you pick sticks for the rest of the run
@@ -624,7 +688,7 @@ function screenT(c) { c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); }
 function resize() {
   const w = cv.parentElement.clientWidth; if (!w) return;
   const trackH = w * BH / BW, ih = window.innerHeight || 800;
-  const h = Math.round(mq.matches ? Math.min(Math.max(trackH, ih * 0.6), ih - 80) : Math.min(Math.max(trackH, 380), Math.max(440, ih - 120)));
+  const h = FS ? $('stage').clientHeight || ih : Math.round(mq.matches ? Math.min(Math.max(trackH, ih * 0.6), ih - 80) : Math.min(Math.max(trackH, 380), Math.max(440, ih - 120)));
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   view = { w, h, dpr, sc0: Math.min(w / BW, h / BH) }; MM = null;
   cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
@@ -836,7 +900,7 @@ function draw() {
   if (showTags && !run) drawTags();
   if (!run) drawMarks();
   if (!run && mode === 'line') {   // start handle: slides across the start line
-    const c = C.center, nx = -c.ty[0], ny = c.tx[0], R = C.W / 2 - 1, p = PL().ctrl[0], on = drag && drag.kind === 'ctrl' && drag.k === 0;
+    const c = C.center, nx = -c.ty[0], ny = c.tx[0], R = C.W / 2 - 1, p = PL().ctrl[0], on = drag && drag.kind === 'ctrl' && drag.k === 0 || hsel === 0;
     ctx.strokeStyle = 'rgba(255,212,0,.9)'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]);
     ctx.beginPath(); ctx.moveTo(wx(c.x[0] - nx * R), wy(c.y[0] - ny * R)); ctx.lineTo(wx(c.x[0] + nx * R), wy(c.y[0] + ny * R)); ctx.stroke(); ctx.setLineDash([]);
     const x = wx(p[0]), y = wy(p[1]), ang = Math.atan2(ny, nx), sc = on ? 1.15 : 1;
@@ -847,8 +911,9 @@ function draw() {
     ctx.restore();
   }
   if (!run) for (let k = 1; k < PL().ctrl.length; k++) {
-    const x = wx(PL().ctrl[k][0]), y = wy(PL().ctrl[k][1]), on = drag && drag.kind === 'ctrl' && drag.k === k;
+    const x = wx(PL().ctrl[k][0]), y = wy(PL().ctrl[k][1]), on = drag && drag.kind === 'ctrl' && drag.k === k || hsel === k;
     if (mode === 'line') {
+      if (hsel === k) { ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2.5; ctx.stroke(); }
       ctx.beginPath(); ctx.arc(x, y, on ? 10 : 7, 0, 7); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
       ctx.beginPath(); ctx.arc(x, y, on ? 8.5 : 5.8, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
       ctx.beginPath(); ctx.arc(x, y, on ? 3.5 : 2.2, 0, 7); ctx.fillStyle = '#15171a'; ctx.fill();
@@ -1021,6 +1086,7 @@ function drawTrace() {
   plot(tr, 0, line.L, {});
   if (probe && !run) { const i = posAt(probe.s), lim = limitAt(i) * 3.6; $('probeTxt').textContent = `${Math.round(probe.s)} m · ${kmh(plan.speed[i])} km/h${lim < 400 ? ' · limit ' + Math.round(lim) : ''}`; }
   else $('probeTxt').textContent = '';
+  $('fsProbe').textContent = $('probeTxt').textContent;
 }
 
 // ---------- panels ----------
@@ -1040,6 +1106,9 @@ function renderInfo() {
     $('last').textContent = S.last[k] ? S.last[k].toFixed(2) : '—';
   }
   $('sub').textContent = `${C.trackName} · ${(C.center.L / 1000).toFixed(2)} km · ${C.CAR.name}`;
+  $('fsName').textContent = `${S.track === 'daily' ? 'Daily #' + DAY : C.trackName} · ${CAR_SHORT[S.car]}`;
+  $('fsTimes').textContent = `Last ${$('last').textContent} · Best ${$('best').textContent} · ` +
+    (plan.spins ? plan.spins + (plan.spins > 1 ? ' spins' : ' spin') : plan.slides ? plan.slides + (plan.slides > 1 ? ' slides' : ' slide') : 'clean');
   medalBar();
 }
 function medalBar() {
@@ -1051,7 +1120,7 @@ function medalBar() {
   $('mfill').style.width = b ? mpos(b) + '%' : '0';
 }
 const HINT = {
-  line: ['Edit line', 'Drag the white handles to reshape your line. The handle on the start line slides across the track. Tap a marker to edit it. Tags on the track show your projected speed at each braking point and apex.'],
+  line: ['Edit line', 'Drag the white handles to reshape your line (on a touch screen, tap a handle first, then drag it). The handle on the start line slides across the track. Tap a marker to edit it. Tags on the track show your projected speed at each braking point and apex.'],
   corner: ['Place corner markers', 'Tap the line just before a corner. The marker starts just under that corner\'s speed limit, and you can fine-tune it here.'],
   thr: ['Place throttle markers', 'Tap the line to cap engine power from that point until the next corner marker.'],
   pass: ['Place pass markers', 'Tap the line about 100 m before a braking zone. In a race, if a car is close ahead there, you\'ll attack: move inside or outside and brake later.']
@@ -1063,17 +1132,21 @@ function row(id, lab, val, unit, min, max, step) {
     `<button type="button" data-n="${id}" data-d="${step}" aria-label="Increase ${lab}">+</button></div>`;
 }
 function editorHTML(m) {
-  const hd = (t, col) => `<div class="hd"><span class="kind" style="background:${col}"></span><h2>${t}</h2><button type="button" class="del" id="del">Delete</button><button type="button" id="done">Done</button></div>`;
-  if (m.type === 'thr') return hd('Throttle', '#3aa0ff') + `<p class="tip">Caps engine power from here until the next corner marker. Part throttle adds a little engine braking, but it can't slow the car the way the brakes can.</p>` + row('mt', 'Throttle', Math.round(m.val), '%', 10, 100, 5);
+  const k = KIND[m.type], hd = (t, col) => `<div class="hd"><span class="kind" style="background:${col}"></span><h2>${t}</h2>` +
+    `<button type="button" class="del" id="del" aria-label="Delete ${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Delete</span></button><i class="sp"></i>` +
+    (m.type === 'corner' ? `<button type="button" class="gr" id="graph" aria-label="Speed graph" aria-pressed="${!!S.graph}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v15h18"/><path d="m6 15 4-5 3 3 6-7"/></svg></button>` : '') +
+    `<button type="button" id="done">Done</button></div>`;
+  const ft = () => '';
+  if (m.type === 'thr') return hd('Throttle', '#3aa0ff') + `<p class="tip">Caps engine power from here until the next corner marker. Part throttle adds a little engine braking, but it can't slow the car the way the brakes can.</p>` + row('mt', 'Throttle', Math.round(m.val), '%', 10, 100, 5) + ft('throttle');
   if (m.type === 'pass') return hd('Pass', '#a46bff') + `<p class="tip">Races only. If a car is within the trigger distance ahead when you reach this marker, you move across and brake later at your next corner marker.</p>` +
     `<div class="side"><span>Go</span><div class="seg" role="group" aria-label="Side"><button type="button" data-side="inside" aria-pressed="${m.side === 'inside'}">Inside</button><button type="button" data-side="outside" aria-pressed="${m.side === 'outside'}">Outside</button></div></div>` +
-    row('mp', 'Brake later', Math.round(m.late), 'm', 0, 30, 1) + row('mg', 'Trigger', Math.round(m.gap), 'm', 10, 50, 5);
+    row('mp', 'Brake later', Math.round(m.late), 'm', 0, 30, 1) + row('mg', 'Trigger', Math.round(m.gap), 'm', 10, 50, 5) + ft('pass');
   return hd('Corner', '#ff4040') +
     `<div class="proj"><div class="pt"><span>Arrive</span><b id="pA">–</b></div><div class="pt"><span>Target</span><b id="pT">–</b></div><div class="pt" id="pLb"><span>Limit</span><b id="pL">–</b></div><div class="pt"><span>Exit</span><b id="pE">–</b></div></div>` +
     `<p class="tip">km/h. Arrive is your speed at the brake point, Limit is the fastest the corner allows, Exit is your speed at the green tick.</p>` +
     `<div class="msg"><p id="pMsg"></p><button type="button" id="match">Use limit</button></div>` +
     `<canvas class="mini" id="mini" aria-label="Speed through this corner"></canvas>` +
-    row('mv', 'Brake to', Math.round(m.v), 'km/h', 20, 300, 1) + row('ml', 'Hold for', Math.round(m.len), 'm', 0, 250, 5);
+    row('mv', 'Brake to', Math.round(m.v), 'km/h', 20, 300, 1) + row('ml', 'Hold for', Math.round(m.len), 'm', 0, 250, 5) + ft('corner');
 }
 function updateProj() {
   if (!sel || sel.type !== 'corner' || !$('pA')) return;
@@ -1101,9 +1174,10 @@ function renderInsp() {
   const narrow = mq.matches, ed = sel ? editorHTML(sel) : '';
   const [t, p] = HINT[mode], hint = `<h2>${t}</h2><p>${p}</p>`;
   $('sheet').innerHTML = narrow ? ed : '';
-  $('sheet').classList.toggle('on', narrow && !!sel);
+  $('sheet').classList.toggle('on', narrow && !!sel); $('sheet').classList.toggle('graph', !!S.graph);
   $('insp').innerHTML = !narrow && sel ? ed : hint;
   if (sel) requestAnimationFrame(() => { updateProj(); keepVisible(); });
+  else { clampCam(); drawSoon(); }   // the sheet closed: pull the map back inside its edges
 }
 function keepVisible() {
   if (!sel || !mq.matches || !line) return;
@@ -1119,7 +1193,31 @@ function setVal(id, v) {
   if (set) { m[set[0]] = v; $(id + 'o').textContent = v + set[1]; }
   soon();
 }
+// ---------- full-screen map ----------
+let FS = false, hsel = -1;   // hsel: the line handle picked on a touch screen
+const ctlHome = { el: document.querySelector('.ctl'), after: $('chal') }, trHome = { el: $('trace'), after: $('trace').previousElementSibling };
+function setFS(on) {
+  FS = on; const st = $('stage');
+  document.body.classList.toggle('fs', on); st.classList.toggle('fs', on); st.classList.toggle('graph', on && !!S.fsGraph);
+  if (on) { st.appendChild(ctlHome.el); $('fsgraph').appendChild(trHome.el); }   // the same controls, moved onto the map
+  else { ctlHome.after.after(ctlHome.el); trHome.after.after(trHome.el); }
+  $('fsGr').setAttribute('aria-pressed', !!S.fsGraph);
+  resize(); fit(); renderInfo(); drawTrace();
+  if (!on) st.scrollIntoView({ block: 'nearest' });
+}
+$('fsBtn').addEventListener('click', () => setFS(true));
+$('fsExit').addEventListener('click', () => setFS(false));
+$('fsUndo').addEventListener('click', undo);
+$('fsGr').addEventListener('click', () => { S.fsGraph = !S.fsGraph; save(); $('fsGr').setAttribute('aria-pressed', S.fsGraph); $('stage').classList.toggle('graph', S.fsGraph); drawTrace(); });
+mq.addEventListener('change', () => { if (FS && !mq.matches) setFS(false); });
 let canvasUpT = 0;
+const COARSE = matchMedia('(pointer: coarse)'), KIND = { corner: 'corner', thr: 'throttle', pass: 'pass' };
+let toastT = 0;
+function toast(msg) {   // short notice with an Undo button, e.g. after a delete
+  const el = $('toast'); el.querySelector('span').textContent = msg; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 5000);
+}
+$('toastUndo').addEventListener('click', () => { clearTimeout(toastT); $('toast').classList.remove('on'); undo(); });
 for (const box of [$('insp'), $('sheet')]) {
   box.addEventListener('pointerdown', e => { if (e.target.matches('input,button[data-n]')) pushHist(); });
   box.addEventListener('keydown', e => { if (e.target.matches('input')) pushHist(); });
@@ -1127,7 +1225,17 @@ for (const box of [$('insp'), $('sheet')]) {
   box.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (performance.now() - canvasUpT < 450) return;   // ignore the ghost click from a map tap that just opened this panel
-    if (b.id === 'del') { pushHist(); PL().marks = PL().marks.filter(m => m !== sel); sel = null; renderInsp(); recompute(); return; }
+    if (b.id === 'del') {
+      if (COARSE.matches && !b.classList.contains('armed')) {   // touch: a second, deliberate tap deletes
+        b.classList.add('armed');
+        b.querySelector('span').textContent = 'Tap again';
+        clearTimeout(b._t); b._t = setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); b.querySelector('span').textContent = 'Delete'; } }, 3000);
+        return;
+      }
+      pushHist(); const kind = KIND[sel.type]; PL().marks = PL().marks.filter(m => m !== sel); sel = null; renderInsp(); recompute();
+      toast(kind[0].toUpperCase() + kind.slice(1) + ' deleted'); return;
+    }
+    if (b.id === 'graph') { S.graph = !S.graph; save(); b.setAttribute('aria-pressed', S.graph); $('sheet').classList.toggle('graph', S.graph); updateProj(); keepVisible(); return; }
     if (b.id === 'done') { sel = null; renderInsp(); draw(); drawTrace(); return; }
     if (b.dataset.side) { pushHist(); sel.side = b.dataset.side; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); soon(); return; }
     if (b.id === 'match') {
@@ -1164,7 +1272,7 @@ function renderSetup() {
 function snapAll() { const cur = S.track; for (const t in C.TRACKS) { const p = S.plans[tKey(t)]; if (!p || !p.ctrl) continue; C.setTrack(t); p.ctrl[0] = C.snapStart(p.ctrl[0]); delete p.snap; } C.setTrack(cur); }
 function switchTrack(id) {
   if (run) stopRun();
-  S.track = C.setTrack(id); if (S.track === 'daily') dailyPro(); bounds(); buildScene(); MM = null; sel = null; hist = []; probe = null; ghost = null;
+  S.track = C.setTrack(id); if (S.track === 'daily') dailyPro(); bounds(); buildScene(); MM = null; sel = null; hsel = -1; hist = []; probe = null; ghost = null;
   if (challenge && challenge.track !== S.track) clearChallenge();
   fit(); renderSetup(); renderInsp(); resize(); recompute();
 }
@@ -1196,15 +1304,25 @@ cv.addEventListener('pointerdown', e => {
   ptrs.set(e.pointerId, local(e));
   if (ptrs.size === 2) { drag = null; startPinch(); drawSoon(); return; }
   if (ptrs.size > 2) return;
-  const [sx, sy] = local(e), [px, py] = sx2w(sx, sy), tol = 26 / S_();
+  // Hit zones in screen pixels, so they don't grow relative to the track when you zoom out. Only a touch on the dot
+  // itself grabs it; a touch a little further from a marker selects it on a tap but pans the map if you drag.
+  const [sx, sy] = local(e), [px, py] = sx2w(sx, sy), touch = e.pointerType !== 'mouse', slop = touch ? 10 : 3;
+  // On touch screens nothing moves until it has been picked: the first tap picks a marker or handle, and dragging
+  // something that isn't picked pans the map. Zoomed out, the handles sit a finger-width apart, so grabbing whatever
+  // was nearest turned most pans into accidental edits. A picked item is easier to grab again (bigger zone).
+  const HIT = touch ? { mark: 32, ctrl: 22, picked: 30 } : { mark: 22, ctrl: 14, picked: 14 };
   if (!run) {
-    let hit = null, hd = tol;
-    for (const m of PL().marks) { const i = posAt(m.u * line.L), d = Math.hypot(line.x[i] - px, line.y[i] - py); if (d < hd) { hd = d; hit = m; } }
-    if (hit) { pushHist(); const was = sel; sel = hit; drag = { kind: 'mark', m: hit }; if (was !== hit) renderInsp(); else updateProj(); draw(); return; }
-    if (mode === 'line') {
-      let ci = -1; hd = tol;
-      for (let k = 0; k < PL().ctrl.length; k++) { const d = Math.hypot(PL().ctrl[k][0] - px, PL().ctrl[k][1] - py); if (d < hd) { hd = d; ci = k; } }
-      if (ci >= 0) { pushHist(); drag = { kind: 'ctrl', k: ci }; draw(); return; }
+    let hit = null, hd = (touch && sel ? Math.max(HIT.mark, HIT.picked) : HIT.mark) / S_();
+    for (const m of PL().marks) { const i = posAt(m.u * line.L), d = Math.hypot(line.x[i] - px, line.y[i] - py), lim = touch && m !== sel ? HIT.mark / S_() : hd; if (d < Math.min(hd, lim)) { hd = d; hit = m; } }
+    let ci = -1, cd = 1e9;
+    if (mode === 'line') for (let k = 0; k < PL().ctrl.length; k++) { const d = Math.hypot(PL().ctrl[k][0] - px, PL().ctrl[k][1] - py), lim = (k === hsel ? HIT.picked : HIT.ctrl) / S_(); if (d < lim && d < cd) { cd = d; ci = k; } }
+    const picked = it => !touch || (it.kind === 'mark' ? it.m === sel : it.k === hsel);
+    const it = hit && (ci < 0 || hd <= cd) ? { kind: 'mark', m: hit } : ci >= 0 ? { kind: 'ctrl', k: ci } : null;
+    if (it) {
+      const base = { x0: sx, y0: sy, slop, cx0: cam.cx, cy0: cam.cy, pickOnly: !picked(it), touch };
+      if (it.kind === 'mark') { const i = posAt(hit.u * line.L); drag = { ...it, ...base, ox: line.x[i] - px, oy: line.y[i] - py }; if (!touch) pick(hit); }
+      else { drag = { ...it, ...base }; if (!touch) draw(); }
+      return;
     }
   }
   gest = { type: 'maybe', x0: sx, y0: sy, cx0: cam.cx, cy0: cam.cy };
@@ -1229,9 +1347,14 @@ cv.addEventListener('pointermove', e => {
     clampCam(); drawSoon(); return;
   }
   if (drag) {
+    if (drag.slop) {   // a tap that wobbles a few pixels shouldn't move anything
+      if (Math.hypot(sx - drag.x0, sy - drag.y0) < drag.slop) return;
+      if (drag.pickOnly) { gest = { type: 'pan', x0: drag.x0, y0: drag.y0, cx0: drag.cx0, cy0: drag.cy0 }; drag = null; return; }   // not picked yet: that's a pan
+      drag.slop = 0; pushHist();
+    }
     const [px, py] = sx2w(sx, sy);
     if (drag.kind === 'ctrl') PL().ctrl[drag.k] = drag.k === 0 ? C.snapStart([px, py]) : [Math.max(BB[0], Math.min(BB[2], px)), Math.max(BB[1], Math.min(BB[3], py))];
-    else { const r = C.nearestOnLine(line, px, py); drag.m.u = r.s / line.L; }
+    else drag.m.u = slideOnLine(drag.m.u * line.L, px + drag.ox, py + drag.oy) / line.L;
     soon(); return;
   }
   if (gest && (gest.type === 'maybe' || gest.type === 'pan')) {
@@ -1241,6 +1364,14 @@ cv.addEventListener('pointermove', e => {
   }
 });
 cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && probe && !probe.held) { probe = null; drawSoon(); drawTrace(); } });
+// The point on the line nearest (px, py), searching only within 60 m either side of s0, so a dragged marker slides
+// along its own stretch of line and never jumps across to a neighbouring part of the track.
+function pick(m) { const was = sel; sel = m; if (was !== m) renderInsp(); else updateProj(); draw(); }
+function slideOnLine(s0, px, py) {
+  const n = line.n, i0 = Math.round(s0 / line.ds), w = Math.round(60 / line.ds); let best = 1e18, bi = i0;
+  for (let k = -w; k <= w; k++) { const i = ((i0 + k) % n + n) % n, d = (line.x[i] - px) ** 2 + (line.y[i] - py) ** 2; if (d < best) { best = d; bi = i; } }
+  return Math.min(line.L - 0.01, bi * line.ds);
+}
 function tap(sx, sy) {
   const now = performance.now();
   if (lastTap && now - lastTap.t < 320 && Math.hypot(sx - lastTap.x, sy - lastTap.y) < 30) { lastTap = null; cam.z > ZMAX * 0.7 ? fit() : zoomAt(sx, sy, 2.2); return; }
@@ -1256,6 +1387,7 @@ function tap(sx, sy) {
       PL().marks.push(m); sel = m; renderInsp(); recompute(); return;
     }
   }
+  if (hsel >= 0) { hsel = -1; draw(); }
   if (sel) { sel = null; renderInsp(); draw(); drawTrace(); }
 }
 function up(e) {
@@ -1263,7 +1395,11 @@ function up(e) {
   canvasUpT = performance.now();
   ptrs.delete(e.pointerId);
   if (gest && gest.type === 'pinch') { gest = ptrs.size === 0 ? null : { type: 'done' }; return; }
-  if (drag) { drag = null; soon(); return; }
+  if (drag) {
+    if (drag.slop && drag.kind === 'mark') { hsel = -1; pick(drag.m); }                       // a tap picks it
+    else if (drag.slop && drag.kind === 'ctrl' && drag.touch) { hsel = drag.k; if (sel) { sel = null; renderInsp(); } draw(); }
+    drag = null; soon(); return;
+  }
   if (gest && gest.type === 'maybe' && e.type === 'pointerup') { const [sx, sy] = local(e); tap(sx, sy); }
   if (ptrs.size === 0) gest = null;
 }
@@ -1291,7 +1427,7 @@ tr.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && prob
 
 // ---------- toolbar ----------
 document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
-  mode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  mode = b.dataset.mode; hsel = -1; document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
   renderInsp(); draw();
 }));
 document.querySelectorAll('[data-spd]').forEach(b => b.addEventListener('click', () => {
@@ -1611,7 +1747,9 @@ $('loadCode').addEventListener('click', () => {
 });
 
 // Read-only hooks for automated tests (e2e/app.spec.js).
-window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () => makeCode(), share: () => shareText(), sectors: () => C.sectors.slice(), pbSectors: () => S.sec[comboKey()] || null };
+window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () => makeCode(), share: () => shareText(), sectors: () => C.sectors.slice(), pbSectors: () => S.sec[comboKey()] || null,
+  marks: () => PL().marks.map(m => ({ type: m.type, u: m.u })), ctrl: () => JSON.stringify(PL().ctrl), ctrlXY: k => { const r = cv.getBoundingClientRect(), [x, y] = w2s(PL().ctrl[k][0], PL().ctrl[k][1]); return { x: r.left + x, y: r.top + y }; }, selected: () => sel && PL().marks.indexOf(sel),
+  markXY: k => { const m = PL().marks[k], i = posAt(m.u * line.L), r = cv.getBoundingClientRect(), [x, y] = w2s(line.x[i], line.y[i]); return { x: r.left + x, y: r.top + y }; } };
 // ---------- boot ----------
 function start(d) {
   load(d);
@@ -1631,7 +1769,7 @@ const ro = new ResizeObserver(() => {
   requestAnimationFrame(() => {
     roPend = false;
     const w = cv.parentElement.clientWidth, h = window.innerHeight;
-    if (w !== lastW || Math.abs(h - lastH) > 120) { lastW = w; lastH = h; resize(); }
+    if (w !== lastW || Math.abs(h - lastH) > (FS ? 0 : 120)) { lastW = w; lastH = h; resize(); }
   });
 });
 ro.observe(cv.parentElement);

@@ -78,6 +78,85 @@ test('tapping the line in corner mode opens the corner editor with projected spe
   await expect(page.locator('#pL')).not.toHaveText('–');
 });
 
+test('phone corner editing: the marker stays above the sheet, a wobbly tap does not move it, delete needs two taps and can be undone', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'touch editor');
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await press(page, '[data-mode=corner]');
+  const p = await trackPoint(page, 0);                    // the start straight runs along the bottom of the map
+  await page.touchscreen.tap(p.x, p.y);
+  await expect(page.locator('#sheet')).toContainText('Arrive');
+  await page.waitForTimeout(300);
+  const sheetTop = (await page.locator('#sheet').boundingBox()).y;
+  let m = await page.evaluate(() => RLL_TEST.markXY(0));
+  expect(m.y).toBeLessThan(sheetTop - 12);                // the map scrolled so the marker isn't hidden under the sheet
+  // a tap that drifts a few pixels selects the marker without moving it
+  await press(page, '#done');
+  m = await page.evaluate(() => RLL_TEST.markXY(0));
+  const u0 = (await page.evaluate(() => RLL_TEST.marks()))[0].u;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await touch('touchStart', m.x + 6, m.y - 6); await touch('touchMove', m.x + 9, m.y - 4); await touch('touchEnd');
+  await expect(page.locator('#sheet')).toHaveClass(/on/);
+  expect((await page.evaluate(() => RLL_TEST.marks()))[0].u).toBe(u0);
+  // delete: the first tap only arms it (taps within 450 ms of a map touch are ignored as ghost clicks)
+  await page.waitForTimeout(500);
+  await press(page, '#del');
+  await expect(page.locator('#del')).toContainText('Tap again');
+  expect(await page.evaluate(() => RLL_TEST.marks().length)).toBe(1);
+  await press(page, '#del');
+  expect(await page.evaluate(() => RLL_TEST.marks().length)).toBe(0);
+  await expect(page.locator('#toast')).toContainText('Corner deleted');
+  await press(page, '#toastUndo');
+  expect(await page.evaluate(() => RLL_TEST.marks().length)).toBe(1);
+  expect(await errors()).toEqual([]);
+});
+
+test('phone full screen: the map fills the screen with the tools on it, the speed trace toggles, and exit puts everything back', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'phone layout');
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await press(page, '#fsBtn');
+  const vp = page.viewportSize(), box = await page.locator('#stage').boundingBox();
+  expect(Math.round(box.width)).toBe(vp.width); expect(Math.round(box.height)).toBe(vp.height);
+  expect(await page.locator('#stage .ctl #go').count()).toBe(1);               // Run lap is on the map
+  await expect(page.locator('#fsName')).toContainText('Ardena');
+  await expect(page.locator('#trace')).toBeHidden();
+  await press(page, '#fsGr');
+  await expect(page.locator('#trace')).toBeVisible();
+  await press(page, '#fsExit');
+  expect(await page.locator('#stage .ctl').count()).toBe(0);
+  expect((await page.locator('#stage').boundingBox()).height).toBeLessThan(vp.height);
+  expect(await errors()).toEqual([]);
+});
+
+test('phone line handles: dragging near a handle pans the map; a handle moves only after a tap picks it', async ({ page }) => {
+  test.skip(test.info().project.name !== 'phone', 'touch editing');
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const swipe = async (x, y) => { await touch('touchStart', x, y); for (let s = 1; s <= 6; s++) await touch('touchMove', x + s * 8, y + s * 4); await touch('touchEnd'); };
+  await page.locator('#stage').scrollIntoViewIfNeeded();
+  // a handle that's on screen with nothing over it (header height, and so the map's position, depends on fonts)
+  const k = await page.evaluate(() => { const n = JSON.parse(RLL_TEST.ctrl()).length;
+    for (let j = 1; j < n; j++) { const h = RLL_TEST.ctrlXY(j); if (h.y > 40 && h.y < innerHeight - 40 && h.x > 30 && h.x < innerWidth - 30 && [[0, 0], [60, 30]].every(([dx, dy]) => document.elementFromPoint(h.x + dx, h.y + dy) === document.getElementById('cv'))) return j; }
+    return -1; });
+  expect(k).toBeGreaterThan(0);
+  const before = await page.evaluate(() => RLL_TEST.ctrl());
+  let h = await page.evaluate(k => RLL_TEST.ctrlXY(k), k);
+  await swipe(h.x + 4, h.y + 3);                                   // right on the handle, but not picked: pans
+  expect(await page.evaluate(() => RLL_TEST.ctrl())).toBe(before);
+  await page.locator('#zFit').tap(); await page.waitForTimeout(300);
+  h = await page.evaluate(k => RLL_TEST.ctrlXY(k), k);
+  await page.touchscreen.tap(h.x, h.y); await page.waitForTimeout(400);   // pick it
+  await swipe(h.x, h.y);                                           // now it drags
+  const after = JSON.parse(await page.evaluate(() => RLL_TEST.ctrl())), was = JSON.parse(before);
+  expect(Math.hypot(after[k][0] - was[k][0], after[k][1] - was[k][1])).toBeGreaterThan(5);
+  after.forEach((p, j) => { if (j !== k) expect(p).toEqual(was[j]); });
+  expect(await errors()).toEqual([]);
+});
+
 test('a challenge code made in one browser loads as a ghost in another', async ({ browser }) => {
   test.skip(test.info().project.name === 'phone', 'clipboard flow is desktop-only in this test');
   const a = await browser.newContext(); await a.grantPermissions(['clipboard-read', 'clipboard-write']);
