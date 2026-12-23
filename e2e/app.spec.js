@@ -137,7 +137,13 @@ test('phone line handles: dragging near a handle pans the map; a handle moves on
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const swipe = async (x, y) => { await touch('touchStart', x, y); for (let s = 1; s <= 6; s++) await touch('touchMove', x + s * 8, y + s * 4); await touch('touchEnd'); };
-  const k = 5, before = await page.evaluate(() => RLL_TEST.ctrl());
+  await page.locator('#stage').scrollIntoViewIfNeeded();
+  // a handle that's on screen with nothing over it (header height, and so the map's position, depends on fonts)
+  const k = await page.evaluate(() => { const n = JSON.parse(RLL_TEST.ctrl()).length;
+    for (let j = 1; j < n; j++) { const h = RLL_TEST.ctrlXY(j); if (h.y > 40 && h.y < innerHeight - 40 && h.x > 30 && h.x < innerWidth - 30 && [[0, 0], [60, 30]].every(([dx, dy]) => document.elementFromPoint(h.x + dx, h.y + dy) === document.getElementById('cv'))) return j; }
+    return -1; });
+  expect(k).toBeGreaterThan(0);
+  const before = await page.evaluate(() => RLL_TEST.ctrl());
   let h = await page.evaluate(k => RLL_TEST.ctrlXY(k), k);
   await swipe(h.x + 4, h.y + 3);                                   // right on the handle, but not picked: pans
   expect(await page.evaluate(() => RLL_TEST.ctrl())).toBe(before);
