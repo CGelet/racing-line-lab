@@ -99,7 +99,7 @@ claude-share{--claude-radius:10px}
       <div class="itile" style="--i:5"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M10 52 Q22 14 60 14" fill="none" stroke="#2fd07a" stroke-width="7" stroke-linecap="round" opacity=".25"><animate attributeName="opacity" dur="3s" repeatCount="indefinite" values=".25;1;1;1;.25" keyTimes="0;.15;.33;.9;1"/></path>
 <path d="M60 14 Q98 14 110 36" fill="none" stroke="#ffd400" stroke-width="7" stroke-linecap="round" opacity=".25"><animate attributeName="opacity" dur="3s" repeatCount="indefinite" values=".25;.25;1;1;.25" keyTimes="0;.33;.48;.9;1"/></path>
 <path d="M110 36 Q100 60 60 60" fill="none" stroke="#2fd07a" stroke-width="7" stroke-linecap="round" opacity=".25"><animate attributeName="opacity" dur="3s" repeatCount="indefinite" values=".25;.25;1;1;.25" keyTimes="0;.62;.75;.9;1"/></path>
-<text x="22" y="40" font-size="9" font-weight="800" fill="#fff">S1</text><text x="84" y="34" font-size="9" font-weight="800" fill="#fff">S2</text><text x="74" y="52" font-size="9" font-weight="800" fill="#fff">S3</text></svg><b>Sectors</b><span>Three timed sectors. Beat your best in each one.</span></div>
+<text x="22" y="40" font-size="9" font-weight="800" fill="#fff">S1</text><text x="84" y="34" font-size="9" font-weight="800" fill="#fff">S2</text><text x="74" y="52" font-size="9" font-weight="800" fill="#fff">S3</text></svg><b>Sectors</b><span>Three timed sectors. Green beats your best, yellow is slower, purple is gold pace.</span></div>
       <div class="itile" style="--i:6"><svg viewBox="0 0 120 70" aria-hidden="true"><rect x="10" y="8" width="38" height="44" rx="6" fill="#1d2128" stroke="#ffd400" stroke-width="1.5"/><rect x="10" y="8" width="38" height="11" rx="5" fill="#ffd400"/><text x="29" y="42" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">#DAYNUM</text>
 <path d="M62 54 H102 Q112 54 110 42 L104 30 Q100 22 92 26 L82 32 Q74 36 72 26 Q70 14 80 12 H96" fill="none" stroke="#e9edf2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="140" stroke-dashoffset="140"><animate attributeName="stroke-dashoffset" dur="3s" repeatCount="indefinite" values="140;0;0;140" keyTimes="0;.6;.9;1"/></path></svg><b>Daily #DAYNUM</b><span>A new circuit every day, the same for everyone.</span></div>
       <div class="itile" style="--i:7"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M4 30 H116" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g opacity=".45"><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#c9a6ff"/><animateMotion dur="3s" repeatCount="indefinite" path="M8 30 H104"/></g><g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" keyPoints="0;.4;1" keyTimes="0;.6;1" calcMode="linear" path="M4 30 H112"/></g>
@@ -471,8 +471,12 @@ function medals() {
   const M = [[+(best * 1.04).toFixed(1), 'Gold', '#ffd400'], [+(best * 1.10).toFixed(1), 'Silver', '#d6dde6'], [+(best * 1.18).toFixed(1), 'Bronze', '#d98b4a']];
   M.sec = sec; return medalCache[k] = M;
 }
-// sector colour against the medal pace for that sector: green gold pace, yellow silver, orange bronze, red slower
+// pace tier against the medal pace for that sector (used on the share card): green gold pace, yellow silver, orange bronze, red slower
 const SEC_TIER = [['#2fd07a', '🟩'], ['#ffd400', '🟨'], ['#ff9a1f', '🟧'], ['#ff4040', '🟥']];
+// in-game sector colour against your own best for that sector: purple a new best at gold pace, green a new best,
+// yellow slower than your best (a tie hasn't beaten it), grey the first time with nothing to compare
+const SEC_PB = { purple: '#b46cff', green: '#2fd07a', yellow: '#ffd400', grey: '#6b7380' };
+function secPB(j, d, pb) { if (pb && !(d < pb)) return SEC_PB.yellow; if (secTier(j, d) === 0) return SEC_PB.purple; return pb ? SEC_PB.green : SEC_PB.grey; }
 function secTier(j, d) { const ref = medals().sec; if (!ref) return 3; const f = d / ref[j]; return f <= 1.04 ? 0 : f <= 1.10 ? 1 : f <= 1.18 ? 2 : 3; }
 const secDur = r => r.splits && r.splits.length === 2 ? [r.splits[0], r.splits[1] - r.splits[0], r.time - r.splits[1]] : null;
 function recompute() {
@@ -1443,9 +1447,9 @@ function tick(now) {
       if (done > (run.secShown || 0)) {
         run.secShown = done; run.secAt = performance.now(); const j = done - 1, d = sd[j], pb = (S.sec[comboKey()] || [])[j];
         $('sfL').textContent = 'S' + done; $('sfT').textContent = d.toFixed(2);
-        const dl = $('sfD'); dl.textContent = pb ? (d <= pb ? '−' : '+') + Math.abs(d - pb).toFixed(2) : '';
+        const dl = $('sfD'); dl.textContent = pb ? (d < pb ? '−' : '+') + Math.abs(d - pb).toFixed(2) : '';
         dl.style.color = !pb || d < pb ? 'var(--pb)' : '#ffd400';
-        $('secflash').style.borderColor = SEC_TIER[secTier(j, d)][0]; $('secflash').classList.add('on');
+        $('secflash').style.borderColor = secPB(j, d, pb); $('secflash').classList.add('on');
       }
       if (run.secAt != null && performance.now() - run.secAt > 2500) { $('secflash').classList.remove('on'); run.secAt = null; }
     }
@@ -1478,9 +1482,9 @@ function finish() {
   if (sd) S.sec[k] = sd.map((d, j) => pbs ? Math.min(pbs[j], d) : d);
   lastResult = r.dnf ? null : { t, sd, med };
   save(); stopRun();
-  $('rSec').innerHTML = sd ? sd.map((d, j) => { const pb = pbs && pbs[j], tier = SEC_TIER[secTier(j, d)];
+  $('rSec').innerHTML = sd ? sd.map((d, j) => { const pb = pbs && pbs[j], col = secPB(j, d, pb);
     const dl = pb ? `<i style="color:${d < pb ? 'var(--pb)' : 'var(--mute)'}">${d < pb ? '−' : '+'}${Math.abs(d - pb).toFixed(2)}</i>` : '<i style="color:var(--pb)">first</i>';
-    return `<div style="--c:${tier[0]}"><small>S${j + 1}</small><b>${d.toFixed(2)}</b>${dl}</div>`; }).join('') : '';
+    return `<div style="--c:${col}"><small>S${j + 1}</small><b>${d.toFixed(2)}</b>${dl}</div>`; }).join('') : '';
   $('rShare').hidden = !sd; $('rShareMsg').textContent = '';
   $('rT').textContent = r.dnf ? 'DNF' : t.toFixed(2) + ' s';
   const rm = $('rM'); rm.textContent = r.dnf ? 'Did not finish' : med ? med[1] + ' medal' : 'No medal yet';
@@ -1527,7 +1531,7 @@ function shareText(res = lastResult) {
   if (!res) return '';
   const where = S.track === 'daily' ? `Daily #${DAY}` : C.TRACKS[S.track].name, medal = res.med ? { Gold: '🥇', Silver: '🥈', Bronze: '🥉' }[res.med[1]] + ' ' + res.med[1] : '🏁';
   const lines = [`Racing Line Lab · ${where} · ${CAR_SHORT[S.car]}`, `${medal} · ${res.t.toFixed(2)} s`];
-  if (res.sd) lines.push(res.sd.map((d, j) => `S${j + 1} ${SEC_TIER[secTier(j, d)][1]} ${d.toFixed(2)}`).join('  '));
+  if (res.sd) lines.push(res.sd.map((d, j) => `S${j + 1} ${SEC_TIER[secTier(j, d)][1]} ${d.toFixed(2)}`).join('  '), '🟩🟨🟧 = gold/silver/bronze pace');
   lines.push(location.protocol.startsWith('http') ? location.origin + location.pathname : SITE);
   return lines.join('\n');
 }

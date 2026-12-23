@@ -66,7 +66,7 @@ Plans, bests and race results for the daily are stored under `daily<n>`; challen
 
 ## Sectors
 
-Each track has two sector boundaries (`C.sectors`, centreline indices): near a third and two thirds of the lap, moved to the straightest point within 8% of the lap either side. `sectorS(line)` gives the distance along a line where it crosses each one, and `simulate(..., { splits })` returns the interpolated crossing times. A sector's colour compares it with the same sector of the medal reference lap (the ideal lap on the pro line with the best downforce): within 4% green, 10% yellow, 18% orange, slower red. Personal best sectors are kept per track and car (`sec`), each the best of that sector across laps.
+Each track has two sector boundaries (`C.sectors`, centreline indices): near a third and two thirds of the lap, moved to the straightest point within 8% of the lap either side. `sectorS(line)` gives the distance along a line where it crosses each one, and `simulate(..., { splits })` returns the interpolated crossing times. In the game a sector's colour compares it with your best for that sector: green when it beats it, yellow when it doesn't (a tie counts as not beating it), purple for a new best at gold pace, grey on the first lap. The share card instead shows pace, comparing each sector with the same sector of the medal reference lap (the ideal lap on the pro line with the best downforce): within 4% 🟩, 10% 🟨, 18% 🟧, slower 🟥, with a legend line, so friends' cards are comparable. Personal best sectors are kept per track and car (`sec`), each the best of that sector across laps.
 
 ## Save format (localStorage `racing-line-lab-v1`)
 
