@@ -144,12 +144,16 @@ test('sectors: three timed sectors on the result that add up to the lap, kept as
   const pb = await page.evaluate(() => RLL_TEST.pbSectors());
   pb.forEach((v, j) => expect(Math.abs(v - parseFloat(secs[j]))).toBeLessThan(0.006));
   const share = await page.evaluate(() => RLL_TEST.share());
-  expect(share).toMatch(/^Racing Line Lab · Ardena Circuit · GT3\n.+ · \d+\.\d\d s\nS1 \S+ \d+\.\d\d {2}S2 \S+ \d+\.\d\d {2}S3 \S+ \d+\.\d\d\nhttps?:\/\//u);
+  expect(share).toMatch(/^Racing Line Lab · Ardena Circuit · GT3\n.+ · \d+\.\d\d s\nS1 \S+ \d+\.\d\d {2}S2 \S+ \d+\.\d\d {2}S3 \S+ \d+\.\d\d\n🟩🟨🟧 = gold\/silver\/bronze pace\nhttps?:\/\//u);
   await expect(page.locator('#rShare')).toBeVisible();
+  // in-game colours follow your own bests: the first lap has nothing to beat (grey, or purple at gold pace)
+  const cols = () => page.locator('#rSec > div').evaluateAll(ds => ds.map(d => d.style.getPropertyValue('--c')));
+  for (const c of await cols()) expect(['#6b7380', '#b46cff']).toContain(c);
   // a second lap shows each sector against the first
   await press(page, '#rClose'); await press(page, '#go');
   await expect(page.locator('#result')).toHaveClass(/on/, { timeout: 45_000 });
   await expect(page.locator('#rSec i').first()).toHaveText(/^[+−]\d+\.\d\d$/);
+  expect(await cols()).toEqual(['#ffd400', '#ffd400', '#ffd400']);   // the same plan ties its best, which doesn't beat it
   expect(await errors()).toEqual([]);
 });
 
