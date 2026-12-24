@@ -490,7 +490,9 @@ const CORE = (() => {
       t += DT; step++;
     }
     for (let i = 1; i < n; i++) if (speed[i] === 0) { speed[i] = speed[i - 1]; state[i] = state[i - 1]; }
-    return { time: t, splits, dnf: c.s < L, usage, speed, state, frames, slides: c.slides, slideT: c.slideT, grassT: c.grassT, slideAt: c.slideAt, spins: c.spins, spinAt: c.spinAt };
+    // limits: track limits. The planned line leaves the track somewhere (past the kerbs), so the lap doesn't count.
+    // A car that only slides wide onto the grass is fine: the lost grip already costs it time.
+    return { time: t, splits, dnf: c.s < L, limits: ln.offCount > 0, usage, speed, state, frames, slides: c.slides, slideT: c.slideT, grassT: c.grassT, slideAt: c.slideAt, spins: c.spins, spinAt: c.spinAt };
   }
 
   // ---------- race: player plan vs AI drivers ----------
@@ -762,7 +764,7 @@ const CORE = (() => {
       setCar(car); setAero(aero);
       try {
         const ln = buildLine(plan.ctrl), r = simulate(ln, expand(plan.marks, ln.L), false, { splits: sectorS(ln) });
-        return { time: r.time, splits: r.splits, spins: r.spins, dnf: r.dnf };
+        return { time: r.time, splits: r.splits, spins: r.spins, dnf: r.dnf, limits: r.limits };
       } finally { setCar(pc); setAero(pa); }
     });
   }

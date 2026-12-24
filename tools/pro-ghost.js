@@ -25,7 +25,7 @@ function proGhost(t, car, aero) {
   // raw: the plan as drawn, which is what gets encoded (like the game's codes); plan: what that code decodes to and
   // what the lap checker scores. Encoding an already-decoded plan would round the start handle twice.
   const run = v => { const raw = { ctrl, marks: zones.map((z, k) => mk(z, v[k])) }, plan = C.canonPlan(track, raw); return { raw, plan, r: C.scorePlan(track, car, aero, plan) }; };
-  const ok = x => !x.r.dnf && x.r.spins === 0;
+  const ok = x => !x.r.dnf && !x.r.limits && x.r.spins === 0;
   // start from the ideal corner speeds, back off everywhere until it's clean, then raise each corner while it helps
   let cur = run(vs), off = 0;
   while (!ok(cur) && off < 60) { off += 5; cur = run(vs.map(v => Math.max(20, v - off))); }

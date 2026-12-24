@@ -65,7 +65,7 @@ test('scorePlan gives the Run lap result and leaves the game state alone', () =>
   assert.deepStrictEqual([C.trackId, C.CAR.id, C.CAR.aero], ['coast', 'hatch', 'low'], 'state restored');
   C.setTrack('kestrel'); C.setCar('formula'); C.setAero('high');
   const ln = C.buildLine(p.ctrl), g = C.simulate(ln, C.expand(p.marks, ln.L), true, { splits: C.sectorS(ln) });
-  assert.deepStrictEqual(r, { time: g.time, splits: g.splits, spins: g.spins, dnf: g.dnf });
+  assert.deepStrictEqual(r, { time: g.time, splits: g.splits, spins: g.spins, dnf: g.dnf, limits: g.limits });
   assert.strictEqual(r.splits.length, 2);
 });
 
@@ -81,4 +81,12 @@ test('a daily scores the same from its stored object as from the game track', ()
     const a = C.scorePlan('daily', 'gt', 'medium', p), b = C.scorePlan(fromJson, 'gt', 'medium', C.canonPlan(fromJson, p));
     assert.deepStrictEqual(b, a);
   } finally { delete C.TRACKS.daily; C.setTrack('ardena'); }
+});
+
+test('track limits: a line that leaves the track is flagged, the pro line is not', () => {
+  const ok = C.scorePlan('ardena', 'gt', 'medium', { ctrl: C.TRACKS.ardena.pro.map(q => q.slice()), marks: [] });
+  assert.strictEqual(ok.limits, false);
+  const cut = C.TRACKS.ardena.pro.map(q => q.slice()); cut[12][0] += 40; cut[12][1] += 40;   // drag one handle far off
+  const r = C.scorePlan('ardena', 'gt', 'medium', C.canonPlan('ardena', { ctrl: cut, marks: [] }));
+  assert.strictEqual(r.limits, true);
 });
