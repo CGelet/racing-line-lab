@@ -43,7 +43,7 @@ jobs:
       - name: Link the project
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
       - name: Database schema
-        run: supabase db push
+        run: supabase db push --linked   # without --linked the CLI targets a local database
       - name: Function secrets
         run: supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" RLL_SECRET="$RLL_SECRET" ALLOWED_ORIGINS="https://playracingline.com,https://www.playracingline.com"
         env:
