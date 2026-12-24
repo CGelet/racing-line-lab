@@ -1,9 +1,12 @@
-// Stores today's and tomorrow's server dailies in Supabase (the days table), if missing, then runs the cleanup.
+// Stores today's and tomorrow's server dailies in Supabase (the days table), if missing, with their pro ghosts
+// (tools/pro-ghost.js); adds pro ghosts to any stored day without them; then runs the cleanup.
 // Run by .github/workflows/supabase.yml after a deploy and by nightly.yml at midnight New York. Needs, from the
 // environment only: SUPABASE_PROJECT_REF, SUPABASE_SERVICE_ROLE_KEY, RLL_DAILY_SECRET. Prints no secret values.
 //   node tools/publish-days.js [--iters 4000] [--ahead 1]
 'use strict';
 const { serverDaily } = require('./daily-seed.js');
+const { proGhosts } = require('./pro-ghost.js');
+const C = require('../src/core.js');
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const { SUPABASE_PROJECT_REF: ref, SUPABASE_SERVICE_ROLE_KEY: key, RLL_DAILY_SECRET: secret } = process.env;
@@ -15,6 +18,12 @@ const h = { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'applic
 function todayET() {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()).map(x => [x.type, +x.value]));
   return Math.round((Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(2026, 11, 23)) / 864e5) + 1;
+}
+
+// the pro ghosts of a stored day: its track with the pro line the row carries
+function ghostsOf(row) {
+  const t = { ...row.track }; t.pro = C.dailyDecode(t, row.pro) || t.pts.map(p => p.slice());
+  return proGhosts(t, row.day);
 }
 
 async function call(method, path, body, extra = {}) {
@@ -29,8 +38,13 @@ async function call(method, path, body, extra = {}) {
   for (let d = today; d <= today + ahead; d++) {
     if (have.has(d)) { console.log(`Daily #${d}: already stored`); continue; }
     const t0 = Date.now(), row = serverDaily(secret, d, iters);
+    row.ghosts = ghostsOf(row);
     await call('POST', 'days', row, { Prefer: 'resolution=ignore-duplicates,return=minimal' });
     console.log(`Daily #${d}: stored, opens ${row.opens_at}, ${row.track.pts.length} points, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  }
+  for (const r of await call('GET', 'days?select=day,track,pro&ghosts=is.null&order=day')) {
+    await call('PATCH', `days?day=eq.${r.day}`, { ghosts: ghostsOf(r) }, { Prefer: 'return=minimal' });
+    console.log(`Daily #${r.day}: pro ghosts added`);
   }
   await call('POST', 'rpc/cleanup', {});
   console.log('cleanup done');
