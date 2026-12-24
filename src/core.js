@@ -284,8 +284,12 @@ const CORE = (() => {
     return T.length >= 6 && T.length <= 12 && slow >= 2 ? { L: c.L, turns: T.length } : null;
   }
   // try: the candidate that passed (stored with the precomputed pro lines, so a known day needs no search)
-  function dailyTrack(n, hint) {
-    const seedOf = k => Math.imul(n, 0x9E3779B1) ^ Math.imul(k + 1, 0x85EBCA77);
+  // seed (optional, a 32-bit integer) replaces the public per-day seed. The leaderboard server derives it from a secret
+  // (tools/daily-seed.js: HMAC of the secret and the day number), so tomorrow's track can't be generated in advance.
+  // Without it the track comes from the day number alone, as the built-in offline daily always has.
+  function dailyTrack(n, hint, seed) {
+    const base = seed == null ? Math.imul(n, 0x9E3779B1) : seed | 0;
+    const seedOf = k => base ^ Math.imul(k + 1, 0x85EBCA77);
     const tries = hint != null ? [hint] : [];
     for (let k = 0; k < 400; k++) tries.push(k);
     for (const k of tries) {
