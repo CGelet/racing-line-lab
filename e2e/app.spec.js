@@ -39,9 +39,17 @@ test('time trial lap runs to a result', async ({ page }) => {
   expect(await errors()).toEqual([]);
 });
 
+test('race mode and pass markers are hidden', async ({ page }) => {
+  await page.goto(URL);
+  for (const sel of ['[data-gm=race]', '[data-gm=tt]', '[data-mode=pass]']) await expect(page.locator(sel)).toBeHidden();
+  await expect(page.locator('[data-mode=corner]')).toBeVisible();
+});
+
+// Race mode is hidden (RACE_ON = false) but kept working: this unhides it for the test.
 test('one-lap race finishes with a results table', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(URL);
+  await page.evaluate(() => document.body.classList.remove('no-race'));
   await press(page, '[data-gm=race]'); await press(page, '[data-laps="1"]'); await press(page, '[data-spd="4"]'); await press(page, '#go');
   await expect(page.locator('#tower')).toHaveClass(/on/);
   await expect(page.locator('#result')).toHaveClass(/on/, { timeout: 45_000 });

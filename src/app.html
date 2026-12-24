@@ -179,7 +179,7 @@ claude-share{--claude-radius:10px}
       <div class="itile" style="--i:2"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M6 40 H114" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g transform="translate(30 40)"><circle r="6" fill="#3aa0ff"/><text y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">T</text></g>
 <rect x="22" y="56" width="76" height="6" rx="3" fill="#2a2f37"/><rect x="22" y="56" height="6" rx="3" fill="#3aa0ff" width="76"><animate attributeName="width" dur="3s" repeatCount="indefinite" values="76;76;42;42;76" keyTimes="0;.25;.35;.8;1"/></rect>
 <g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" keyPoints="0;.25;.75;1" keyTimes="0;.22;.85;1" calcMode="linear" path="M6 40 H114"/></g></svg><b>+ Throttle</b><span>Ease the power until the next corner marker.</span></div>
-      <div class="itile" style="--i:3"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M4 36 H116" fill="none" stroke="#3a3f47" stroke-width="24"/><path d="M4 36 H116" stroke="#555b64" stroke-dasharray="6 6" stroke-width="1"/>
+      <div class="itile race-ui" style="--i:3"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M4 36 H116" fill="none" stroke="#3a3f47" stroke-width="24"/><path d="M4 36 H116" stroke="#555b64" stroke-dasharray="6 6" stroke-width="1"/>
 <g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#e8322a"/><animateMotion dur="3s" repeatCount="indefinite" path="M20 41 H78"/></g><g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" rotate="auto" path="M6 41 H30 Q44 41 50 31 H112"/></g>
 <g transform="translate(40 60)"><circle r="6" fill="#a46bff"/><text y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">P</text></g></svg><b>+ Pass</b><span>In races, dive down the inside or around the outside.</span></div>
       <div class="itile" style="--i:4"><svg viewBox="0 0 120 70" aria-hidden="true"><rect x="14" y="10" width="92" height="50" rx="25" fill="none" stroke="#3a3f47" stroke-width="10"/><rect x="14" y="10" width="92" height="50" rx="25" fill="none" stroke="#ffd400" stroke-opacity=".45" stroke-width="2" stroke-dasharray="26 230"><animate attributeName="stroke-dashoffset" dur="3s" repeatCount="indefinite" values="0;-256"/></rect>
@@ -298,7 +298,7 @@ html{background:#090b0e}
 </style>
 <main>
 <section>
-  <div class="tabs" role="group" aria-label="Mode">
+  <div class="tabs race-ui" role="group" aria-label="Mode">
     <button type="button" data-gm="tt" aria-pressed="true">Time trial</button>
     <button type="button" data-gm="race" aria-pressed="false">Race</button>
   </div>
@@ -373,6 +373,8 @@ html{background:#090b0e}
 .setup .seg button[aria-pressed=true]{opacity:1;background:rgba(255,212,0,.14);color:var(--acc);box-shadow:0 0 0 1px rgba(255,212,0,.5) inset}
 .setup p{margin:0;font-size:12.5px;color:var(--mute)}
 .setup .race-only{display:none}
+.no-race .race-ui{display:none!important}
+body:not(.no-race) .race-off{display:none}
 .race-mode .setup .race-only{display:grid}
 .chal{display:none;margin-top:10px;background:rgba(164,107,255,.12);border:1px solid rgba(164,107,255,.45);border-radius:12px;padding:8px 12px;font-size:14px;align-items:center;gap:8px;flex-wrap:wrap}
 .chal.on{display:flex}
@@ -386,7 +388,7 @@ html{background:#090b0e}
         <button type="button" data-mode="line" aria-pressed="true">Line</button>
         <button type="button" data-mode="corner" aria-pressed="false">+ Corner</button>
         <button type="button" data-mode="thr" aria-pressed="false">+ Throttle</button>
-        <button type="button" data-mode="pass" aria-pressed="false">+ Pass</button>
+        <button type="button" class="race-ui" data-mode="pass" aria-pressed="false">+ Pass</button>
       </div>
     </div>
     <div class="rowb">
@@ -533,10 +535,10 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
       </ul>
     </details>
     <details class="card" open>
-      <summary><span class="hic" style="--c:#a46bff">⇄</span>Racing and grip</summary>
+      <summary><span class="hic" style="--c:#a46bff">⇄</span><span class="race-ui">Racing and grip</span><span class="race-off">Grip and downforce</span></summary>
       <ul>
-        <li><b>Races:</b> you start last of four over 1, 3 or 5 laps. Following closely on a straight gives you a slipstream (less drag); following closely through a corner costs grip. On straights you'll pull out and pass by yourself; in corners you need a pass marker.</li>
-        <li><b>+ Pass (races):</b> if a car is close ahead when you reach this marker, you dive to the inside (or around the outside) and brake later by the amount you choose. Too late and you'll slide wide.</li>
+        <li class="race-ui"><b>Races:</b> you start last of four over 1, 3 or 5 laps. Following closely on a straight gives you a slipstream (less drag); following closely through a corner costs grip. On straights you'll pull out and pass by yourself; in corners you need a pass marker.</li>
+        <li class="race-ui"><b>+ Pass (races):</b> if a car is close ahead when you reach this marker, you dive to the inside (or around the outside) and brake later by the amount you choose. Too late and you'll slide wide.</li>
         <li><b>Grip and downforce:</b> one grip budget for braking, accelerating and turning. Downforce adds grip that grows with speed but costs top speed. The hot hatch has almost none, so its downforce setting barely matters.</li>
       </ul>
     </details>
@@ -602,6 +604,9 @@ const DAY = (() => {
   else { const d = new Date(); y = d.getFullYear(); m = d.getMonth(); dd = d.getDate(); }
   return Math.max(1, Math.round((Date.UTC(y, m, dd) - DAILY_EPOCH) / 864e5) + 1);
 })();
+// Race mode (AI opponents, pass markers) is hidden for now, not removed: set RACE_ON to bring it all back.
+const RACE_ON = false;
+document.body.classList.toggle('no-race', !RACE_ON);
 let srvDaily = false;   // today's server daily is loaded (only then can a daily lap be posted)
 {
   const DP = typeof DAILY_PRO !== 'undefined' ? DAILY_PRO : null;
@@ -611,7 +616,10 @@ let srvDaily = false;   // today's server daily is loaded (only then can a daily
   C.TRACKS.daily = t;
 }
 // storage key of a track: each day's daily keeps its own plan and times
-const tKey = (t = S.track) => t === 'daily' ? 'daily' + DAY : t;
+// Saves for the daily are per day, and kept apart for the server's daily ("dailys7") and the game's built-in one
+// ("daily7", used offline): they're different circuits, so their plans, bests and sectors must never mix.
+const tKey = (t = S.track) => t === 'daily' ? (srvDaily ? 'dailys' : 'daily') + DAY : t;
+let srvPlanSaved = null;   // the server daily's saved plan, checked against its track once that has loaded
 function dailyPro() {
   const t = C.TRACKS.daily;
   if (!t.pro) {
@@ -638,7 +646,7 @@ let S = { ver: PHYS, track: 'ardena', car: 'gt', aero: 'medium', gm: 'tt', diff:
 let line, ideal, plan, tags = [], LP = null, sel = null, mode = 'line', hist = [], run = null, ghost = null, spd = 2, drag = null, pend = false;
 let lastResult = null, showTags = true, probe = null, probeTimer = 0, challenge = null, medalCache = {}, proCache = {};
 let view = { w: 0, h: 0, dpr: 1, sc0: 1 };
-const PL = () => S.plans[tKey()] || (S.plans[tKey()] = { ctrl: C.defaultCtrl(), marks: [], ...(S.track === 'daily' && srvDaily ? { srv: 1 } : {}) });
+const PL = () => S.plans[tKey()] || (S.plans[tKey()] = { ctrl: C.defaultCtrl(), marks: [] });
 const comboKey = () => tKey() + '|' + S.car;
 
 // ---------- model ----------
@@ -697,19 +705,20 @@ function load(d) {
   if (!d || typeof d !== 'object' || (!d.plans && !d.ctrl)) { try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; } }
   if (!d || typeof d !== 'object') return;
   if (d.plans && typeof d.plans === 'object') {
-    for (const t in C.TRACKS) { const p = d.plans[tKey(t)]; if (p && okPts(p.ctrl, C.TRACKS[t].pts.length)) S.plans[tKey(t)] = { ctrl: p.ctrl, marks: cleanMarks(p.marks), snap: true, ...(p.srv ? { srv: 1 } : {}) }; }
+    for (const t in C.TRACKS) { const p = d.plans[tKey(t)]; if (p && okPts(p.ctrl, C.TRACKS[t].pts.length)) S.plans[tKey(t)] = { ctrl: p.ctrl, marks: cleanMarks(p.marks), snap: true }; }
+    if (SRV) srvPlanSaved = d.plans['dailys' + DAY] || null;
   } else if (okPts(d.ctrl, C.TRACKS.ardena.pts.length)) S.plans.ardena = { ctrl: d.ctrl, marks: cleanMarks(d.marks) };   // older single-track save
   const num = o => { const r = {}; if (o && typeof o === 'object') for (const k in o) if (Number.isFinite(o[k])) r[k] = o[k]; return r; };
   if (d.ver === PHYS) { S.best = num(d.best); S.last = num(d.last); if (d.races && typeof d.races === 'object') S.races = d.races;
     if (d.sec && typeof d.sec === 'object') for (const k in d.sec) { const a = d.sec[k]; if (Array.isArray(a) && a.length === 3 && a.every(v => Number.isFinite(v) && v > 0)) S.sec[k] = a; } }
   // results for earlier daily tracks are dropped: that track is gone
-  const old = k => /^daily\d+\|/.test(k) && !k.startsWith(tKey('daily') + '|');
+  const old = k => /^dailys?\d+\|/.test(k) && !k.startsWith('daily' + DAY + '|') && !k.startsWith('dailys' + DAY + '|');
   for (const o of [S.best, S.last, S.races, S.sec]) for (const k in o) if (old(k)) delete o[k];
   else if (d.ver === 2 && Number.isFinite(d.best)) S.best['ardena|gt'] = d.best;
   if (C.TRACKS[d.track]) S.track = d.track;
   if (C.CARS[d.car]) S.car = d.car;
   if (C.AERO[d.aero]) S.aero = d.aero;
-  if (d.gm === 'race') S.gm = 'race';
+  if (d.gm === 'race' && RACE_ON) S.gm = 'race';
   if (DIFF[d.diff]) S.diff = d.diff;
   if ([1, 3, 5].includes(d.laps)) S.laps = d.laps;
   if (typeof d.name === 'string') S.name = d.name.slice(0, 18);
@@ -2120,8 +2129,9 @@ function applyServerDaily(row) {
   if (!row || row.day !== DAY || !row.track || !Array.isArray(row.track.pts)) return false;
   const t = row.track; t.pro = C.dailyDecode(t, row.pro) || t.pts.map(p => p.slice());
   C.TRACKS.daily = t; srvDaily = true;
-  const k = tKey('daily'); if (S.plans[k] && !S.plans[k].srv) delete S.plans[k];
-  delete proCache.daily; for (const key in medalCache) if (key.startsWith(k + '|')) delete medalCache[key];
+  const p = srvPlanSaved, k = tKey('daily');
+  if (p && !S.plans[k] && okPts(p.ctrl, t.pts.length)) S.plans[k] = { ctrl: p.ctrl, marks: cleanMarks(p.marks), snap: true };
+  delete proCache.daily;
   if (S.track === 'daily' && !run) switchTrack('daily'); else renderSetup();
   return true;
 }
