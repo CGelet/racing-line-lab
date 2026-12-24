@@ -42,8 +42,15 @@ jobs:
           for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF; do [ -n "${!v}" ] || { echo "::error::Repository secret $v is missing"; exit 1; }; done
       - name: Link the project
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      # GitHub's runners have no IPv6 and the project's direct database address is IPv6-only on the free plan, so the
+      # schema goes through Supabase's IPv4 pooler (session mode, port 5432). The host is the project's pooler
+      # cluster (East US); the password is URL-encoded because it may contain special characters.
       - name: Database schema
-        run: supabase db push --linked   # without --linked the CLI targets a local database
+        run: |
+          pw=$(node -e 'process.stdout.write(encodeURIComponent(process.env.SUPABASE_DB_PASSWORD))')
+          supabase db push --db-url "postgresql://postgres.${SUPABASE_PROJECT_REF}:${pw}@${POOLER_HOST}:5432/postgres"
+        env:
+          POOLER_HOST: aws-2-us-east-1.pooler.supabase.com
       - name: Function secrets
         run: supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" RLL_SECRET="$RLL_SECRET" ALLOWED_ORIGINS="https://playracingline.com,https://www.playracingline.com"
         env:
