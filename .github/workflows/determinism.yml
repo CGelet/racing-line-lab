@@ -1,15 +1,37 @@
 # Cross-browser determinism: the same plan must give bit-identical lap times in every engine, or dailies and
 # leaderboard checks are unfair. Runs tests/fingerprint.js in Chromium, Firefox and WebKit on Linux, and in
 # Playwright WebKit plus real Safari on macOS (Apple's JavaScriptCore and maths library, as on an iPhone).
+# Only runs when the physics or the fingerprint itself changed (tools/ci-changes.js), plus once a week, because
+# the macOS job is billed at 10x on a private repo.
 name: Determinism
 
 on:
   push:
+    branches: [main]
   pull_request:
-  workflow_dispatch:
+  workflow_dispatch:      # runs everything
+  schedule:
+    - cron: '0 9 * * 1'   # Mondays 09:00 UTC: catches browser or macOS updates that change the maths
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      determinism: ${{ steps.f.outputs.determinism }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: f
+        run: node tools/ci-changes.js
+        env:
+          CI_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_MERGE_BASE: ${{ github.event_name == 'pull_request' }}
+
   linux:
+    needs: changes
+    if: needs.changes.outputs.determinism == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -33,6 +55,8 @@ jobs:
           path: test-results/
 
   macos:
+    needs: changes
+    if: needs.changes.outputs.determinism == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
