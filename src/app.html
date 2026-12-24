@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090b0e">
 <title>Racing line lab</title>
+<!-- tab icon: the header logo simplified for 16 px (yellow tile, racing line, red apex); PNGs for browsers without SVG icons and for iOS home screens -->
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADa0lEQVR4nMRXW0hUQRj+5px129Z0UQMLuoAXMq+Zkma9RKFihA9RmXR9zJeIIvFBooeiRAOlhyDIEBPKFyuIjKCgHhQf0vUSZGalQV5KNF113bPTP2e3VXcXPMddtw9m+c/MOfP9M/P9/+xvgBd4H3LhxHkyd1JLphaDwPCLWh84NRkPWTLalg4yD/EgTJjBdXrxMvXKWAtwKDR3NeZQybKx4HGA9yCDBh/T0w6EBl3UzrJUdEnujpMhJBfIUDkJjHcjj8jfkS0htHBS222gnzP/gRwqJ8cFiVa/C2sIO0mtu1/G+ATzN5xkIC+SwBBUfBmWUNNgwvsPBgz9FJvLIEkcdeU2lBbZvRxgsCBIGB6RcOO+CU9eGcH58lU5nQzP3hqXO8AQa0CQ0G6VUVqxARNT/uUkdqD4gN2nf9UOzM0Dn77JkImvo1fClTvh6ioXwXGiwI7sFAVbYp3Yk+pAVCQP3AFFAeqaTLj1wIQFh4uQc+4hZYwhJ82Bqks2pCUqK86n2wFBXNOwHrFhBhyOscBO5K2Tkxgjz4QjpUXzqL1qg6wxmTNKwxwaMfhDQlZJJLLMZjyNi4fZzTJD5EcGBmCds6GzeUrdcq3QlYDarGLDGE5FRXvIBcLJPh0dDScpv82q7x7TdQQTU64zjzL4fmZxO/R7Ul9S1fV2cpxLVNbZWZ+xLndfSvzKwlsKXTsQv9UBI31xd3QUm8LCUGxxifA5ifDe+BjSExzITXfomVK7CEUuLyyLwMCQBJlCzVtmGy1OtNT+QXK8dgEKaNqBvgEZJeUb1FRL3FBo1SKz7ctwwBJBR0PbXnZ8nmzNAaXdgfoWIyrqzHSrLWY5SgFovGlDft4CAoVfB75SvD96YVQvj/7vy8NqnZET+TQO5ug7a80ONBHxxSozpVzfO1qQN1dPY39mcMgFfMKw5Y3RDznHsfx5tDdOBZVcQPwhGRH38r+OPBLW67Yw1d6+WcHRQ3aUFNqRsE2fujWBuEUYviSzwNNHQu4l1UuM6w6pVaBVaKBzqQMizFIT9GWzANDJqBRLpKzSQw9GhBbTdPSZEtVq/fRwDaFHJUvBZ1dpxqkW7EUHmZkIDTqRgmw6bkUNQ2EgnCok4LZaQK4VXHNXEddelRPwrQjU8lzBORoRpXnwynPgI2Wdeu/y/C8AAAD//8HGebEAAAAGSURBVAMAGjAgfGGaILAAAAAASUVORK5CYII=">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='#ffd400'/%3E%3Cpath d='M6 23.5c5-.8 7.5-4.2 10-8.2S21 8.5 26 8.5' fill='none' stroke='#111' stroke-width='3.6' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='15.3' r='3.6' fill='#ff4040' stroke='#111' stroke-width='1.8'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
 <meta name="claude:search" content="A top-down motorsport strategy game: shape a racing line on one of three circuits, place brake, throttle and overtake markers, pick a car and downforce, then run a time trial or race three AI drivers over several laps with slipstream and passing. Projected speeds, a telemetry speed trace, medals and shareable challenge codes for racing a friend's ghost. Like a racing-line puzzle, a programmable time trial or a race engineer's strategy tool.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -391,9 +395,20 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
 .friends .rowb button{flex:1}
 .friends .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .friends .note b{color:var(--ink)}
-.help ul{margin:8px 0 0;padding-left:18px}
-.help li{margin:6px 0;color:var(--mute);font-size:14px}
-.help b{color:var(--ink);font-weight:600}
+.howto{grid-column:1/-1;margin-top:8px}
+.howto>h2{margin:0 0 10px;font-size:24px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start}
+.hgrid summary{list-style:none;display:flex;align-items:center;gap:10px;font:700 18px/1.2 var(--hd);cursor:pointer;min-height:32px}
+.hgrid summary::-webkit-details-marker{display:none}
+.hgrid summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.hgrid details[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+.hic{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:10px;font-size:17px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+.hgrid ul{margin:10px 0 0;padding:0;list-style:none}
+.hgrid li{margin:0;padding:8px 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+.hgrid b{color:var(--ink);font-weight:600}
+.foot{grid-column:1/-1;margin-top:12px;padding:16px 4px 4px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;color:var(--mute);font-size:12.5px}
+.foot p{margin:0}
+.foot b{color:var(--ink);font-weight:600}
 </style>
 <aside>
   <div class="card" id="insp"></div>
@@ -422,23 +437,47 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
     <div class="rowb"><button type="button" id="loadCode">Race their ghost</button></div>
     <p class="note" id="codeMsg"></p>
   </div>
-  <div class="card help">
-    <h2>How it works</h2>
-    <ul>
-      <li><b>Line:</b> drag the white handles to shape your racing line. On a phone, tap a handle to pick it (yellow ring), then drag it; dragging anywhere else moves the map. Wider corners let you carry more speed.</li>
-      <li><b>+ Corner:</b> tap the line where you want to brake. The editor shows your speed arriving, your target, the corner's limit and your exit speed, and can find a brake point that works.</li>
-      <li><b>+ Throttle:</b> caps engine power until the next corner marker. It limits acceleration, not speed. Only a corner marker uses the brakes.</li>
-      <li><b>+ Pass (races):</b> if a car is close ahead when you reach this marker, you dive to the inside (or around the outside) and brake later by the amount you choose. Too late and you'll slide wide.</li>
-      <li><b>Races:</b> you start last of four over 1, 3 or 5 laps. Following closely on a straight gives you a slipstream (less drag); following closely through a corner costs grip. On straights you'll pull out and pass by yourself; in corners you need a pass marker.</li>
-      <li><b>Grip and downforce:</b> one grip budget for braking, accelerating and turning. Downforce adds grip that grows with speed but costs top speed. The hot hatch has almost none, so its downforce setting barely matters.</li>
-      <li><b>Medals</b> are set per track and car, from the fastest lap the physics allows on a well-chosen line with the best downforce setting: gold within 4%, silver within 10%, bronze within 18%.</li>
-      <li><b>Full screen (phones):</b> the arrows button on the map fills the screen with it. Your tools float on top, and the graph button shows or hides the speed trace.</li>
-      <li><b>Daily:</b> a new circuit every day at midnight, the same for everyone, numbered from Daily #1. Your plan and times are kept for that day; challenge codes made on a daily work on the same day.</li>
-      <li><b>Map:</b> pinch, scroll, use + / −, or double-tap the grass to zoom. Drag empty space to move around.</li>
-      <li><b>Camera:</b> the target button switches between <b>Follow</b> (zooms in and looks ahead of your car), <b>Chase</b> (turns with your car so it always points up) and <b>Whole track</b>. Zooming during a run sets how close it follows; dragging the map frees the camera, and the target button brings it back. A minimap shows everyone while you're zoomed in, and in time trials the HUD shows your gap to your best lap.</li>
-    </ul>
-  </div>
 </aside>
+<section class="howto" aria-labelledby="howtoH">
+  <h2 id="howtoH">How it works</h2>
+  <div class="hgrid">
+    <details class="card" open>
+      <summary><span class="hic" style="--c:#2fd07a">✎</span>Plan your lap</summary>
+      <ul>
+        <li><b>Line:</b> drag the white handles to shape your racing line. On a phone, tap a handle to pick it (yellow ring), then drag it; dragging anywhere else moves the map. Wider corners let you carry more speed.</li>
+        <li><b>+ Corner:</b> tap the line where you want to brake. The editor shows your speed arriving, your target, the corner's limit and your exit speed, and can find a brake point that works.</li>
+        <li><b>+ Throttle:</b> caps engine power until the next corner marker. It limits acceleration, not speed. Only a corner marker uses the brakes.</li>
+      </ul>
+    </details>
+    <details class="card" open>
+      <summary><span class="hic" style="--c:#a46bff">⇄</span>Racing and grip</summary>
+      <ul>
+        <li><b>Races:</b> you start last of four over 1, 3 or 5 laps. Following closely on a straight gives you a slipstream (less drag); following closely through a corner costs grip. On straights you'll pull out and pass by yourself; in corners you need a pass marker.</li>
+        <li><b>+ Pass (races):</b> if a car is close ahead when you reach this marker, you dive to the inside (or around the outside) and brake later by the amount you choose. Too late and you'll slide wide.</li>
+        <li><b>Grip and downforce:</b> one grip budget for braking, accelerating and turning. Downforce adds grip that grows with speed but costs top speed. The hot hatch has almost none, so its downforce setting barely matters.</li>
+      </ul>
+    </details>
+    <details class="card" open>
+      <summary><span class="hic" style="--c:#ffd400">★</span>Daily and medals</summary>
+      <ul>
+        <li><b>Daily:</b> a new circuit every day at midnight, the same for everyone, numbered from Daily #1. Your plan and times are kept for that day; challenge codes made on a daily work on the same day.</li>
+        <li><b>Medals</b> are set per track and car, from the fastest lap the physics allows on a well-chosen line with the best downforce setting: gold within 4%, silver within 10%, bronze within 18%.</li>
+      </ul>
+    </details>
+    <details class="card" open>
+      <summary><span class="hic" style="--c:#3aa0ff">⌖</span>Map and camera</summary>
+      <ul>
+        <li><b>Map:</b> pinch, scroll, use + / −, or double-tap the grass to zoom. Drag empty space to move around.</li>
+        <li><b>Camera:</b> the target button switches between <b>Follow</b> (zooms in and looks ahead of your car), <b>Chase</b> (turns with your car so it always points up) and <b>Whole track</b>. Zooming during a run sets how close it follows; dragging the map frees the camera, and the target button brings it back. A minimap shows everyone while you're zoomed in, and in time trials the HUD shows your gap to your best lap.</li>
+        <li><b>Full screen (phones):</b> the arrows button on the map fills the screen with it. Your tools float on top, and the graph button shows or hides the speed trace.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+<footer class="foot">
+  <p class="honest"><b>The honesty note:</b> yes, this was vibe coded. Yes, you're having fun anyway. Don't complain.</p>
+  <p>© 2026 Racing Line Lab. All rights reserved.</p>
+</footer>
 </main>
 
 <script>
@@ -458,6 +497,8 @@ const STATES = ['Throttle', 'Braking', 'Holding', 'Sliding', 'Spin'];
 const SCOL = ['#2fd07a', '#ff4040', '#ffd400', '#ff4040', '#ff4fd8'];
 const ZMAX = 8, VM = 260;
 const mq = matchMedia('(max-width: 899px)');
+// phones: How it works starts folded to its four headings, so the page doesn't end in a wall of text
+if (mq.matches) document.querySelectorAll('.hgrid details').forEach(d => { d.open = false; });
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const TRACK_SHORT = { ardena: 'Ardena', coast: 'Coastline', kestrel: 'Kestrel', daily: 'Daily' };
 // ---------- daily track ----------
