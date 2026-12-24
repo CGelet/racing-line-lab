@@ -37,6 +37,8 @@ input[type=text]:focus,textarea:focus{border-color:rgba(255,212,0,.55)}
 .brand svg{width:42px;height:42px;flex:none;filter:drop-shadow(0 6px 16px rgba(255,212,0,.28))}
 .brand h1{margin:0;font-size:clamp(26px,5vw,34px);line-height:1;letter-spacing:.2px}
 .brand p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.brand>div{min-width:0}.brand h1{white-space:nowrap}.brand p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:430px){.brand{gap:9px}.brand svg{width:36px;height:36px}.brand h1{font-size:23px}.brand p{font-size:12px}}
 .timing{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
 .tm span{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.8px;font-weight:600}
 .tm b{font-family:var(--hd);font-size:26px;line-height:1.05;font-variant-numeric:tabular-nums}
@@ -52,7 +54,8 @@ claude-share{--claude-radius:10px}
 @media(max-width:600px){.timing{width:100%;gap:10px 18px}.medal{flex:1;min-width:170px;width:auto}}
 .lbb{height:30px;min-height:0;padding:0 11px 0 9px;border-radius:15px;font-size:13px;color:var(--acc);background:rgba(255,212,0,.08);border:1px solid rgba(255,212,0,.3);flex:none;align-self:center;gap:5px}
 .lbb svg{width:16px;height:16px}
-@media(max-width:600px){.lbb span{display:none}.lbb{padding:0;width:30px;border-radius:50%}}
+.lbb .sh{display:none}
+@media(max-width:600px){.lbb .lg{display:none}.lbb .sh{display:inline}.lbb{padding:0 10px 0 8px}}
 .helpb{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;font:800 15px Inter,system-ui,sans-serif;color:var(--mute);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);flex:none;align-self:center}
 .intro{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,6,8,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:fadein .25s ease-out}
 [hidden]{display:none!important}
@@ -118,6 +121,17 @@ claude-share{--claude-radius:10px}
 @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 @media(max-width:760px){.igrid{grid-template-columns:repeat(2,1fr)}.introcard{padding:18px 12px 14px}.introcard h2{font-size:24px}.itile span{font-size:12px}}
+/* The start screen never scrolls inside its card: compact tiles on phones, four columns on short landscape screens.
+   If a very small screen still can't fit it, the whole overlay scrolls like a page instead. */
+#intro{overflow-y:auto;overscroll-behavior:contain}
+#intro .introcard{max-height:none;overflow:visible;margin:auto}
+@media(max-width:760px){#intro{padding:10px}#intro .introcard{padding:14px 10px 12px}#intro h2{font-size:22px}#intro .lead{margin:2px 0 10px;font-size:14px}
+  #intro .igrid{gap:7px}#intro .itile{padding:6px 6px 8px;border-radius:12px}#intro .itile svg{aspect-ratio:120/50;margin-bottom:5px;border-radius:8px}
+  #intro .itile b{font-size:13.5px}#intro .itile span{font-size:11.5px;line-height:1.28}#introGo{margin-top:10px}}
+@media(max-width:380px){#intro .itile svg{aspect-ratio:120/42}#intro .itile span{font-size:11px}}
+@media(max-height:520px) and (min-width:560px){#intro .igrid{grid-template-columns:repeat(4,1fr)}#intro .itile svg{aspect-ratio:120/44}#intro .lead{display:none}#intro h2{font-size:20px}#intro .introcard{padding:10px 12px}#introGo{margin-top:8px}}
+@media(max-width:760px) and (max-height:720px){#intro{padding:6px}#intro h2{font-size:19px}#introGo{margin-top:6px;min-height:40px}#intro .itile b{font-size:13px}#intro .lead{display:none}#intro .itile svg{aspect-ratio:120/36}#intro .itile span{font-size:11px;line-height:1.22}#intro .introcard{padding:10px 8px}}
+@media(max-height:430px) and (min-width:560px){#intro .itile svg{aspect-ratio:120/30;margin-bottom:3px}#intro .itile{padding:5px 6px 6px}#intro .itile span{font-size:10.5px;line-height:1.2}#intro .igrid{gap:6px}}
 @media(prefers-reduced-motion:reduce){.itile,.intro{animation:none}}
 </style>
 <header class="top">
@@ -125,7 +139,7 @@ claude-share{--claude-radius:10px}
     <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#ffd400"/><path d="M8 28c6-1 9-5 12-10s6-8 12-8" fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round"/><circle cx="20" cy="18" r="3.2" fill="#ff4040" stroke="#111" stroke-width="1.6"/><path d="M27 26h6v6h-6zM33 32h-3v-3h3z" fill="#111"/></svg>
     <div><h1>Racing Line Lab</h1><p id="sub">Ardena Circuit</p></div>
     <button type="button" class="helpb" id="helpBtn" aria-label="How to play">?</button>
-    <button type="button" class="lbb" id="lbBtn" aria-label="Leaderboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0V4zM5 5H3v2a4 4 0 0 0 4 4M19 5h2v2a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Leaderboard</span></button>
+    <button type="button" class="lbb" id="lbBtn" aria-label="Leaderboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0V4zM5 5H3v2a4 4 0 0 0 4 4M19 5h2v2a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lg">Leaderboard</span><span class="sh">Board</span></button>
   </div>
   <div class="timing">
     <div class="tm"><span>Last</span><b id="last">—</b></div>
@@ -189,8 +203,20 @@ claude-share{--claude-radius:10px}
 <path d="M110 36 Q100 60 60 60" fill="none" stroke="#2fd07a" stroke-width="7" stroke-linecap="round" opacity=".25"><animate attributeName="opacity" dur="3s" repeatCount="indefinite" values=".25;.25;1;1;.25" keyTimes="0;.62;.75;.9;1"/></path>
 <text x="22" y="40" font-size="9" font-weight="800" fill="#fff">S1</text><text x="84" y="34" font-size="9" font-weight="800" fill="#fff">S2</text><text x="74" y="52" font-size="9" font-weight="800" fill="#fff">S3</text></svg><b>Sectors</b><span>Three timed sectors. Green beats your best, yellow is slower, purple is gold pace.</span></div>
       <div class="itile" style="--i:6"><svg viewBox="0 0 120 70" aria-hidden="true"><rect x="10" y="8" width="38" height="44" rx="6" fill="#1d2128" stroke="#ffd400" stroke-width="1.5"/><rect x="10" y="8" width="38" height="11" rx="5" fill="#ffd400"/><text x="29" y="42" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">#DAYNUM</text>
-<path d="M62 54 H102 Q112 54 110 42 L104 30 Q100 22 92 26 L82 32 Q74 36 72 26 Q70 14 80 12 H96" fill="none" stroke="#e9edf2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="140" stroke-dashoffset="140"><animate attributeName="stroke-dashoffset" dur="3s" repeatCount="indefinite" values="140;0;0;140" keyTimes="0;.6;.9;1"/></path></svg><b>Daily #DAYNUM</b><span>A new circuit every day, the same for everyone.</span></div>
-      <div class="itile" style="--i:7"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M4 30 H116" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g opacity=".45"><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#c9a6ff"/><animateMotion dur="3s" repeatCount="indefinite" path="M8 30 H104"/></g><g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" keyPoints="0;.4;1" keyTimes="0;.6;1" calcMode="linear" path="M4 30 H112"/></g>
+<path d="M62 54 H102 Q112 54 110 42 L104 30 Q100 22 92 26 L82 32 Q74 36 72 26 Q70 14 80 12 H96" fill="none" stroke="#e9edf2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="140" stroke-dashoffset="140"><animate attributeName="stroke-dashoffset" dur="3s" repeatCount="indefinite" values="140;0;0;140" keyTimes="0;.6;.9;1"/></path></svg><b>Daily #DAYNUM</b><span id="introDaily">A new circuit every day, the same for everyone.</span></div>
+            <div class="itile lb-only" style="--i:8"><svg viewBox="0 0 120 70" aria-hidden="true">
+<g font-family="ui-monospace,monospace" font-size="8" font-weight="700">
+<g><rect x="14" y="8" width="92" height="14" rx="4" fill="rgba(0,0,0,.28)"/><text x="20" y="18" fill="#9aa3ad">1</text><text x="30" y="18" fill="#e8eaed">Mika</text><text x="100" y="18" text-anchor="end" fill="#e8eaed">48.91</text>
+<animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite" values="0 0;0 0;0 18;0 18" keyTimes="0;.35;.5;1"/></g>
+<g><rect x="14" y="26" width="92" height="14" rx="4" fill="rgba(0,0,0,.28)"/><text x="20" y="36" fill="#9aa3ad">2</text><text x="30" y="36" fill="#e8eaed">Jo</text><text x="100" y="36" text-anchor="end" fill="#e8eaed">49.30</text>
+<animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite" values="0 0;0 0;0 18;0 18" keyTimes="0;.35;.5;1"/></g>
+<g><rect x="14" y="44" width="92" height="14" rx="4" fill="#ffd400"/><text x="30" y="54" fill="#111">You</text><text x="100" y="54" text-anchor="end" fill="#111">48.62</text>
+<animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite" values="0 0;0 0;0 -36;0 -36" keyTimes="0;.35;.5;1"/></g>
+</g></svg><b>Leaderboard</b><span>Post your best lap. A board for every track, car and downforce. Watch the top routes once a daily closes.</span></div>
+      <div class="itile lb-off" style="--i:8"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M8 52 Q60 4 112 52" fill="none" stroke="#3a3f47" stroke-width="12" stroke-linecap="round"/>
+<g><rect x="-7" y="-3.5" width="14" height="7" rx="2.4" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" rotate="auto" path="M8 52 Q60 4 112 52"/></g>
+<g stroke="#3aa0ff" stroke-width="2" fill="none" stroke-linecap="round"><path d="M40 10 v8 m-3 -3 l3 3 l3 -3"/><path d="M60 6 v8 m-3 -3 l3 3 l3 -3"/><path d="M80 10 v8 m-3 -3 l3 3 l3 -3"/><animate attributeName="opacity" dur="1.5s" repeatCount="indefinite" values=".3;1;.3"/></g></svg><b>Car &amp; downforce</b><span>Three cars. More downforce grips harder in corners but costs top speed.</span></div>
+<div class="itile" style="--i:7"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M4 30 H116" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g opacity=".45"><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#c9a6ff"/><animateMotion dur="3s" repeatCount="indefinite" path="M8 30 H104"/></g><g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" keyPoints="0;.4;1" keyTimes="0;.6;1" calcMode="linear" path="M4 30 H112"/></g>
 <text x="60" y="58" text-anchor="middle" font-size="9" font-family="ui-monospace,monospace" fill="#9aa3ad">RLL1-eyJuIjoi…</text></svg><b>Race your friends</b><span>Share a code and they race your ghost. Share your sectors too.</span></div>
     </div>
     <button type="button" id="introGo">Start racing</button>
@@ -368,12 +394,13 @@ html{background:#090b0e}
 .setup{display:grid;gap:8px;margin-top:12px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0)),var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--sh)}
 .setup .r{display:grid;grid-template-columns:6.2em minmax(0,1fr);align-items:center;gap:8px}
 .setup .r>span{font-weight:600;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.7px}
-.setup .seg{border:0;padding:0;background:transparent;box-shadow:none}.setup .seg button{flex:1;background:var(--panel2);padding:0 6px;font-size:14px;color:var(--ink);opacity:.8}
-.setup .seg button:hover{opacity:1}
-.setup .seg button[aria-pressed=true]{opacity:1;background:rgba(255,212,0,.14);color:var(--acc);box-shadow:0 0 0 1px rgba(255,212,0,.5) inset}
+.setup .seg{border:0;padding:0;background:transparent;box-shadow:none}.setup .seg button{flex:1;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);padding:0 6px;font-size:14px;color:var(--ink);opacity:.85}
+.setup .seg button:hover{opacity:1;background:rgba(255,255,255,.08)}
+.setup .seg button[aria-pressed=true]{opacity:1;background:rgba(255,212,0,.14);border-color:transparent;color:var(--acc);box-shadow:0 0 0 1px rgba(255,212,0,.5) inset}
 .setup p{margin:0;font-size:12.5px;color:var(--mute)}
 .setup .race-only{display:none}
 .no-race .race-ui{display:none!important}
+body:not(.lb-on) .lb-only,.lb-on .lb-off{display:none!important}
 body:not(.no-race) .race-off{display:none}
 .race-mode .setup .race-only{display:grid}
 .chal{display:none;margin-top:10px;background:rgba(164,107,255,.12);border:1px solid rgba(164,107,255,.45);border-radius:12px;padding:8px 12px;font-size:14px;align-items:center;gap:8px;flex-wrap:wrap}
@@ -509,11 +536,11 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
       <span><i style="background:var(--red)"></i>Sliding</span>
       <span><i style="background:var(--mag)"></i>Spin</span>
     </div>
-    <p class="tip">Drag across the trace to read the projected speed anywhere on the lap.</p>
+    <p class="tip">Drag across the trace to read the speed anywhere on the lap.</p>
   </div>
   <div class="card friends">
     <h2>Play with friends</h2>
-    <p>Send your best lap as a challenge code. Whoever pastes it races your ghost, on your track and car, with the lap time worked out again from your plan, so nobody can fake one.</p>
+    <p>Share your best lap as a code. Whoever pastes it races your ghost on your track and car. The time is worked out again from your plan, so it can't be faked.</p>
     <label for="pname">Your name</label>
     <input type="text" id="pname" maxlength="18" placeholder="Name shown with your codes" autocomplete="nickname">
     <div class="rowb"><button type="button" id="copyCode">Copy my challenge code</button></div>
@@ -607,6 +634,7 @@ const DAY = (() => {
 // Race mode (AI opponents, pass markers) is hidden for now, not removed: set RACE_ON to bring it all back.
 const RACE_ON = false;
 document.body.classList.toggle('no-race', !RACE_ON);
+document.body.classList.toggle('lb-on', !!LB_CFG);
 let srvDaily = false;   // today's server daily is loaded (only then can a daily lap be posted)
 {
   const DP = typeof DAILY_PRO !== 'undefined' ? DAILY_PRO : null;
@@ -1195,7 +1223,7 @@ function plot(canvas, s0, s1, o) {
   c.font = '11px Inter, system-ui, sans-serif'; c.fillStyle = '#6f7782'; c.textAlign = 'right'; c.textBaseline = 'middle';
   const gs = vmax > 160 ? 50 : vmax > 80 ? 25 : 10;
   for (let v = gs; v < vmax; v += gs) { const y = Y(v / 3.6); c.fillText(v, pl - 5, y); c.strokeStyle = '#232830'; c.lineWidth = 1; c.beginPath(); c.moveTo(pl, y); c.lineTo(w - 4, y); c.stroke(); }
-  if (!o.mini) { c.textAlign = 'center'; for (let d = 200; d < line.L; d += 200) { const x = X(d); if (x > pl + 10) c.fillText(d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km', x, h - 7); } }
+  if (!o.mini) { c.textAlign = 'center'; const st = [200, 400, 500, 1000, 2000].find(v => X(v) - X(0) >= 56) || 2000; for (let d = st; d < line.L; d += st) { const x = X(d); if (x > pl + 10) c.fillText(d < 1000 ? d + ' m' : (d / 1000).toFixed(1) + ' km', x, h - 7); } }
   if (o.zone) { c.fillStyle = 'rgba(255,212,0,.08)'; c.fillRect(X(o.zone[0]), pt, X(o.zone[1]) - X(o.zone[0]), h - pt - pb); }
   for (const m of PL().marks) {
     const s = m.u * line.L, e = Math.min(line.L, s + (m.len || 0)), on = sel && sel.id === m.id;
@@ -1234,7 +1262,7 @@ function drawTrace() {
 function renderInfo() {
   const corners = PL().marks.filter(m => m.type === 'corner').length, passes = PL().marks.filter(m => m.type === 'pass').length;
   $('stats').innerHTML =
-    `<div class="stat"><span>Line potential</span><b>${ideal.time.toFixed(1)}<em> s</em></b></div>` +
+    `<div class="stat"><span>Potential</span><b>${ideal.time.toFixed(1)}<em> s</em></b></div>` +
     `<div class="stat"><span>Plan</span><b style="color:${plan.spins ? 'var(--mag)' : plan.slides ? 'var(--red)' : 'var(--grn)'}">${plan.spins ? plan.spins + '<em> spin' + (plan.spins > 1 ? 's' : '') + '</em>' : plan.slides ? plan.slides + '<em> slide' + (plan.slides > 1 ? 's' : '') + '</em>' : 'Clean'}</b></div>` +
     `<div class="stat"><span>Markers</span><b>${corners}<em> corner${corners === 1 ? '' : 's'}${passes ? ', ' + passes + ' pass' : ''}</em></b></div>`;
   const w = $('warn'); w.hidden = !line.offCount; if (line.offCount) w.textContent = `Your line leaves the track for ${Math.round(line.offCount * line.ds)} m, and the car is slow on the grass there.`;
@@ -1261,7 +1289,7 @@ function medalBar() {
   $('mfill').style.width = b ? mpos(b) + '%' : '0';
 }
 const HINT = {
-  line: ['Edit line', 'Drag the white handles to reshape your line (on a touch screen, tap a handle first, then drag it). The handle on the start line slides across the track. Tap a marker to edit it. Tags on the track show your projected speed at each braking point and apex.'],
+  line: ['Edit line', 'Drag the white handles to reshape your line (on a touch screen, tap one first, then drag). Tap a marker to edit it. The tags show your speed at each braking point and apex.'],
   corner: ['Place corner markers', 'Tap the line just before a corner. The marker starts just under that corner\'s speed limit, and you can fine-tune it here.'],
   thr: ['Place throttle markers', 'Tap the line to cap engine power from that point until the next corner marker.'],
   pass: ['Place pass markers', 'Tap the line about 100 m before a braking zone. In a race, if a car is close ahead there, you\'ll attack: move inside or outside and brake later.']
@@ -1818,6 +1846,7 @@ function shareText(res = lastResult) {
 function showIntro() {
   const el = $('intro');
   el.querySelectorAll('.itile b, .itile svg text').forEach(n => { n.textContent = n.textContent.replace('DAYNUM', DAY); });
+  if (SRV) $('introDaily').textContent = 'A new circuit at midnight Eastern, the same for everyone.';
   el.hidden = false; el.querySelector('.introcard').scrollTop = 0; $('introGo').focus({ preventScroll: true });
   el.querySelectorAll('svg').forEach(v => RM.matches ? v.pauseAnimations?.() : v.unpauseAnimations?.());
 }
