@@ -52,14 +52,14 @@ jobs:
         env:
           POOLER_HOST: aws-2-us-east-1.pooler.supabase.com
       - name: Function secrets
-        run: supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" RLL_SECRET="$RLL_SECRET" ALLOWED_ORIGINS="https://playracingline.com,https://www.playracingline.com"
+        run: supabase secrets set --yes --project-ref "$SUPABASE_PROJECT_REF" RLL_SECRET="$RLL_SECRET" ALLOWED_ORIGINS="https://playracingline.com,https://www.playracingline.com"
         env:
           RLL_SECRET: ${{ secrets.RLL_SECRET }}
       - name: Edge Functions (with this commit's core)
         run: |
           node scripts/build-functions.js
-          supabase functions deploy submit --project-ref "$SUPABASE_PROJECT_REF"
-          supabase functions deploy feedback --project-ref "$SUPABASE_PROJECT_REF"
+          supabase functions deploy submit --yes --project-ref "$SUPABASE_PROJECT_REF"
+          supabase functions deploy feedback --yes --project-ref "$SUPABASE_PROJECT_REF"
       - name: Today's and tomorrow's dailies
         run: node tools/publish-days.js
         env:
