@@ -71,6 +71,7 @@ async function submit(b: any) {
   const r = CORE.scorePlan(pro ? { ...track, pro } : track, b.car, b.aero, plan);
   const official = { time: String(r.time), splits: r.splits.map(String), spins: r.spins };
   if (r.dnf) throw fail(422, 'The lap did not finish');
+  if (r.limits) throw fail(422, 'Your line leaves the track, so the lap doesn\'t count (track limits)');
   const c = b.claimed ?? {};
   const same = c.time === official.time && JSON.stringify(c.splits) === JSON.stringify(official.splits) && c.spins === official.spins;
 

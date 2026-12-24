@@ -562,6 +562,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
         <li><b>Line:</b> drag the white handles to shape your racing line. On a phone, tap a handle to pick it (yellow ring), then drag it; dragging anywhere else moves the map. Wider corners let you carry more speed.</li>
         <li><b>+ Corner:</b> tap the line where you want to brake. The editor shows your speed arriving, your target, the corner's limit and your exit speed, and can find a brake point that works.</li>
         <li><b>+ Throttle:</b> caps engine power until the next corner marker. It limits acceleration, not speed. Only a corner marker uses the brakes.</li>
+        <li><b>Track limits:</b> your line must stay on the track (the kerbs count as track). If any of it is off, the lap doesn't count and the Plan box says Off track. Sliding wide onto the grass during a lap is allowed, it just costs grip.</li>
       </ul>
     </details>
     <details class="card" open>
@@ -1266,9 +1267,9 @@ function renderInfo() {
   const corners = PL().marks.filter(m => m.type === 'corner').length, passes = PL().marks.filter(m => m.type === 'pass').length;
   $('stats').innerHTML =
     `<div class="stat"><span>Potential</span><b>${ideal.time.toFixed(1)}<em> s</em></b></div>` +
-    `<div class="stat"><span>Plan</span><b style="color:${plan.spins ? 'var(--mag)' : plan.slides ? 'var(--red)' : 'var(--grn)'}">${plan.spins ? plan.spins + '<em> spin' + (plan.spins > 1 ? 's' : '') + '</em>' : plan.slides ? plan.slides + '<em> slide' + (plan.slides > 1 ? 's' : '') + '</em>' : 'Clean'}</b></div>` +
+    `<div class="stat"><span>Plan</span>${plan.limits ? '<b style="color:var(--red)" title="Part of your line is off the track (past the kerbs), so laps won\'t count. Pull the handles back onto the track.">Off track</b>' : `<b style="color:${plan.spins ? 'var(--mag)' : plan.slides ? 'var(--red)' : 'var(--grn)'}">${plan.spins ? plan.spins + '<em> spin' + (plan.spins > 1 ? 's' : '') + '</em>' : plan.slides ? plan.slides + '<em> slide' + (plan.slides > 1 ? 's' : '') + '</em>' : 'Clean'}</b>`}</div>` +
     `<div class="stat"><span>Markers</span><b>${corners}<em> corner${corners === 1 ? '' : 's'}${passes ? ', ' + passes + ' pass' : ''}</em></b></div>`;
-  const w = $('warn'); w.hidden = !line.offCount; if (line.offCount) w.textContent = `Your line leaves the track for ${Math.round(line.offCount * line.ds)} m, and the car is slow on the grass there.`;
+  const w = $('warn'); w.hidden = !line.offCount; if (line.offCount) w.textContent = `Your line leaves the track for ${Math.round(line.offCount * line.ds)} m (marked on the map). Laps won't count until it's back on the track (track limits).`;
   const k = comboKey();
   if (S.gm === 'race') {
     const rk = S.races[k + '|' + S.diff];
@@ -1782,29 +1783,30 @@ function renderTower() {
 }
 function finish() {
   const r = run.r, t = r.time, prev = run.prevBest, k = comboKey(), M = medals();
-  const med = M.find(m => t <= m[0]);
-  const isBest = !r.dnf && (!prev || t < prev);
-  if (!r.dnf) S.last[k] = t;
+  const bad = r.dnf || r.limits;   // did not finish, or the line leaves the track: the lap doesn't count
+  const med = bad ? null : M.find(m => t <= m[0]);
+  const isBest = !bad && (!prev || t < prev);
+  if (!bad) S.last[k] = t;
   if (isBest) { S.best[k] = t; if (!challenge) ghost = { frames: r.frames, color: '#ffffff' }; }
-  const sd = r.dnf ? null : secDur(r), pbs = S.sec[k] ? S.sec[k].slice() : null;
+  const sd = bad ? null : secDur(r), pbs = S.sec[k] ? S.sec[k].slice() : null;
   if (sd) S.sec[k] = sd.map((d, j) => pbs ? Math.min(pbs[j], d) : d);
-  lastResult = r.dnf ? null : { t, sd, med };
+  lastResult = bad ? null : { t, sd, med };
   save(); stopRun();
   $('rSec').innerHTML = sd ? sd.map((d, j) => { const pb = pbs && pbs[j], col = secPB(j, d, pb);
     const dl = pb ? `<i style="color:${d < pb ? 'var(--pb)' : 'var(--mute)'}">${d < pb ? '−' : '+'}${Math.abs(d - pb).toFixed(2)}</i>` : '<i style="color:var(--pb)">first</i>';
     return `<div style="--c:${col}"><small>S${j + 1}</small><b>${d.toFixed(2)}</b>${dl}</div>`; }).join('') : '';
   $('rShare').hidden = !sd; $('rShareMsg').textContent = '';
-  $('rT').textContent = r.dnf ? 'DNF' : t.toFixed(2) + ' s';
-  const rm = $('rM'); rm.textContent = r.dnf ? 'Did not finish' : med ? med[1] + ' medal' : 'No medal yet';
+  $('rT').textContent = r.dnf ? 'DNF' : r.limits ? 'Track limits' : t.toFixed(2) + ' s';
+  const rm = $('rM'); rm.textContent = r.dnf ? 'Did not finish' : r.limits ? `Your line leaves the track, so ${t.toFixed(2)} s doesn't count` : med ? med[1] + ' medal' : 'No medal yet';
   rm.style.background = med ? med[2] : '#2a2f37'; rm.style.color = med ? '#111' : 'var(--mute)';
   const rd = $('rD');
-  if (challenge && !r.dnf) { const d = t - challenge.time; rd.textContent = d < 0 ? `You beat ${challenge.name} by ${(-d).toFixed(2)} s` : `${d.toFixed(2)} s behind ${challenge.name}`; rd.style.color = d < 0 ? 'var(--grn)' : 'var(--mute)'; }
-  else if (prev && !r.dnf) { rd.textContent = isBest ? `New best · −${(prev - t).toFixed(2)} s` : `+${(t - prev).toFixed(2)} s to your best`; rd.style.color = isBest ? 'var(--pb)' : 'var(--mute)'; }
+  if (challenge && !bad) { const d = t - challenge.time; rd.textContent = d < 0 ? `You beat ${challenge.name} by ${(-d).toFixed(2)} s` : `${d.toFixed(2)} s behind ${challenge.name}`; rd.style.color = d < 0 ? 'var(--grn)' : 'var(--mute)'; }
+  else if (prev && !bad) { rd.textContent = isBest ? `New best · −${(prev - t).toFixed(2)} s` : `+${(t - prev).toFixed(2)} s to your best`; rd.style.color = isBest ? 'var(--pb)' : 'var(--mute)'; }
   else { rd.textContent = isBest ? 'First timed lap' : ''; rd.style.color = 'var(--pb)'; }
   $('rTable').innerHTML = '';
   const bits = [r.spins + ' spin' + (r.spins === 1 ? '' : 's'), r.slides + ' slide' + (r.slides === 1 ? '' : 's')];
   if (r.grassT > 0.2) bits.push(`${r.grassT.toFixed(1)} s on grass`);
-  const goal = M.filter(m => t > m[0]).pop();
+  const goal = bad ? null : M.filter(m => t > m[0]).pop();
   if (goal) bits.push(`${goal[1]} needs ${goal[0].toFixed(1)} s`);
   $('rSub').textContent = bits.join(' · ');
   lbOffer(r);
@@ -2014,7 +2016,7 @@ const LB = !LB_CFG ? null : LB_CFG.mock ? mockBackend() : supabase(LB_CFG);
 // Offered when a finished time-trial lap beats this player's posted best on the board (map x car x downforce).
 function lbOffer(r) {
   const el = $('rPost'); el.hidden = true; el.innerHTML = '';
-  if (!LB || r.dnf) return;
+  if (!LB || r.dnf || r.limits) return;
   if (S.track === 'daily' && SRV && !srvDaily) { el.hidden = false; el.innerHTML = '<span>Today\'s daily couldn\'t be loaded from the leaderboard, so this lap can\'t be posted. Your times are still saved.</span>'; return; }
   const key = boardKey(), best = S.posted && S.posted[key];
   if (best && !(r.time < best)) { el.hidden = false; el.innerHTML = `<span>Your posted best on this board: <b>${best.toFixed(3)} s</b></span>`; return; }
