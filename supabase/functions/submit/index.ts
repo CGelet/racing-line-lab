@@ -61,7 +61,13 @@ async function submit(b: any) {
   }
 
   // One scoring path shared with the game (prerequisite 3): decode, clamp, build, simulate with splits.
-  const plan = CORE.decodePlan(b.fmt, b.code, track);
+  // The code is the game's challenge code: "RLL1-" + base64url(JSON { tr, dn, c, a, d, m }). It must be for this board.
+  let o: any;
+  try { o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b.code.slice(5).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); }
+  catch { throw fail(400, 'Damaged plan code'); }
+  if (!b.code.startsWith('RLL1-') || o.c !== b.car || o.a !== b.aero || (daily ? o.tr !== 'daily' || o.dn !== day : o.tr !== map)) throw fail(400, 'The plan is for a different board');
+  const plan = CORE.decodePlan(track, o.d, o.m);
+  if (!plan) throw fail(400, 'Damaged plan code');
   const r = CORE.scorePlan(pro ? { ...track, pro } : track, b.car, b.aero, plan);
   const official = { time: String(r.time), splits: r.splits.map(String), spins: r.spins };
   if (r.dnf) throw fail(422, 'The lap did not finish');

@@ -72,7 +72,10 @@ create view routes as
         from runs r where status in ('ok','mismatch') and not hidden and day is not null) x
   join days d on d.day = x.day
   where now() >= d.opens_at + interval '24 hours' and x.rank <= 20;
-grant select on today_track, board, dailies, routes to anon;
+-- Tracks of closed dailies, so the game can draw and re-run a revealed route.
+create view closed_days as
+  select day, track, pro from days where now() >= opens_at + interval '24 hours';
+grant select on today_track, board, dailies, routes, closed_days to anon;
 
 -- Daily cleanup, called by the nightly workflow. Daily runs older than 90 days are deleted except each board's
 -- top 20, which are kept for good so old routes stay viewable. Permanent-track boards are never trimmed.
