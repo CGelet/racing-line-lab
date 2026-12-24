@@ -85,6 +85,9 @@ claude-share{--claude-radius:10px}
 .lbrow.me{background:rgba(178,108,255,.12)}
 .lbrow.me .nm{color:var(--pb);font-weight:600}
 .lbrow.gap{min-height:22px;justify-content:center;color:var(--mute);font-size:12px;display:flex}
+.lbrow.pro{background:rgba(164,107,255,.08)}.lbrow.pro .nm{color:#c9a8ff;font-weight:700}
+.pb{font-size:10px;font-weight:800;letter-spacing:.06em;color:#111;background:#a46bff;border-radius:5px;padding:2px 5px}
+.pa{display:flex;gap:4px}
 .lbrow.day{grid-template-columns:minmax(0,1fr) auto;cursor:pointer}
 .lbrow.day:hover{background:var(--hi)}
 .lbempty{padding:22px 12px;text-align:center;color:var(--mute);font-size:14px}
@@ -1942,6 +1945,7 @@ function supabase(cfg) {
     rank: async (m, c, a) => (await post('/rest/v1/rpc/rank_of', { m, c, a, p: pid() }))[0] || { rank: null, of_n: 0 },
     dailies: () => get('dailies?order=day.desc&limit=90'),
     routes: (m, c, a) => get(`routes?${q(m, c, a)}&order=rank.asc`),
+    pro: async (m, c, a) => (await get(`pro_board?${q(m, c, a)}&select=time,code`))[0] || null,
     dayTrack: async day => (await get(`closed_days?day=eq.${day}&select=track,pro`))[0],
     submit: body => post('/functions/v1/submit', body),
     feedback: body => post('/functions/v1/feedback', body),
@@ -1977,6 +1981,10 @@ function mockBackend() {
       return wait(b.map((x, i) => ({ rank: x.rank, name: x.name, time: String(x.time), fmt: 'RLL1', code: mockCode(t, day, c, a, 10 - i * 0.4, x.name) })));
     },
     dayTrack: day => wait(this_dayTrack(day)),
+    // the Pro row: a bit quicker than the made-up leader; its code only once the daily has closed
+    pro: async (m, c, a) => { const day = m.startsWith('daily-') ? +m.slice(6) : 0; if (!day) return null;
+      const b = ranked(m, c, a), time = String(+((b[0] ? b[0].time : 60) * 0.985).toFixed(3));
+      return wait({ time, code: day < DAY ? mockCode(await this_dayTrack(day), day, c, a, 12, 'Pro') : null }); },
     submit: body => { const rows = rowsOf(body.map, body.car, body.aero), me = rows.find(x => x.player === body.player), t = +body.claimed.time;
       if (me) { if (t < me.time) Object.assign(me, { time: t, name: body.name }); } else rows.push({ player: body.player, name: body.name, time: t, spins: body.claimed.spins, at: rows.length });
       const b = ranked(body.map, body.car, body.aero); return wait({ status: 'ok', official: body.claimed, rank: b.findIndex(x => x.player === body.player) + 1, of: b.length }); },
@@ -2061,19 +2069,29 @@ async function loadBoard() {
   if (map === 'past') return loadDailies();
   const day = map.startsWith('daily-') ? +map.slice(6) : 0, live = day === DAY, closed = day && day < DAY;
   try {
-    const [rows, me, routes] = await Promise.all([LB.board(map, car, aero), LB.rank(map, car, aero), closed ? LB.routes(map, car, aero) : null]);
+    const [rows, me, routes, pro] = await Promise.all([LB.board(map, car, aero), LB.rank(map, car, aero), closed ? LB.routes(map, car, aero) : null,
+      day ? LB.pro(map, car, aero).catch(() => null) : null]);
     if (req !== lbReq) return;
     const n = me.of_n || rows.length;
     stat.innerHTML = (live ? `<span class="bd">LIVE</span> closes in ${hm(msToClose())}` : closed ? '<span class="bd fin">FINAL</span> fastest lines can be watched' : '') +
       `<span>${n.toLocaleString()} driver${n === 1 ? '' : 's'}</span>` + demo;
-    if (!rows.length) { list.innerHTML = '<div class="lbempty">Nobody has posted here yet. Be first.</div>'; return; }
+    // The Pro row: the daily's pro line driven by the game (tools/pro-ghost.js). Its time shows while the daily is
+    // open; its line (Watch, Copy code) only once it has closed.
+    const proRow = pro ? `<div class="lbrow pro"><span class="rk"><span class="pb">PRO</span></span><span class="nm">Pro line</span><span class="tm">${(+pro.time).toFixed(3)}</span>${pro.code ? '<span class="pa"><button type="button" class="wb" data-pw>Watch</button><button type="button" class="wb" data-pc>Code</button></span>' : '<span></span>'}</div>` : '';
+    const wirePro = () => { if (!pro || !pro.code) return;
+      list.querySelector('[data-pw]').onclick = () => watch({ rank: 0, name: 'Pro line', code: pro.code }, day, car, aero);
+      list.querySelector('[data-pc]').onclick = async e => { try { await navigator.clipboard.writeText(pro.code); e.target.textContent = 'Copied'; } catch (_) { prompt('Pro line code', pro.code); } }; };
+    if (!rows.length) { list.innerHTML = proRow + '<div class="lbempty">Nobody has posted here yet. Be first.</div>'; wirePro(); return; }
     const byRank = new Map((routes || []).map(r => [r.rank + '|' + r.name, r]));
     const row = (x, mine) => { const rt = byRank.get(x.rank + '|' + x.name);
       return `<div class="lbrow${mine ? ' me' : ''}"><span class="rk">${x.rank}</span><span class="nm">${esc(x.name)}</span><span class="tm">${(+x.time).toFixed(3)}</span>${rt ? `<button type="button" class="wb" data-w="${x.rank}|${esc(x.name)}">Watch</button>` : '<span></span>'}</div>`; };
-    let h = rows.map(x => row(x, me.rank === x.rank && x.name === S.name)).join('');
+    let h = '', placed = !proRow;
+    for (const x of rows) { if (!placed && +pro.time <= +x.time) { h += proRow; placed = true; } h += row(x, me.rank === x.rank && x.name === S.name); }
+    if (!placed && rows.length < 50) h += proRow;
     if (me.rank && me.rank > rows.length) h += `<div class="lbrow gap">···</div><div class="lbrow me"><span class="rk">${me.rank}</span><span class="nm">${esc(S.name || 'You')}</span><span class="tm">${S.posted && S.posted[boardKey(map, car, aero)] ? S.posted[boardKey(map, car, aero)].toFixed(3) : ''}</span><span></span></div>`;
     list.innerHTML = h;
     list.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => watch(byRank.get(b.dataset.w), day, car, aero); });
+    wirePro();
   } catch (e) { if (req === lbReq) list.innerHTML = `<div class="lbempty">${esc(e.message)}. The game works as usual.</div>`; }
 }
 async function loadDailies() {
@@ -2092,7 +2110,7 @@ $('lbAero').addEventListener('change', e => { lbSel.aero = e.target.value; $('lb
 // --- watch a fastest line on a closed daily: re-simulated here from its plan, drawn on a small map ---
 let wAnim = 0;
 async function watch(rt, day, car, aero) {
-  const box = $('lbWatch'); box.hidden = false; $('lbWName').textContent = `#${rt.rank} ${rt.name}`; $('lbWT').textContent = 'Loading…';
+  const box = $('lbWatch'); box.hidden = false; $('lbWName').textContent = rt.rank ? `#${rt.rank} ${rt.name}` : rt.name; $('lbWT').textContent = 'Loading…';
   try {
     const dt = await LB.dayTrack(day), t = dt.track;
     const o = JSON.parse(b64d(rt.code.slice(5))), plan = C.decodePlan(t, o.d, o.m);

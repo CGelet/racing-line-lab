@@ -238,3 +238,16 @@ Each phase works on its own. Stop after any phase.
 - Posting: a Post button, not automatic.
 - Routes: revealed for closed dailies only; permanent tracks never.
 - Retention: daily runs deleted after 90 days, except each closed daily's top 20 per board, kept for good so old routes stay viewable. Permanent-track boards kept for good.
+
+## Pro ghosts
+
+Each daily has a **Pro** reference lap on every board (car × downforce): the day's pro line driven as a real plan,
+made by `tools/pro-ghost.js` when `tools/publish-days.js` stores the day (it also fills in any stored day without one).
+The generator puts a corner marker at each braking zone of the pro line's ideal speed profile, backs off until the lap
+is clean (no spins), then raises each corner while it gets faster. It's deterministic, and its code scores to the same
+time in the lap checker (tested).
+
+- Stored in `days.ghosts` as `{ "gt|medium": { "time", "code" } }`.
+- `pro_board` view: the time while the daily is open; the code (the line itself) only once it has closed, so nobody
+  can copy the optimal line during the day. Permanent tracks have no Pro row.
+- The board shows it as a purple PRO row in time order; after close it gets Watch and Code buttons.

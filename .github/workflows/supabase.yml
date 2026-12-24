@@ -7,7 +7,7 @@ name: Supabase
 on:
   push:
     branches: [main]
-    paths: ['supabase/**', 'src/core.js', 'scripts/build-functions.js', 'tools/daily-seed.js', 'tools/publish-days.js', '.github/workflows/supabase.yml']
+    paths: ['supabase/**', 'src/core.js', 'scripts/build-functions.js', 'tools/daily-seed.js', 'tools/publish-days.js', 'tools/pro-ghost.js', '.github/workflows/supabase.yml']
   workflow_dispatch:
   workflow_call:            # nightly.yml: after a midnight merge (its merges don't trigger push workflows)
     inputs:
