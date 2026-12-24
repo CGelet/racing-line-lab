@@ -1,6 +1,7 @@
 # Cross-browser determinism: the same plan must give bit-identical lap times in every engine, or dailies and
 # leaderboard checks are unfair. Runs tests/fingerprint.js in Chromium, Firefox and WebKit on Linux, and in
-# Playwright WebKit plus real Safari on macOS (Apple's JavaScriptCore and maths library, as on an iPhone).
+# Playwright WebKit plus real Safari on macOS (Apple's JavaScriptCore and maths library, as on an iPhone), and in Deno
+# (the leaderboard server's runtime).
 # Only runs when the physics or the fingerprint itself changed (tools/ci-changes.js), plus once a week, because
 # the macOS job is billed at 10x on a private repo.
 name: Determinism
@@ -52,6 +53,32 @@ jobs:
         if: always()
         with:
           name: fingerprint-linux-${{ matrix.browser }}
+          path: test-results/
+
+  # The leaderboard checks laps in a Supabase Edge Function, which runs Deno. Its edge runtime ships an older Deno than
+  # the latest, so both are tested.
+  deno:
+    needs: changes
+    if: needs.changes.outputs.determinism == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        deno: [v2.1.x, v2.x]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: ${{ matrix.deno }}
+      - run: mkdir -p test-results && deno run --allow-read --allow-write=test-results tools/deno-fingerprint.js test-results/fingerprint-deno.json
+      - run: node tools/fingerprint-compare.js test-results/fingerprint-deno.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fingerprint-deno-${{ matrix.deno }}
           path: test-results/
 
   macos:

@@ -546,16 +546,12 @@ const PL = () => S.plans[tKey()] || (S.plans[tKey()] = { ctrl: C.defaultCtrl(), 
 const comboKey = () => tKey() + '|' + S.car;
 
 // ---------- model ----------
-function expand(marks, L) {
-  const ev = [];
-  for (const m of marks) {
-    const s = m.u * L;
-    if (m.type === 'corner') { ev.push({ s, type: 'brake', val: m.v }); ev.push({ s: Math.min(L - 0.01, s + m.len), type: 'throttle', val: 100 }); }
-    else if (m.type === 'thr') ev.push({ s, type: 'throttle', val: m.val });
-  }
-  return ev;
-}
-const passesOf = (marks, L) => marks.filter(m => m.type === 'pass').map(m => ({ s: m.u * L, side: m.side, late: m.late, gap: m.gap }));
+// markers, codes and scoring live in the core (shared with the leaderboard server)
+const expand = C.expand, passesOf = C.passesOf, okPts = C.okPts;
+const cleanMarks = a => C.cleanMarks(a).map(m => ({ ...m, id: m.id || uid() }));
+// The plan as its challenge code gives it back (handles to 0.5 m, markers rounded). Laps and projections use this one,
+// so the lap you watch is exactly the lap your code, and a leaderboard check, produces.
+let CP = null;
 const kmh = v => Math.round(v * 3.6);
 function limitAt(i) { const v = C.cornerLimit(line.k[i], line.off[i]); return v >= C.VTOP - 0.1 ? 1e9 : v; }
 function proLine() { return proCache[S.track] || (proCache[S.track] = C.buildLine(C.pro)); }
@@ -584,9 +580,10 @@ function secPB(j, d, pb) { if (pb && !(d < pb)) return SEC_PB.yellow; if (secTie
 function secTier(j, d) { const ref = medals().sec; if (!ref) return 3; const f = d / ref[j]; return f <= 1.04 ? 0 : f <= 1.10 ? 1 : f <= 1.18 ? 2 : 3; }
 const secDur = r => r.splits && r.splits.length === 2 ? [r.splits[0], r.splits[1] - r.splits[0], r.time - r.splits[1]] : null;
 function recompute() {
-  line = C.buildLine(PL().ctrl);
+  CP = C.canonPlan(S.track, PL());
+  line = C.buildLine(CP.ctrl);
   ideal = C.ideal(line);
-  plan = C.simulate(line, expand(PL().marks, line.L), false);
+  plan = C.simulate(line, expand(CP.marks, line.L), false);
   buildLinePaths(); findTags();
   renderInfo(); draw(); drawTrace(); updateProj(); save();
 }
@@ -600,14 +597,6 @@ function undo() {
   sel = sel && PL().marks.find(m => m.id === sel.id) || null; renderInsp(); recompute();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-const okPts = (a, n) => Array.isArray(a) && a.length === n && a.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
-function cleanMarks(a) {
-  if (!Array.isArray(a)) return [];
-  return a.filter(m => m && typeof m.u === 'number' && m.u >= 0 && m.u <= 1 && ['corner', 'thr', 'pass'].includes(m.type)).map(m => ({
-    id: String(m.id || uid()).slice(0, 12), type: m.type, u: m.u,
-    v: Math.max(20, Math.min(300, +m.v || 80)), len: Math.max(0, Math.min(250, +m.len || 40)), val: Math.max(10, Math.min(100, +m.val || 60)),
-    side: m.side === 'outside' ? 'outside' : 'inside', late: Math.max(0, Math.min(30, +m.late || 0)), gap: Math.max(10, Math.min(50, +m.gap || 30)) }));
-}
 function load(d) {
   if (!d || typeof d !== 'object' || (!d.plans && !d.ctrl)) { try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; } }
   if (!d || typeof d !== 'object') return;
@@ -1508,11 +1497,11 @@ function startRun(r, kind) {
   renderSetup();
   requestAnimationFrame(tick);
 }
-function go() { startRun(C.simulate(line, expand(PL().marks, line.L), true, { splits: C.sectorS(line) }), 'tt'); }
+function go() { startRun(C.simulate(line, expand(CP.marks, line.L), true, { splits: C.sectorS(line) }), 'tt'); }
 function goRace() {
   const pro = proLine(), M = medals(), D = DIFF[S.diff];
   const ai = D.f.map((f, j) => ({ line: pro, gs: C.gsForLap(pro, M[D.m][0] * f * 0.97), name: AIS[j].name, color: AIS[j].color }));
-  const r = C.race({ line, marks: expand(PL().marks, line.L), passes: passesOf(PL().marks, line.L), laps: S.laps, ai, grid: [3, 0, 1, 2], name: S.name || 'You' });
+  const r = C.race({ line, marks: expand(CP.marks, line.L), passes: passesOf(CP.marks, line.L), laps: S.laps, ai, grid: [3, 0, 1, 2], name: S.name || 'You' });
   startRun(r, 'race');
 }
 function stopRun() {
@@ -1738,9 +1727,7 @@ $('rShare').addEventListener('click', async () => {
 const b64e = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 function makeCode() {
-  const base = C.TRACKS[S.track].pts, p = PL();
-  const d = p.ctrl.map((q, i) => [Math.round((q[0] - base[i][0]) * 2) / 2, Math.round((q[1] - base[i][1]) * 2) / 2]);
-  const m = p.marks.map(k => k.type === 'corner' ? ['c', +k.u.toFixed(5), Math.round(k.v), Math.round(k.len)] : k.type === 'thr' ? ['t', +k.u.toFixed(5), Math.round(k.val)] : ['p', +k.u.toFixed(5), k.side === 'outside' ? 1 : 0, Math.round(k.late), Math.round(k.gap)]);
+  const { d, m } = C.encodePlan(S.track, PL());
   return 'RLL1-' + b64e(JSON.stringify({ n: (S.name || 'A friend').slice(0, 18), tr: S.track, dn: S.track === 'daily' ? DAY : undefined, c: S.car, a: S.aero, d, m }));
 }
 function parseCode(txt) {
@@ -1749,12 +1736,9 @@ function parseCode(txt) {
   let o; try { o = JSON.parse(b64d(s.slice(5))); } catch (e) { throw new Error('The code is incomplete or damaged. Try copying it again.'); }
   if (!o || !C.TRACKS[o.tr] || !C.CARS[o.c] || !C.AERO[o.a]) throw new Error('This code is for a track or car this version doesn\'t have.');
   if (o.tr === 'daily' && o.dn !== DAY) throw new Error(`This code is for Daily #${o.dn}, and today's track is Daily #${DAY}. Daily codes only work on their own day.`);
-  const base = C.TRACKS[o.tr].pts;
-  if (!okPts(o.d, base.length)) throw new Error('The racing line in this code is damaged.');
-  const ctrl = o.d.map((q, i) => [base[i][0] + Math.max(-150, Math.min(150, q[0])), base[i][1] + Math.max(-150, Math.min(150, q[1]))]);
-  { const cur = S.track; C.setTrack(o.tr); ctrl[0] = C.snapStart(ctrl[0]); C.setTrack(cur); }
-  const marks = cleanMarks((Array.isArray(o.m) ? o.m : []).slice(0, 80).map(k => Array.isArray(k) ? (k[0] === 'c' ? { type: 'corner', u: +k[1], v: +k[2], len: +k[3] } : k[0] === 't' ? { type: 'thr', u: +k[1], val: +k[2] } : { type: 'pass', u: +k[1], side: k[2] ? 'outside' : 'inside', late: +k[3], gap: +k[4] }) : null));
-  return { name: String(o.n || 'A friend').slice(0, 18), track: o.tr, car: o.c, aero: o.a, ctrl, marks };
+  const p = C.decodePlan(o.tr, o.d, o.m);
+  if (!p) throw new Error('The racing line in this code is damaged.');
+  return { name: String(o.n || 'A friend').slice(0, 18), track: o.tr, car: o.c, aero: o.a, ctrl: p.ctrl, marks: p.marks.map(m => ({ ...m, id: uid() })) };
 }
 function clearChallenge() { challenge = null; ghost = null; $('chal').classList.remove('on'); }
 function renderChallenge() {
@@ -1781,7 +1765,7 @@ $('loadCode').addEventListener('click', () => {
     S.car = C.setCar(ch.car);
     // their lap is replayed with their own setup, then your setup is restored
     C.setAero(ch.aero);
-    const ln = C.buildLine(ch.ctrl), r = C.simulate(ln, expand(ch.marks, ln.L), true);
+    const ln = C.buildLine(ch.ctrl), r = C.simulate(ln, expand(ch.marks, ln.L), true, { splits: C.sectorS(ln) });
     S.aero = C.setAero(S.aero);
     challenge = { ...ch, time: r.time, dnf: r.dnf };
     ghost = { frames: r.frames, color: '#c9a6ff' };
