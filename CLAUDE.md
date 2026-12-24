@@ -7,6 +7,7 @@ Guidance for working on Racing Line Lab. Read `README.md` for the overview and `
 - `npm run build` writes `dist/index.html` (the shipped artifact). Rebuild after every change to `src/`.
 - `npm test` runs the Node suites (physics + race). Must pass before any commit.
 - `npm run test:e2e` builds and runs Playwright on desktop and phone viewports. Set `CHROME_PATH` to use a local Chrome instead of `npx playwright install chromium`.
+- Determinism: `e2e/determinism.spec.js` runs the battery in `tests/fingerprint.js` in a browser (`RLL_BROWSER=chromium|firefox|webkit`) and requires every lap, race and daily result to match Node bit for bit; `tools/safari-fingerprint.js` does the same in real Safari on macOS. `.github/workflows/determinism.yml` runs all engines on every push. Raw `Math.cos`/`atan2`/`pow` probes are allowed to differ in the last bit (Node and Chrome already do); they are printed to help trace a game-result mismatch.
 - Releases: `.github/workflows/nightly.yml` runs every night at 00:00 Eastern (it starts ~23:30 and waits). It merges each open PR labelled `release-at-midnight` whose checks all passed, then redeploys Pages; PRs that aren't ready get a comment and are retried the next night. Label a PR to schedule it; merge normally to ship at once. It also opens an `automation/daily-lines-*` PR with 60 more days of pro lines when fewer than 45 are stored ahead (needs "Allow GitHub Actions to create and approve pull requests" in the repo's Actions settings). Run it from the Actions tab with dry_run to see what it would merge.
 - `npm run calibrate` prints medal targets and AI balance for every track and car. Run it after physics, track, car or AI changes and check gold stays reachable (a careful plan on the pro line with the best downforce should land near gold, a little above is fine).
 - `npm run optimize-lines -- --write` recomputes each track's pro line (AI line and medal reference) after track or physics changes (~20 s).
@@ -38,6 +39,7 @@ Guidance for working on Racing Line Lab. Read `README.md` for the overview and `
 - A global `[hidden]{display:none!important}` is needed because `button{display:inline-flex}` otherwise beats the `hidden` attribute.
 - The first line handle is constrained to the start line (`CORE.snapStart`); saved and shared plans are re-snapped on load.
 - Values from challenge codes (names) are untrusted: set them with `textContent` or `esc()`, never as markup.
+- The core must stay bit-identical in every browser: use `DM.hypot/sin/cos/tan/atan2/acos/exp/cbrt` and `sq(x)`, never `Math.hypot`, trig, `exp`, `pow`, `cbrt` or the power operator in `src/core.js` (engines round those differently in the last bit; `tests/determinism.test.js` fails on them). `+ - * /`, `Math.sqrt`, `round/floor/abs/min/max` are exact everywhere. The app's drawing and touch code may use Math freely, as long as nothing it computes feeds the simulation.
 - Challenge code format `RLL1-` + base64url JSON (see `docs/design.md`). Keep old codes loading; add a new prefix for breaking changes.
 
 ## Claude artifact integration (optional, inert elsewhere)

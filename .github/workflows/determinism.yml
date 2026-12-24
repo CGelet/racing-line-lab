@@ -1,0 +1,59 @@
+# Cross-browser determinism: the same plan must give bit-identical lap times in every engine, or dailies and
+# leaderboard checks are unfair. Runs tests/fingerprint.js in Chromium, Firefox and WebKit on Linux, and in
+# Playwright WebKit plus real Safari on macOS (Apple's JavaScriptCore and maths library, as on an iPhone).
+name: Determinism
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test e2e/determinism.spec.js --project=desktop
+        env:
+          RLL_BROWSER: ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fingerprint-linux-${{ matrix.browser }}
+          path: test-results/
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install webkit
+      - name: Playwright WebKit
+        run: npx playwright test e2e/determinism.spec.js --project=desktop
+        env:
+          RLL_BROWSER: webkit
+      - name: Real Safari
+        if: always()
+        run: |
+          sw_vers
+          sudo safaridriver --enable
+          node tools/safari-fingerprint.js
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fingerprint-macos
+          path: test-results/
