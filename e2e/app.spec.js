@@ -250,3 +250,43 @@ test('intro: the ? button opens every action in a grid, and it closes with the b
   await expect(page.locator('#intro')).toBeHidden();
   expect(await errors()).toEqual([]);
 });
+
+// Leaderboard: hidden without a backend; with the preview backend (the build's RLL_LB_MOCK) a lap can be posted.
+test('leaderboard and feedback stay hidden without a backend', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop', 'layout-independent');
+  await page.goto(URL);
+  await expect(page.locator('#lbBtn')).toBeHidden();
+  await expect(page.locator('#fbOpen')).toBeHidden();
+});
+test('posting a lap and opening the board with the preview backend', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop', 'one run is enough');
+  test.setTimeout(120000);
+  const fs = require('fs');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'index.html'), 'utf8');
+  expect(html).toContain('const LB_CFG = null;');
+  fs.mkdirSync(path.join(__dirname, '..', 'test-results'), { recursive: true });
+  const f = path.join(__dirname, '..', 'test-results', 'lb-preview.html');
+  fs.writeFileSync(f, html.replace('const LB_CFG = null;', 'const LB_CFG = {"mock":true};'));
+  const errors = watchErrors(page);
+  await page.goto('file://' + f);
+  await page.click('#lbBtn');
+  await expect(page.locator('#lbList .lbrow').first()).toBeVisible();
+  await expect(page.locator('#lbStat')).toContainText('drivers');
+  await page.keyboard.press('Escape');
+  await page.click('#go');
+  await expect(page.locator('#result')).toHaveClass(/on/, { timeout: 90000 });
+  await page.fill('#rpName', 'Tester');
+  await page.click('#rpGo');
+  await expect(page.locator('#rPost')).toContainText('Posted');
+  await page.click('#rpView');
+  await expect(page.locator('#lbList .lbrow.me')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.click('#fbOpen');
+  await page.fill('#fbMsg', 'Short');
+  await page.click('#fbSend');
+  await expect(page.locator('#fbMsgOut')).toContainText('at least 10');
+  await page.fill('#fbMsg', 'A longer message about the game.');
+  await page.click('#fbSend');
+  await expect(page.locator('#fbMsgOut')).toContainText('sent');
+  expect(await errors()).toEqual([]);
+});

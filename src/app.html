@@ -50,12 +50,64 @@ input[type=text]:focus,textarea:focus{border-color:rgba(255,212,0,.55)}
 .mlab span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 claude-share{--claude-radius:10px}
 @media(max-width:600px){.timing{width:100%;gap:10px 18px}.medal{flex:1;min-width:170px;width:auto}}
+.lbb{height:30px;min-height:0;padding:0 11px 0 9px;border-radius:15px;font-size:13px;color:var(--acc);background:rgba(255,212,0,.08);border:1px solid rgba(255,212,0,.3);flex:none;align-self:center;gap:5px}
+.lbb svg{width:16px;height:16px}
+@media(max-width:600px){.lbb span{display:none}.lbb{padding:0;width:30px;border-radius:50%}}
 .helpb{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;font:800 15px Inter,system-ui,sans-serif;color:var(--mute);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);flex:none;align-self:center}
 .intro{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,6,8,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:fadein .25s ease-out}
 [hidden]{display:none!important}
 .intro[hidden]{display:none}
 .introcard{width:min(940px,100%);max-height:100%;overflow:auto;background:linear-gradient(180deg,rgba(255,212,0,.07),rgba(255,212,0,0) 30%),#111419;border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:22px 20px 18px;box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center}
 .introcard h2{margin:0;font-family:var(--hd);font-size:28px}
+.mcard{width:min(560px,100%);text-align:left;padding:18px 18px 14px}
+.mhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.mclose{width:36px;height:36px;min-height:0;padding:0;border-radius:50%;font-size:22px;line-height:1;color:var(--mute)}
+.lbpick{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px}
+.lbpick label{display:block;margin:0}
+.lbpick span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:3px}
+.lbpick select{width:100%;min-height:44px;font:600 14px Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--edge);border-radius:12px;padding:0 10px}
+@media(max-width:520px){.lbpick{grid-template-columns:1fr 1fr}.lbpick label:first-child{grid-column:1/-1}}
+.lbstat{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 6px;font-size:13px;color:var(--mute)}
+.lbstat .bd{font:800 11px Inter,system-ui,sans-serif;letter-spacing:.06em;padding:3px 8px;border-radius:10px;color:#111;background:var(--grn)}
+.lbstat .bd.fin{background:#c9d1db}
+.lbstat .demo{margin-left:auto;color:var(--org);font-weight:600}
+.lblist{border:1px solid var(--line);border-radius:14px;overflow:hidden;font-variant-numeric:tabular-nums}
+.lbrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:0 10px;min-height:42px;border-top:1px solid var(--line);font-size:14px}
+.lbrow:first-child{border-top:0}
+.lbrow .rk{color:var(--mute);font-weight:600}
+.lbrow:nth-child(1) .rk{color:#ffd400}.lbrow:nth-child(2) .rk{color:#d6dde6}.lbrow:nth-child(3) .rk{color:#d98b4a}
+.lbrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbrow .tm{font-family:var(--hd);font-weight:700;font-size:16px}
+.lbrow .wb{min-height:30px;padding:0 10px;font-size:12px;border-radius:9px}
+.lbrow.me{background:rgba(178,108,255,.12)}
+.lbrow.me .nm{color:var(--pb);font-weight:600}
+.lbrow.gap{min-height:22px;justify-content:center;color:var(--mute);font-size:12px;display:flex}
+.lbrow.day{grid-template-columns:minmax(0,1fr) auto;cursor:pointer}
+.lbrow.day:hover{background:var(--hi)}
+.lbempty{padding:22px 12px;text-align:center;color:var(--mute);font-size:14px}
+.lbwatch{position:relative;margin-bottom:10px;border-radius:14px;overflow:hidden;background:linear-gradient(160deg,#1f5530,#173f24)}
+.lbwatch canvas{display:block;width:100%;height:260px}
+.lbwi{display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(10,12,15,.75);font-size:13px}
+.lbwi span{color:var(--mute);font-variant-numeric:tabular-nums}
+.lbwi button{margin-left:auto;min-height:34px;font-size:13px}
+.lbnote{margin:12px 0 0;color:var(--mute);font-size:12px;line-height:1.45}
+.linkb{min-height:0;padding:0;border:0;background:none;color:var(--acc);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px;display:inline}
+.linkb:active:not(:disabled){transform:none}
+.fbcard label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mute)}
+.fbcard textarea{width:100%;min-height:120px;resize:vertical;font:15px/1.4 Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--edge);border-radius:12px;padding:10px 12px}
+.fbcard input[type=text]{width:100%;min-height:44px;font:15px Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--edge);border-radius:12px;padding:0 12px}
+.fbrow{display:flex;justify-content:space-between;align-items:baseline}.fbrow label{margin-bottom:4px}.fbrow span{font-size:12px;color:var(--mute)}
+.fbcard .fbchk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px;margin:14px 0}
+.fbchk input{width:20px;height:20px;accent-color:#ffd400}
+.fbkind{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.fbkind button[aria-pressed=true]{background:rgba(255,212,0,.14);border-color:rgba(255,212,0,.55);color:var(--acc)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.primary{width:100%;background:linear-gradient(180deg,#ffe14d,#ffc800);color:#111;font-weight:800;border:0}
+.lbpost{margin:4px 0 10px;padding:10px;border-radius:14px;background:rgba(255,212,0,.06);border:1px solid rgba(255,212,0,.25);font-size:13px}
+.lbpost input{width:100%;min-height:42px;margin:6px 0;font:15px Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--edge);border-radius:11px;padding:0 10px;text-align:center}
+.lbpost .primary{margin-top:2px}
+.lbpost .ok{color:var(--grn);font-weight:600}
+.lbpost .err{color:var(--red)}
 .introcard .lead{margin:4px 0 16px;color:var(--mute)}
 .igrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:left}
 .itile{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:10px 10px 12px;animation:rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms + .1s)}
@@ -73,6 +125,7 @@ claude-share{--claude-radius:10px}
     <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#ffd400"/><path d="M8 28c6-1 9-5 12-10s6-8 12-8" fill="none" stroke="#111" stroke-width="3.2" stroke-linecap="round"/><circle cx="20" cy="18" r="3.2" fill="#ff4040" stroke="#111" stroke-width="1.6"/><path d="M27 26h6v6h-6zM33 32h-3v-3h3z" fill="#111"/></svg>
     <div><h1>Racing Line Lab</h1><p id="sub">Ardena Circuit</p></div>
     <button type="button" class="helpb" id="helpBtn" aria-label="How to play">?</button>
+    <button type="button" class="lbb" id="lbBtn" aria-label="Leaderboard" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0V4zM5 5H3v2a4 4 0 0 0 4 4M19 5h2v2a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Leaderboard</span></button>
   </div>
   <div class="timing">
     <div class="tm"><span>Last</span><b id="last">—</b></div>
@@ -85,6 +138,35 @@ claude-share{--claude-radius:10px}
   </div>
 </header>
 
+<div class="intro modal" id="lb" role="dialog" aria-modal="true" aria-labelledby="lbH" hidden>
+  <div class="introcard mcard">
+    <div class="mhead"><h2 id="lbH">Leaderboard</h2><button type="button" class="mclose" data-close aria-label="Close">×</button></div>
+    <div class="lbpick">
+      <label><span>Map</span><select id="lbMap"></select></label>
+      <label><span>Car</span><select id="lbCar"></select></label>
+      <label><span>Downforce</span><select id="lbAero"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+    </div>
+    <div class="lbstat" id="lbStat"></div>
+    <div class="lbwatch" id="lbWatch" hidden><canvas id="lbCv"></canvas><div class="lbwi"><b id="lbWName"></b><span id="lbWT"></span><button type="button" id="lbWClose">Back to the board</button></div></div>
+    <div class="lblist" id="lbList"></div>
+    <p class="lbnote">Times are checked by re-running each posted plan. Posting stores your name, plan, time and a random ID from this browser; when a daily closes, the plans of its top 20 can be watched by anyone. Your IP address is never stored. <button type="button" class="linkb" data-feedback>Send feedback</button></p>
+  </div>
+</div>
+<div class="intro modal" id="fb" role="dialog" aria-modal="true" aria-labelledby="fbH" hidden>
+  <div class="introcard mcard fbcard">
+    <div class="mhead"><h2 id="fbH">Send feedback</h2><button type="button" class="mclose" data-close aria-label="Close">×</button></div>
+    <div class="seg fbkind" id="fbKind" role="group" aria-label="Type"><button type="button" data-k="bug" aria-pressed="true">Bug</button><button type="button" data-k="idea" aria-pressed="false">Idea</button><button type="button" data-k="other" aria-pressed="false">Other</button></div>
+    <label for="fbMsg">What happened, or what would you like?</label>
+    <textarea id="fbMsg" maxlength="1000" placeholder="At least 10 characters"></textarea>
+    <div class="fbrow"><label for="fbName">Name (optional)</label><span id="fbCount">0 / 1000</span></div>
+    <input type="text" id="fbName" maxlength="18" autocomplete="nickname" placeholder="So we know who to thank">
+    <label class="fbchk"><input type="checkbox" id="fbPlan"> Attach my current plan, so the bug can be replayed</label>
+    <input type="text" id="fbHp" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button type="button" id="fbSend" class="primary">Send</button>
+    <p class="note" id="fbMsgOut" role="status"></p>
+    <p class="lbnote">Sent with it: the game version, track and car, screen size and browser name. No IP address or account.</p>
+  </div>
+</div>
 <div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="introH" hidden>
   <div class="introcard">
     <h2 id="introH">How to race</h2>
@@ -257,6 +339,7 @@ html{background:#090b0e}
       <div id="rTable"></div>
       <div class="sectors" id="rSec"></div>
       <div class="sub" id="rSub"></div>
+      <div class="lbpost" id="rPost" hidden></div>
       <div class="acts"><button type="button" id="rShare">Share result</button><button type="button" id="rClose">Back to plan</button></div>
       <div id="rShareMsg"></div>
     </div>
@@ -476,7 +559,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
 </section>
 <footer class="foot">
   <p class="honest"><b>The honesty note:</b> yes, this was vibe coded. Yes, you're having fun anyway. Don't complain.</p>
-  <p>© 2026 Racing Line Lab. All rights reserved.</p>
+  <p><button type="button" class="linkb" id="fbOpen" hidden>Send feedback</button> © 2026 Racing Line Lab. All rights reserved.</p>
 </footer>
 </main>
 
@@ -621,6 +704,9 @@ function load(d) {
   if (d.intro) S.intro = 1;
   if (d.graph === true) S.graph = true;
   if (d.fsGraph === true) S.fsGraph = true;
+  // leaderboard: this browser's random player id and its best posted time per board (map|car|aero)
+  if (typeof d.pid === 'string' && /^[0-9a-f-]{36}$/.test(d.pid)) S.pid = d.pid;
+  if (d.posted && typeof d.posted === 'object') { S.posted = {}; for (const k in d.posted) if (Number.isFinite(d.posted[k]) && k.length < 64) S.posted[k] = d.posted[k]; }
 }
 const uid = () => Math.random().toString(36).slice(2, 9);
 const posAt = s => { const n = line.n; return ((Math.floor(s / line.ds) % n) + n) % n; };
@@ -1668,6 +1754,7 @@ function finish() {
   const goal = M.filter(m => t > m[0]).pop();
   if (goal) bits.push(`${goal[1]} needs ${goal[0].toFixed(1)} s`);
   $('rSub').textContent = bits.join(' · ');
+  lbOffer(r);
   $('result').classList.add('on');
   renderInfo();
 }
@@ -1689,13 +1776,14 @@ function finishRace() {
     const t = o.finishT == null ? 'DNF' : k === 0 ? fmt(o.finishT) : '+' + (o.finishT - win.finishT).toFixed(1);
     return `<tr class="${o.j === 0 ? 'me' : ''}"><td>${k + 1}</td><td>${esc(o.j === 0 ? (S.name || 'You') : o.name)}</td><td>${t}</td><td>${best ? best.toFixed(1) + ' best' : ''}</td></tr>`;
   }).join('') + '</tbody></table>';
+  $('rPost').hidden = true;
   $('rSub').textContent = pos > 1 ? 'Stuck behind someone? Add + Pass markers before braking zones so you attack into corners.' : 'Try a harder field or more laps.';
   $('result').classList.add('on');
   renderInfo();
 }
 
 // ---------- share a result ----------
-const SITE = 'https://cgelet.github.io/racing-line-lab/';
+const SITE = 'https://playracingline.com/';
 function shareText(res = lastResult) {
   if (!res) return '';
   const where = S.track === 'daily' ? `Daily #${DAY}` : C.TRACKS[S.track].name, medal = res.med ? { Gold: '🥇', Silver: '🥈', Bronze: '🥉' }[res.med[1]] + ' ' + res.med[1] : '🏁';
@@ -1773,6 +1861,247 @@ $('loadCode').addEventListener('click', () => {
     msg.innerHTML = r.dnf ? 'Their plan doesn\'t finish a lap, but you can still look at it.' : `<b>Ready.</b> Press Run lap to race ${esc(ch.name)}'s ghost (${r.time.toFixed(2)} s, worked out again from their plan).`;
   } catch (e) { msg.textContent = e.message; }
 });
+
+// ---------- leaderboard and feedback ----------
+// LB_CFG is set by the build: null (no backend: everything here stays hidden), { url, anon } for Supabase, or
+// { mock: true } for a preview with made-up drivers. CORE_HASH identifies this core; the server refuses other versions.
+const LB_CFG = /*LBCFG*/null;
+const CORE_HASH = /*COREHASH*/'';
+const LB_ON = !!LB_CFG;
+const boardMap = () => S.track === 'daily' ? 'daily-' + DAY : S.track;
+const boardKey = (m = boardMap(), c = S.car, a = S.aero) => m + '|' + c + '|' + a;
+const mapName = m => m.startsWith('daily-') ? 'Daily #' + m.slice(6) : C.TRACKS[m] ? TRACK_SHORT[m] || C.TRACKS[m].name : m;
+const pid = () => S.pid || (S.pid = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16))));
+// time left until the daily closes: midnight in New York
+function msToClose() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, +x.value]));
+  return (86400 - (p.hour * 3600 + p.minute * 60 + p.second)) * 1000;
+}
+const hm = ms => { const m = Math.max(1, Math.round(ms / 6e4)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} m` : `${m} m`; };
+
+// Supabase: reads go to Postgres views with the public anon key; posting and feedback go through Edge Functions.
+function supabase(cfg) {
+  const h = { apikey: cfg.anon, Authorization: 'Bearer ' + cfg.anon, 'Content-Type': 'application/json' };
+  const get = async q => { const r = await fetch(cfg.url + '/rest/v1/' + q, { headers: h }); if (!r.ok) throw new Error('Leaderboard unavailable'); return r.json(); };
+  const post = async (path, body) => {
+    const r = await fetch(cfg.url + path, { method: 'POST', headers: h, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || j.message || 'Leaderboard unavailable');
+    return j;
+  };
+  const q = (m, c, a) => `map=eq.${encodeURIComponent(m)}&car=eq.${c}&aero=eq.${a}`;
+  return {
+    board: (m, c, a) => get(`board?${q(m, c, a)}&select=rank,name,time,spins&order=rank.asc,created_at.asc&limit=50`),
+    rank: async (m, c, a) => (await post('/rest/v1/rpc/rank_of', { m, c, a, p: pid() }))[0] || { rank: null, of_n: 0 },
+    dailies: () => get('dailies?order=day.desc&limit=90'),
+    routes: (m, c, a) => get(`routes?${q(m, c, a)}&order=rank.asc`),
+    dayTrack: async day => (await get(`closed_days?day=eq.${day}&select=track,pro`))[0],
+    submit: body => post('/functions/v1/submit', body),
+    feedback: body => post('/functions/v1/feedback', body),
+  };
+}
+// Preview backend: made-up drivers, generated from the board key so it looks the same on every open.
+function mockBackend() {
+  const A = ['apex', 'late', 'grip', 'kerb', 'slip', 'turbo', 'drift', 'pit', 'hairpin', 'chicane', 'trail', 'wet', 'brake', 'flat', 'tifosi'];
+  const B = ['hunter', 'king', 'fox', 'ace', 'pilot', 'wolf', 'tom', 'sam', 'rider', 'queen', 'lord', 'kid', 'bandit', 'monk', 'nerd'];
+  const F = ['Lena', 'Marco', 'Priya', 'Noor', 'Kai', 'Rosa', 'Dev', 'Yuki', 'Eli', 'Bea', 'Omar', 'Ines', 'Theo', 'Ana', 'Mo', 'Sam'];
+  const hash = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % 2147483646 + 1; };
+  const rng = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const BASE = { ardena: 51, coast: 33, kestrel: 45 }, CARF = { gt: 1, formula: 0.93, hatch: 1.19 }, AEROF = { low: 1.012, medium: 1, high: 1.006 };
+  const store = {};
+  const rowsOf = (m, c, a) => {
+    const k = m + '|' + c + '|' + a; if (store[k]) return store[k];
+    const r = rng(hash(k)), n = 12 + Math.floor(r() * 900), base = (BASE[m] || 46 + hash(m) % 9) * CARF[c] * AEROF[a], rows = [];
+    const pick = L => L[Math.floor(r() * L.length)];
+    const name = () => { const x = r(); return x < 0.4 ? pick(A) + '_' + pick(B) + (r() < 0.4 ? Math.floor(r() * 99) : '') : x < 0.75 ? pick(F) + ' ' + String.fromCharCode(65 + Math.floor(r() * 26)) : pick(F).toLowerCase() + Math.floor(r() * 999); };
+    for (let i = 0; i < n; i++) rows.push({ player: 'p' + i, name: name(), time: base * (0.99 + 0.22 * r() ** 1.8 + r() * 0.003), spins: r() < 0.1 ? 1 : 0, at: i });
+    return store[k] = rows;
+  };
+  const ranked = (m, c, a) => rowsOf(m, c, a).slice().sort((x, y) => x.time - y.time || x.at - y.at).map((x, i) => ({ ...x, rank: i + 1 }));
+  const wait = v => new Promise(res => setTimeout(() => res(v), 250));
+  return {
+    mock: true,
+    board: (m, c, a) => wait(ranked(m, c, a).slice(0, 50).map(x => ({ rank: x.rank, name: x.name, time: String(x.time), spins: x.spins }))),
+    rank: (m, c, a) => { const b = ranked(m, c, a), i = b.findIndex(x => x.player === pid()); return wait({ rank: i < 0 ? null : i + 1, of_n: b.length }); },
+    dailies: () => { const out = []; for (let d = DAY; d >= Math.max(1, DAY - 29); d--) out.push({ day: d, final: d < DAY, runs: rowsOf('daily-' + d, 'gt', 'medium').length * 3 }); return wait(out); },
+    // closed dailies: routes are that day's pro line with brake points that get later towards the top
+    routes: async (m, c, a) => {
+      const day = +m.slice(6), t = await this_dayTrack(day), b = ranked(m, c, a).slice(0, 20);
+      return wait(b.map((x, i) => ({ rank: x.rank, name: x.name, time: String(x.time), fmt: 'RLL1', code: mockCode(t, day, c, a, 10 - i * 0.4, x.name) })));
+    },
+    dayTrack: day => wait(this_dayTrack(day)),
+    submit: body => { const rows = rowsOf(body.map, body.car, body.aero), me = rows.find(x => x.player === body.player), t = +body.claimed.time;
+      if (me) { if (t < me.time) Object.assign(me, { time: t, name: body.name }); } else rows.push({ player: body.player, name: body.name, time: t, spins: body.claimed.spins, at: rows.length });
+      const b = ranked(body.map, body.car, body.aero); return wait({ status: 'ok', official: body.claimed, rank: b.findIndex(x => x.player === body.player) + 1, of: b.length }); },
+    feedback: () => wait({ ok: true }),
+  };
+  function this_dayTrack(day) {
+    const DP = typeof DAILY_PRO !== 'undefined' ? DAILY_PRO : null, code = DP && DP.days[day - DP.first] || '';
+    const t = C.dailyTrack(day, C.dailyHint(code)); t.pro = C.dailyDecode(t, code) || t.pts.map(p => p.slice());
+    return { track: t, pro: code };
+  }
+  function mockCode(dt, day, car, aero, margin, name) {
+    const t = dt.track; let marks = [];
+    C.setTrack(t); C.setCar(car); C.setAero(aero);
+    const ln = C.buildLine(t.pro), v = C.ideal(ln).v;
+    for (let i = 2; i < ln.n; i++) if (v[i] < v[i - 1] - 1e-3 && !(v[i - 1] < v[i - 2] - 1e-3)) {
+      let j = i; while (j < ln.n && v[j + 1] < v[j]) j++;
+      marks.push({ type: 'corner', u: Math.max(0, (i * ln.ds - margin) / ln.L), v: Math.floor(v[j] * 3.6 / 5) * 5, len: (j - i) * ln.ds });
+    }
+    const p = C.encodePlan(t, { ctrl: t.pro, marks });
+    C.setCar(S.car); C.setAero(S.aero); C.setTrack(S.track);
+    return 'RLL1-' + b64e(JSON.stringify({ n: name, tr: 'daily', dn: day, c: car, a: aero, d: p.d, m: p.m }));
+  }
+}
+const LB = !LB_CFG ? null : LB_CFG.mock ? mockBackend() : supabase(LB_CFG);
+
+// --- posting a lap from the result screen ---
+// Offered when a finished time-trial lap beats this player's posted best on the board (map x car x downforce).
+function lbOffer(r) {
+  const el = $('rPost'); el.hidden = true; el.innerHTML = '';
+  if (!LB || r.dnf) return;
+  const key = boardKey(), best = S.posted && S.posted[key];
+  if (best && !(r.time < best)) { el.hidden = false; el.innerHTML = `<span>Your posted best on this board: <b>${best.toFixed(3)} s</b></span>`; return; }
+  const run0 = { r, map: boardMap(), car: S.car, aero: S.aero, code: makeCode() };
+  const draw = (msg = '') => {
+    el.hidden = false;
+    el.innerHTML = (S.name ? '' : '<div>Pick a name for the leaderboard</div><input type="text" id="rpName" maxlength="18" autocomplete="nickname" placeholder="Your name">') +
+      `<button type="button" class="primary" id="rpGo">Post to leaderboard</button>${msg}`;
+    $('rpGo').onclick = () => post(run0);
+  };
+  draw();
+  async function post(x) {
+    const nm = $('rpName'); if (nm) { const v = nm.value.trim().slice(0, 18); if (!v) { nm.focus(); return; } S.name = v; $('pname').value = v; save(); }
+    el.innerHTML = '<span>Posting…</span>';
+    try {
+      const res = await LB.submit({ map: x.map, car: x.car, aero: x.aero, fmt: 'RLL1', code: x.code, core: CORE_HASH, player: pid(), name: S.name,
+        claimed: { time: String(x.r.time), splits: x.r.splits.map(String), spins: x.r.spins } });
+      const t = +res.official.time;
+      S.posted = S.posted || {}; S.posted[boardKey(x.map, x.car, x.aero)] = t; save();
+      el.innerHTML = `<span class="ok">Posted${res.rank ? ` · #${res.rank} of ${(+res.of || res.rank).toLocaleString()}` : ''}</span> · ${esc(mapName(x.map))} · ${CAR_SHORT[x.car]} · ${x.aero[0].toUpperCase() + x.aero.slice(1)}` +
+        (res.status === 'mismatch' ? `<div class="err">The server's time was ${t.toFixed(3)} s; that one counts.</div>` : '') +
+        '<div><button type="button" class="linkb" id="rpView">View board</button></div>';
+      $('rpView').onclick = () => openBoard(x.map, x.car, x.aero);
+    } catch (e) { draw(`<div class="err">${esc(e.message)}</div>`); }
+  }
+}
+
+// --- the board ---
+const lbSel = { map: null, car: null, aero: null };
+function fillMaps(extra) {
+  const sel = $('lbMap'), cur = lbSel.map;
+  const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
+  let h = '<optgroup label="Daily">' + opt('daily-' + DAY, `Today · Daily #${DAY}`) + (DAY > 1 ? opt('daily-' + (DAY - 1), `Yesterday · Daily #${DAY - 1}`) : '');
+  if (extra && extra < DAY - 1) h += opt('daily-' + extra, `Daily #${extra}`);
+  h += opt('past', 'Past dailies…') + '</optgroup><optgroup label="Tracks">' + Object.keys(C.TRACKS).filter(t => t !== 'daily').map(t => opt(t, C.TRACKS[t].name)).join('') + '</optgroup>';
+  sel.innerHTML = h; sel.value = cur;
+}
+function openBoard(map = boardMap(), car = S.car, aero = S.aero) {
+  if (!LB) return;
+  Object.assign(lbSel, { map, car, aero });
+  $('lbCar').innerHTML = Object.keys(C.CARS).map(c => `<option value="${c}">${C.CARS[c].name}</option>`).join('');
+  const d = map.startsWith('daily-') ? +map.slice(6) : 0;
+  fillMaps(d); $('lbCar').value = car; $('lbAero').value = aero;
+  $('result').classList.remove('on');
+  $('lb').hidden = false; $('lbWatch').hidden = true; loadBoard();
+}
+let lbReq = 0;
+async function loadBoard() {
+  const { map, car, aero } = lbSel, req = ++lbReq, list = $('lbList'), stat = $('lbStat');
+  const demo = LB.mock ? '<span class="demo">Preview data</span>' : '';
+  list.innerHTML = '<div class="lbempty">Loading…</div>'; stat.innerHTML = demo;
+  if (map === 'past') return loadDailies();
+  const day = map.startsWith('daily-') ? +map.slice(6) : 0, live = day === DAY, closed = day && day < DAY;
+  try {
+    const [rows, me, routes] = await Promise.all([LB.board(map, car, aero), LB.rank(map, car, aero), closed ? LB.routes(map, car, aero) : null]);
+    if (req !== lbReq) return;
+    const n = me.of_n || rows.length;
+    stat.innerHTML = (live ? `<span class="bd">LIVE</span> closes in ${hm(msToClose())}` : closed ? '<span class="bd fin">FINAL</span> fastest lines can be watched' : '') +
+      `<span>${n.toLocaleString()} driver${n === 1 ? '' : 's'}</span>` + demo;
+    if (!rows.length) { list.innerHTML = '<div class="lbempty">Nobody has posted here yet. Be first.</div>'; return; }
+    const byRank = new Map((routes || []).map(r => [r.rank + '|' + r.name, r]));
+    const row = (x, mine) => { const rt = byRank.get(x.rank + '|' + x.name);
+      return `<div class="lbrow${mine ? ' me' : ''}"><span class="rk">${x.rank}</span><span class="nm">${esc(x.name)}</span><span class="tm">${(+x.time).toFixed(3)}</span>${rt ? `<button type="button" class="wb" data-w="${x.rank}|${esc(x.name)}">Watch</button>` : '<span></span>'}</div>`; };
+    let h = rows.map(x => row(x, me.rank === x.rank && x.name === S.name)).join('');
+    if (me.rank && me.rank > rows.length) h += `<div class="lbrow gap">···</div><div class="lbrow me"><span class="rk">${me.rank}</span><span class="nm">${esc(S.name || 'You')}</span><span class="tm">${S.posted && S.posted[boardKey(map, car, aero)] ? S.posted[boardKey(map, car, aero)].toFixed(3) : ''}</span><span></span></div>`;
+    list.innerHTML = h;
+    list.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => watch(byRank.get(b.dataset.w), day, car, aero); });
+  } catch (e) { if (req === lbReq) list.innerHTML = `<div class="lbempty">${esc(e.message)}. The game works as usual.</div>`; }
+}
+async function loadDailies() {
+  const req = lbReq, list = $('lbList');
+  try {
+    const ds = await LB.dailies(); if (req !== lbReq) return;
+    $('lbStat').innerHTML = '<span>Pick a daily</span>' + (LB.mock ? '<span class="demo">Preview data</span>' : '');
+    list.innerHTML = ds.map(d => `<div class="lbrow day" data-d="${d.day}" role="button" tabindex="0"><span class="nm"><b>Daily #${d.day}</b>${d.day === DAY ? ' · today' : ''}</span><span class="rk">${(+d.runs).toLocaleString()} runs</span></div>`).join('');
+    list.querySelectorAll('[data-d]').forEach(r => { const go = () => { lbSel.map = 'daily-' + r.dataset.d; fillMaps(+r.dataset.d); loadBoard(); }; r.onclick = go; r.onkeydown = e => { if (e.key === 'Enter') go(); }; });
+  } catch (e) { list.innerHTML = `<div class="lbempty">${esc(e.message)}</div>`; }
+}
+$('lbMap').addEventListener('change', e => { lbSel.map = e.target.value; $('lbWatch').hidden = true; loadBoard(); });
+$('lbCar').addEventListener('change', e => { lbSel.car = e.target.value; $('lbWatch').hidden = true; loadBoard(); });
+$('lbAero').addEventListener('change', e => { lbSel.aero = e.target.value; $('lbWatch').hidden = true; loadBoard(); });
+
+// --- watch a fastest line on a closed daily: re-simulated here from its plan, drawn on a small map ---
+let wAnim = 0;
+async function watch(rt, day, car, aero) {
+  const box = $('lbWatch'); box.hidden = false; $('lbWName').textContent = `#${rt.rank} ${rt.name}`; $('lbWT').textContent = 'Loading…';
+  try {
+    const dt = await LB.dayTrack(day), t = dt.track;
+    const o = JSON.parse(b64d(rt.code.slice(5))), plan = C.decodePlan(t, o.d, o.m);
+    C.setTrack(t); C.setCar(car); C.setAero(aero);
+    const ln = C.buildLine(plan.ctrl), r = C.simulate(ln, C.expand(plan.marks, ln.L), true);
+    const cen = { x: Array.from(C.center.x), y: Array.from(C.center.y), W: C.W };
+    C.setCar(S.car); C.setAero(S.aero); C.setTrack(S.track);
+    $('lbWT').textContent = `${r.dnf ? 'DNF' : r.time.toFixed(3) + ' s'} · ${C.CARS[car].name}, ${aero} downforce`;
+    const cv2 = $('lbCv'), g = cv2.getContext('2d'), dpr = devicePixelRatio || 1, w = cv2.clientWidth, h = cv2.clientHeight;
+    cv2.width = w * dpr; cv2.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const xs = cen.x, ys = cen.y, x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const sc = Math.min((w - 30) / (x1 - x0), (h - 30) / (y1 - y0)), ox = (w - (x1 - x0) * sc) / 2 - x0 * sc, oy = (h - (y1 - y0) * sc) / 2 - y0 * sc;
+    const path = (X, Y) => { g.beginPath(); for (let i = 0; i < X.length; i++) g[i ? 'lineTo' : 'moveTo'](ox + X[i] * sc, oy + Y[i] * sc); g.closePath(); };
+    const F = r.frames, nf = 6, frames = F.length / nf;
+    cancelAnimationFrame(wAnim); const t0 = performance.now();
+    const frame = now => {
+      if (box.hidden) return;
+      g.clearRect(0, 0, w, h);
+      path(xs, ys); g.lineJoin = 'round'; g.strokeStyle = '#3a3f47'; g.lineWidth = Math.max(4, cen.W * sc); g.stroke();
+      path(ln.x, ln.y); g.strokeStyle = '#ffd400'; g.lineWidth = 2; g.stroke();
+      const k = Math.min(frames - 1, Math.floor((now - t0) / 1000 * 60 * 2)) * nf;   // 2x speed
+      g.fillStyle = '#ff4040'; g.beginPath(); g.arc(ox + F[k] * sc, oy + F[k + 1] * sc, 5, 0, 7); g.fill();
+      if (k / nf < frames - 1) wAnim = requestAnimationFrame(frame); else setTimeout(() => { if (!box.hidden) watch(rt, day, car, aero); }, 1500);
+    };
+    wAnim = requestAnimationFrame(frame);
+  } catch (e) { $('lbWT').textContent = 'Could not load that line.'; }
+}
+$('lbWClose').addEventListener('click', () => { $('lbWatch').hidden = true; cancelAnimationFrame(wAnim); });
+
+// --- feedback ---
+let fbKind = 'bug';
+function openFeedback() { $('lb').hidden = true; $('fb').hidden = false; $('fbMsgOut').textContent = ''; $('fbName').value = $('fbName').value || S.name || ''; $('fbMsg').focus({ preventScroll: true }); }
+$('fbKind').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; fbKind = b.dataset.k; $('fbKind').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$('fbMsg').addEventListener('input', e => { $('fbCount').textContent = e.target.value.length + ' / 1000'; });
+$('fbSend').addEventListener('click', async () => {
+  const msg = $('fbMsg').value.trim(), out = $('fbMsgOut');
+  if (msg.length < 10) { out.textContent = 'Please write at least 10 characters.'; return; }
+  if ($('fbHp').value) return;   // a bot filled the hidden field
+  $('fbSend').disabled = true; out.textContent = 'Sending…';
+  try {
+    await LB.feedback({ kind: fbKind, message: msg, name: $('fbName').value.trim().slice(0, 18), plan: $('fbPlan').checked ? makeCode() : '',
+      context: { core: CORE_HASH, screen: 'game', track: boardMap(), car: S.car, aero: S.aero, viewport: innerWidth + 'x' + innerHeight, browser: navigator.userAgent.slice(0, 160) } });
+    out.textContent = 'Thanks, it\'s sent.'; $('fbMsg').value = ''; $('fbCount').textContent = '0 / 1000';
+  } catch (e) { out.textContent = e.message; }
+  $('fbSend').disabled = false;
+});
+
+// --- wiring ---
+for (const id of ['lb', 'fb']) {
+  const el = $(id);
+  el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) { el.hidden = true; cancelAnimationFrame(wAnim); } });
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') for (const id of ['lb', 'fb']) if (!$(id).hidden) { $(id).hidden = true; cancelAnimationFrame(wAnim); } });
+document.addEventListener('click', e => { if (e.target.closest('[data-feedback]')) openFeedback(); });
+$('fbOpen').addEventListener('click', openFeedback);
+$('lbBtn').addEventListener('click', () => openBoard());
+$('lbBtn').hidden = $('fbOpen').hidden = !LB_ON;
 
 // Read-only hooks for automated tests (e2e/app.spec.js).
 window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () => makeCode(), share: () => shareText(), sectors: () => C.sectors.slice(), pbSectors: () => S.sec[comboKey()] || null,
