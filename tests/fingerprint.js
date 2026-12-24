@@ -52,6 +52,15 @@ function rllFingerprint(C, D, opt = {}) {
     const ln = C.buildLine(C.pro);
     put(`daily ${n} ideal`, C.ideal(ln).time); lap(`daily ${n}`, ln, plan(ln));
   }
+  // Leaderboard path: a plan as a code carries it, decoded and scored by the shared core functions (the server runs
+  // exactly these). Markers come from the auto plan, turned into corner markers with fractional values to round.
+  if (C.scorePlan) for (const id of Object.keys(C.TRACKS)) {
+    C.setTrack(id); C.setCar('gt'); C.setAero('medium');
+    const ln = C.buildLine(C.pro), ev = plan(ln), marks = [];
+    for (let i = 0; i + 1 < ev.length; i += 2) marks.push({ type: 'corner', u: ev[i].s / ln.L + 1e-6, v: ev[i].val + 0.4, len: ev[i + 1].s - ev[i].s + 0.3 });
+    const code = C.encodePlan(id, { ctrl: C.pro.map(q => [q[0] + 0.3, q[1] - 0.2]), marks });
+    for (const car of Object.keys(C.CARS)) put(`score ${id}/${car}`, C.scorePlan(id, car, 'medium', C.decodePlan(id, code.d, code.m)));
+  }
   return out;
 }
 if (typeof module !== 'undefined') module.exports = rllFingerprint;

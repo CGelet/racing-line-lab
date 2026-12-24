@@ -178,7 +178,7 @@ const CORE = (() => {
   }
 
   const api = { DM, G, SLIP_OK, SPIN_AT, KERB, GRASS, DS, VTOP, CARS, AERO, TRACKS, CAR };
-  let center = null, W = 14, trackId = null, TRACK = null;
+  let center = null, W = 14, trackId = null, TRACK = null, curT = null;
 
   // Distance from (px,py) to the centerline; local search near hint index.
   function trackDist(px, py, hint) {
@@ -298,6 +298,7 @@ const CORE = (() => {
   function setTrack(id) {
     const t = typeof id === 'object' ? id : TRACKS[id] || TRACKS.ardena;
     trackId = typeof id === 'object' ? 'custom' : (TRACKS[id] ? id : 'ardena');
+    curT = t;
     TRACK = t.pts; W = t.width || 14;
     center = sampleClosed(TRACK, DS);
     api.center = center; api.W = W; api.TRACK = TRACK; api.trackId = trackId; api.trackName = t.name || 'Custom';
@@ -697,8 +698,74 @@ const CORE = (() => {
 
   function setDT(v) { DT = v; }
 
+  // ---------- plans and challenge codes ----------
+  // Shared by the game and the leaderboard server, so a posted plan is decoded, clamped and scored exactly as it was
+  // played. A plan is { ctrl: [[x, y], ...] (one handle per track point), marks: [...] }. Its code form { d, m } keeps each
+  // handle as an offset from its track point rounded to 0.5 m, and each marker rounded (position to 5 decimals of the
+  // lap, values to whole numbers). canonPlan() is the plan a code gives back; the game drives that one, so the lap you
+  // watch is the lap your code (and the leaderboard) produces.
+  const okPts = (a, n) => Array.isArray(a) && a.length === n && a.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
+  function cleanMarks(a) {
+    if (!Array.isArray(a)) return [];
+    return a.filter(m => m && typeof m.u === 'number' && m.u >= 0 && m.u <= 1 && ['corner', 'thr', 'pass'].includes(m.type)).map(m => ({
+      id: m.id ? String(m.id).slice(0, 12) : '', type: m.type, u: m.u,
+      v: Math.max(20, Math.min(300, +m.v || 80)), len: Math.max(0, Math.min(250, +m.len || 40)), val: Math.max(10, Math.min(100, +m.val || 60)),
+      side: m.side === 'outside' ? 'outside' : 'inside', late: Math.max(0, Math.min(30, +m.late || 0)), gap: Math.max(10, Math.min(50, +m.gap || 30)) }));
+  }
+  // markers to the brake/throttle events simulate() takes
+  function expand(marks, L) {
+    const ev = [];
+    for (const m of marks) {
+      const s = m.u * L;
+      if (m.type === 'corner') { ev.push({ s, type: 'brake', val: m.v }); ev.push({ s: Math.min(L - 0.01, s + m.len), type: 'throttle', val: 100 }); }
+      else if (m.type === 'thr') ev.push({ s, type: 'throttle', val: m.val });
+    }
+    return ev;
+  }
+  const passesOf = (marks, L) => marks.filter(m => m.type === 'pass').map(m => ({ s: m.u * L, side: m.side, late: m.late, gap: m.gap }));
+  const trackOf = t => typeof t === 'object' ? t : TRACKS[t];
+  // run fn with track t set, then put the previous track back (skipped when t is already the current track)
+  function withTrack(t, fn) {
+    const T = trackOf(t);
+    if (!T) throw new Error('unknown track');
+    if (T === curT) return fn();
+    const prevId = trackId, prevT = curT;
+    setTrack(t);
+    try { return fn(); } finally { setTrack(prevId === 'custom' ? prevT : prevId); }
+  }
+  function encodePlan(t, plan) {
+    const base = trackOf(t).pts;
+    const d = plan.ctrl.map((q, i) => [Math.round((q[0] - base[i][0]) * 2) / 2, Math.round((q[1] - base[i][1]) * 2) / 2]);
+    const m = plan.marks.map(k => k.type === 'corner' ? ['c', +k.u.toFixed(5), Math.round(k.v), Math.round(k.len)]
+      : k.type === 'thr' ? ['t', +k.u.toFixed(5), Math.round(k.val)] : ['p', +k.u.toFixed(5), k.side === 'outside' ? 1 : 0, Math.round(k.late), Math.round(k.gap)]);
+    return { d, m };
+  }
+  // null if the line is damaged; markers are clamped like cleanMarks, 80 at most
+  function decodePlan(t, d, m) {
+    const base = trackOf(t).pts;
+    if (!okPts(d, base.length)) return null;
+    const ctrl = d.map((q, i) => [base[i][0] + Math.max(-150, Math.min(150, q[0])), base[i][1] + Math.max(-150, Math.min(150, q[1]))]);
+    withTrack(t, () => { ctrl[0] = snapStart(ctrl[0]); });
+    const marks = cleanMarks((Array.isArray(m) ? m : []).slice(0, 80).map(k => Array.isArray(k) ? (k[0] === 'c' ? { type: 'corner', u: +k[1], v: +k[2], len: +k[3] }
+      : k[0] === 't' ? { type: 'thr', u: +k[1], val: +k[2] } : { type: 'pass', u: +k[1], side: k[2] ? 'outside' : 'inside', late: +k[3], gap: +k[4] }) : null));
+    return { ctrl, marks };
+  }
+  function canonPlan(t, plan) { const c = encodePlan(t, plan); return decodePlan(t, c.d, c.m); }
+  // The official time-trial result of a plan, as the game's Run lap computes it. Track, car and downforce are put back.
+  function scorePlan(t, car, aero, plan) {
+    const pc = carId, pa = aeroId;
+    return withTrack(t, () => {
+      setCar(car); setAero(aero);
+      try {
+        const ln = buildLine(plan.ctrl), r = simulate(ln, expand(plan.marks, ln.L), false, { splits: sectorS(ln) });
+        return { time: r.time, splits: r.splits, spins: r.spins, dnf: r.dnf };
+      } finally { setCar(pc); setAero(pa); }
+    });
+  }
+
   Object.assign(api, { snapStart, onLine, gsForLap, setDT, setCar, setAero, setTrack, topSpeed, cornerLimit, gripOf, buildLine, ideal, loopProfile, simulate, race,
-    defaultCtrl, nearestOnLine, trackDist, lateral, turnAt, sampleClosed, sectorS, dailyTrack, optimizeLine, dailyEncode, dailyDecode, dailyHint });
+    defaultCtrl, nearestOnLine, trackDist, lateral, turnAt, sampleClosed, sectorS, dailyTrack, optimizeLine, dailyEncode, dailyDecode, dailyHint,
+    okPts, cleanMarks, expand, passesOf, encodePlan, decodePlan, canonPlan, scorePlan });
   setTrack('ardena');
   return api;
 })();
