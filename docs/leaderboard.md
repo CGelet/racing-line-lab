@@ -1,4 +1,4 @@
-# Going public: own domain, Cloudflare Pages, and a free daily leaderboard (draft)
+# Going public: playracingline.com, Cloudflare Pages, and free leaderboards (draft)
 
 Status: design only. Nothing here is deployed or wired into CI. No Cloudflare or Supabase account, token or resource exists yet.
 `supabase/` holds a sketch (schema and the submit function) to make the design concrete. It is not built or deployed.
@@ -6,7 +6,7 @@ Status: design only. Nothing here is deployed or wired into CI. No Cloudflare or
 ## Decisions so far
 
 - **Homelab-agnostic (Colton, 2026-12-23).** Nothing runs on, or connects to, Colton's home network: no self-hosting, no Cloudflare Tunnel, no database at home. Everything is Cloudflare + Supabase + GitHub, so it keeps working whoever maintains it.
-- **Truly externally hosted under its own domain**, not `cgelet.github.io/racing-line-lab`.
+- **Truly externally hosted under its own domain: `playracingline.com`** (Colton owns it, 2026-12-24), not `cgelet.github.io/racing-line-lab`.
 - **Free to run.** The only cost is the domain (about $10–15 a year).
 - **Instant checking (design A), decided 2026-12-23.** Every posted run is re-run by the Edge Function before it reaches the board; the nightly job re-checks everything as a safety net.
 - **One global release: 00:00 America/New_York for everyone, decided 2026-12-23.** Same moment as `nightly.yml`'s midnight release.
@@ -14,12 +14,16 @@ Status: design only. Nothing here is deployed or wired into CI. No Cloudflare or
 - **Release cadence unchanged:** merges to main still ship at once (Cloudflare Pages builds every push), and labelled PRs still ship at midnight.
 - **CI runs only the tests that cover changed files** (see "Actions minutes").
 - **A feedback page** in the game, stored in the same Supabase project (see "Feedback").
+- **Boards per map × car × downforce (2026-12-24),** picked with three dropdowns. Every daily and every permanent track has boards, and more permanent tracks will be added for play outside the dailies (see "Boards and the leaderboard screen").
+- **Names are free text and not word-filtered (Colton, 2026-12-24).** Only invisible and control characters are removed; a run can still be hidden by hand.
+- **Results post immediately:** a checked time is on the board the moment it's posted.
+- **Fastest routes are revealed when a daily closes:** after its 24 hours, anyone can load the top lines on that daily's boards.
 - **Built for a large public audience.** The repo goes private. The game's code still ships to every browser, so secrecy isn't the protection; the server re-running every plan is.
 
 ## The pieces
 
 ```
-                 racinglinelab.app (example)
+                 playracingline.com
 Player's browser ───────────────────────────► Cloudflare Pages      the game (static files), free, any traffic
        │
        │  read: today's track, board, my rank         (Postgres views, no function call)
@@ -83,6 +87,34 @@ Today every device generates the daily from its own date, so anyone can generate
 - **One global release time.** With a server-held track, "local midnight" would let anyone in a time zone east of you play first, or move their clock to UTC+14. So the daily opens for everyone at **00:00 America/New_York**, the same moment `nightly.yml` releases updates, and each board closes 24 hours later. This changes today's behaviour (each device switches at its own local midnight). Decided: global midnight Eastern.
 - Offline, or if Supabase is unreachable: the game uses the built-in generator (as now), marks the run "practice", and doesn't offer posting.
 
+## Boards and the leaderboard screen
+
+A board is one **map × car × downforce**: 3 cars × 3 downforce levels = 9 boards per map. Each player keeps one best per board.
+
+**The screen: three dropdowns across the top.**
+
+```
+ [ Map: Daily #14 · today ▾ ]  [ Car: GT ▾ ]  [ Downforce: Medium ▾ ]
+ LIVE · closes in 6 h 12 m · 1,284 drivers
+  1  apexhunter      1:02.418
+  2  …
+ ─────────
+ 412  you            1:05.902   ← always shown, even off the first page
+```
+
+- **Car and Downforce** start on whatever the player last raced, so the board they land on is the one they just posted to.
+- **Map** has two groups:
+  - **Daily:** "Today · Daily #14" (live, with a countdown to close), "Yesterday · Daily #13" (final, routes visible), then "Past dailies…", which opens a scrolling list from the `dailies` view: number, date, number of drivers, and the winning time for the current car and downforce. A date picker isn't worth it; nobody looks for a daily by date.
+  - **Tracks:** every permanent track (Ardena, Coastline, Kestrel, and new ones as they're added). These boards never close.
+- **Badges:** **LIVE** (counting down) on today's daily, **FINAL** on closed dailies, nothing on permanent tracks.
+- **Fastest routes (closed dailies only):** each of the top 20 rows gets a **Load line** button. It opens that daily with the line drawn in the editor so the player can watch it drive or race against it. Until a daily closes its plans are never sent to browsers, so a live line can't be copied.
+- **Permanent tracks:** times only, plans stay hidden (they never close). Open question below.
+- **After a run:** "Posted · #412 of 1,284 · Daily #14 · GT · Medium" with a "View board" link. A lap that doesn't beat the player's best isn't posted, and the result screen says so.
+- **First post:** the game asks for a name once (kept in localStorage, changeable in settings). Until a name is set, laps aren't posted.
+- **Offline or Supabase paused:** the board says "Leaderboard offline", the game is otherwise unchanged.
+
+Size check: one row per player per board, about 300 bytes. 10,000 players on 9 boards of one permanent track is 27 MB, and dailies are trimmed after 90 days, so 500 MB holds several permanent tracks plus the daily history.
+
 ## API (all through Supabase)
 
 Reads go through PostgREST with the public anon key, which is safe to ship in the page because Row Level Security only exposes the two views and one function:
@@ -90,11 +122,13 @@ Reads go through PostgREST with the public anon key, which is safe to ship in th
 | Call | Returns |
 |---|---|
 | `GET /rest/v1/today_track?order=day.desc&limit=1` | `{ day, opens_at, track, pro, core }` |
-| `GET /rest/v1/board?day=eq.N&car=eq.gt&order=rank&limit=50` | `rank, name, time, splits, aero` (no player ids) |
-| `POST /rest/v1/rpc/rank_of` `{ d, c, p }` | `{ rank, of_n }` for the player's own random id |
+| `GET /rest/v1/board?map=eq.daily-12&car=eq.gt&aero=eq.medium&order=rank&limit=50` | `rank, name, time, splits, spins` (no player ids). `map` is `daily-N` or a track id like `ardena` |
+| `GET /rest/v1/dailies?order=day.desc&limit=30` | `day, opens_at, closes_at, final, runs`, for the past-dailies picker |
+| `GET /rest/v1/routes?map=eq.daily-11&car=eq.gt&aero=eq.medium&order=rank` | top 20 `rank, name, time, fmt, code`, **only for dailies that have closed** |
+| `POST /rest/v1/rpc/rank_of` `{ m, c, a, p }` | `{ rank, of_n }` for the player's own random id |
 | `POST /functions/v1/submit` (A) or `POST /rest/v1/runs` (B) | see below |
 
-Submit body: `{ day, car, aero, fmt: "RLL2", code, core, claimed: { time, splits[], spins }, player, name }`.
+Submit body: `{ map, car, aero, fmt: "RLL1", code, core, claimed: { time, splits[], spins }, player, name }`. A daily (`daily-N`) only takes runs while it's open (24 hours plus an hour's grace); a permanent track always does, and the server knows a track once a release adds it to `src/core.js`.
 
 - **Exact numbers:** `time` and `splits` are sent as exact strings (`String(number)` round-trips a double). Rounding to ms is only for display.
 - **`player`:** a random UUID the game makes once and keeps in localStorage. It's not personal data. It lets the server keep one best per player per board and answer "my rank". Forging one only lets someone post as another random id, never change someone else's time.
@@ -113,8 +147,8 @@ Submit body: `{ day, car, aero, fmt: "RLL2", code, core, claimed: { time, splits
 
 - **Payload:** 8 KB at most. **Markers:** 80 at most, each clamped like the game's `cleanMarks`. **Line offsets:** 150 m at most, like `parseCode`.
 - **The plan is the proof:** every plan is re-run, so an impossible time never stays on the board.
-- **Rate limit:** 30 posts an hour per client. The key is `HMAC(daily salt, ip)`, with the salt derived from `RLL_SECRET` and the UTC date, so keys can't be linked across days. Raw IPs are never stored, and keys are deleted after 2 days. (B without a function rate-limits per player id in SQL instead; weaker, since ids are free to make.)
-- **Names:** 18 characters at most, letters, digits, spaces and `-_.`. If free-text names are chosen, a small word filter plus an admin delete (SQL in the Supabase dashboard is enough).
+- **Rate limit:** 30 posts an hour per client. Posting is automatic, but the game only posts a lap that beats the player's own best on that board, so normal play stays far below this. The key is `HMAC(daily salt, ip)`, with the salt derived from `RLL_SECRET` and the UTC date, so keys can't be linked across days. Raw IPs are never stored, and keys are deleted after 2 days. (B without a function rate-limits per player id in SQL instead; weaker, since ids are free to make.)
+- **Names:** free text, 18 characters at most, **no word filter** (decided). Invisible and control characters (zero-width spaces, right-to-left overrides, newlines) are stripped because they break the layout or fake a blank name. To take a run down, set `hidden = true` on it in the Supabase table editor; it disappears from every board, rank and route.
 - **Not prevented:** someone using an optimiser to find a near-perfect plan. It's still a legal plan in a planning game. Hiding tomorrow's track stops pre-solving.
 
 ## Feedback
@@ -130,12 +164,12 @@ A **Feedback** screen in the game (from the menu and the Help page), stored in t
 
 ## Privacy statement (for the help page)
 
-> Posting a daily lap stores the name you enter, your plan, your time and a random ID made by your browser. Feedback stores what you write, the game version and your browser and screen size, plus your plan if you choose to attach it. Your IP address is never stored; a scrambled one-day key is kept for two days to stop spam. Runs are deleted after 90 days and feedback after 180.
+> Posting a lap stores the name you enter, your plan, your time and a random ID made by your browser. Your name and time are shown on the board at once; when a daily closes, the plans of the top 20 on each of its boards can be viewed by anyone. Feedback stores what you write, the game version and your browser and screen size, plus your plan if you choose to attach it. Your IP address is never stored; a scrambled one-day key is kept for two days to stop spam. Runs are deleted after 90 days and feedback after 180.
 
 ## Prerequisites in the code (before the leaderboard)
 
 1. **Deterministic physics: PR #8** (shipping tonight). Add Deno (Supabase's runtime) to `.github/workflows/determinism.yml`.
-2. **Corner-handles redesign** (code format `RLL2`, in progress). Submissions carry the format.
+2. **Plan format:** the current `RLL1` codes with the original adaptive nodes (the fixed three-handle redesign, PR #11, was dropped on 2026-12-24). Submissions still carry `fmt`, so a later format can be added.
 3. **One scoring function** shared by the game and the server. Move `expand(marks, L)`, the `parseCode` clamps and the time-trial `simulate` options from `src/app.html` into `src/core.js` as `decodePlan(fmt, code, track)` and `scorePlan(track, car, aero, plan)` → `{ time, splits, spins, dnf }`.
 4. **Score the canonical plan.** A code rounds the line to 0.5 m and markers to 5 decimals, so the lap you watch can differ slightly from the lap your code produces. The game should run the rounded plan. This also fixes a small existing mismatch in challenge "time to beat".
 5. **Seeded daily generator:** `dailyTrack(n, hint, secret)`, where the secret only changes the seed. The built-in public seed stays for offline practice.
@@ -170,7 +204,7 @@ Each phase works on its own. Stop after any phase.
 
 **Phase 1: own domain (about 30 minutes)**
 1. Create a free Cloudflare account at dash.cloudflare.com. Turn on two-factor authentication.
-2. Buy the domain: Domain Registration → Register Domains (at-cost pricing; `.app` is about $15 a year).
+2. Put `playracingline.com` on Cloudflare: Add a domain → enter it → Free plan. If you bought it at another registrar, Cloudflare gives you two nameservers to set there (it can take up to a day to switch); you can transfer the registration to Cloudflare later for at-cost renewals, but it isn't needed.
 3. Workers & Pages → Create → Pages → **Connect to Git** → authorise GitHub for **only** the racing-line-lab repo → select it.
    - Production branch: `main`. Build command: `npm run build`. Output directory: `dist`. Environment variable `NODE_VERSION=22`.
 4. In the new project → Custom domains → add the domain (and `www`, redirecting to it). DNS is set automatically because the domain is on Cloudflare.
@@ -195,9 +229,8 @@ Each phase works on its own. Stop after any phase.
 
 ## Open questions for Colton
 
-1. **Domain:** which name?
-2. **Names:** free-text nicknames with a filter, or generated names like "Driver 4821"?
-3. **Boards:** one per day per car (recommended), or all cars mixed?
-4. **Scope:** daily only (recommended), or built-in tracks too?
-5. **Posting:** a "Post to leaderboard" button (recommended), or automatic?
-6. **Retention:** 90 days?
+Answered 2026-12-24: domain (`playracingline.com`), names (free text, no filter), boards (map × car × downforce), scope (dailies and permanent tracks), posting (immediate).
+
+1. **Routes on permanent tracks:** keep them hidden (recommended: those boards never close, so a revealed #1 line would just be copied), or reveal the top lines once a week?
+2. **Retention:** dailies' runs deleted after 90 days (recommended), but keep each closed daily's top 20 per board forever so old routes stay viewable? Permanent-track boards are kept for good.
+3. **Where did you buy `playracingline.com`?** If it isn't at Cloudflare, Phase 1 step 2 includes the nameserver change.
