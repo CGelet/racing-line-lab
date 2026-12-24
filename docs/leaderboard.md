@@ -168,11 +168,11 @@ A **Feedback** screen in the game (from the menu and the Help page), stored in t
 
 ## Prerequisites in the code (before the leaderboard)
 
-1. **Deterministic physics: PR #8** (shipping tonight). Add Deno (Supabase's runtime) to `.github/workflows/determinism.yml`.
-2. **Plan format:** the current `RLL1` codes with the original adaptive nodes (the fixed three-handle redesign, PR #11, was dropped on 2026-12-24). Submissions still carry `fmt`, so a later format can be added.
-3. **One scoring function** shared by the game and the server. Move `expand(marks, L)`, the `parseCode` clamps and the time-trial `simulate` options from `src/app.html` into `src/core.js` as `decodePlan(fmt, code, track)` and `scorePlan(track, car, aero, plan)` → `{ time, splits, spins, dnf }`.
-4. **Score the canonical plan.** A code rounds the line to 0.5 m and markers to 5 decimals, so the lap you watch can differ slightly from the lap your code produces. The game should run the rounded plan. This also fixes a small existing mismatch in challenge "time to beat".
-5. **Seeded daily generator:** `dailyTrack(n, hint, secret)`, where the secret only changes the seed. The built-in public seed stays for offline practice.
+1. ✅ **Deterministic physics** (PR #8), with **Deno** (Supabase's runtime, 2.1 and latest) in the determinism check (PR #14): 0 differing game results.
+2. ✅ **Plan format:** `RLL1` codes with the original adaptive nodes (the three-handle redesign, PR #11, was dropped on 2026-12-24). Submissions carry `fmt`, so a later format can be added.
+3. ✅ **One scoring function** shared by the game and the server (PR #14): `CORE.encodePlan`, `decodePlan`, `canonPlan`, `scorePlan(track, car, aero, plan)` → `{ time, splits, spins, dnf }`.
+4. ✅ **The game scores the canonical plan** (PR #14): it drives the plan its code gives back, so the watched lap, the code and a server check agree exactly.
+5. ✅ **Seeded daily generator** (PR #15): `dailyTrack(n, hint, seed)` plus `tools/daily-seed.js`, which derives each day's seed as `HMAC-SHA256(RLL_DAILY_SECRET, day)` and prints the `days` row. The public seed stays for offline practice.
 6. **Speed pass (optional):** the per-day work moves to the nightly job, and the line build is the next biggest cost. Any speed-up must keep the fingerprint test bit-identical.
 
 ## Actions minutes on a private repo
@@ -211,7 +211,7 @@ Each phase works on its own. Stop after any phase.
 5. Tell Claude. Claude then opens PRs for the redirect repo, the Actions-minutes changes, and pointing `nightly.yml` at Cloudflare's build (it deploys from every push to main, including the midnight merges, so the Pages deploy step goes).
 6. After that works: rename the repo and make it private (Settings → General → Danger zone). Cloudflare keeps building it.
 
-**Phase 2: Supabase (about 20 minutes, once the code prerequisites have landed)**
+**Phase 2: Supabase (about 20 minutes; the code prerequisites have landed, so this can start)**
 1. Create a free account at supabase.com (sign in with GitHub, or email plus two-factor).
 2. New project: name `racing-line-lab`, region **East US**, a strong database password (save it in your password manager).
 3. Collect these values (Project Settings → API / General; Account → Access Tokens):
