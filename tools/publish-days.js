@@ -1,0 +1,37 @@
+// Stores today's and tomorrow's server dailies in Supabase (the days table), if missing, then runs the cleanup.
+// Run by .github/workflows/supabase.yml after a deploy and by nightly.yml at midnight New York. Needs, from the
+// environment only: SUPABASE_PROJECT_REF, SUPABASE_SERVICE_ROLE_KEY, RLL_DAILY_SECRET. Prints no secret values.
+//   node tools/publish-days.js [--iters 4000] [--ahead 1]
+'use strict';
+const { serverDaily } = require('./daily-seed.js');
+
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const { SUPABASE_PROJECT_REF: ref, SUPABASE_SERVICE_ROLE_KEY: key, RLL_DAILY_SECRET: secret } = process.env;
+if (!ref || !key || !secret) throw new Error('SUPABASE_PROJECT_REF, SUPABASE_SERVICE_ROLE_KEY and RLL_DAILY_SECRET must be set');
+const base = `https://${ref}.supabase.co/rest/v1/`;
+const h = { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+
+// today's daily number: days since Daily #1 (23 Dec 2026) by the date in New York
+function todayET() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()).map(x => [x.type, +x.value]));
+  return Math.round((Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(2026, 11, 23)) / 864e5) + 1;
+}
+
+async function call(method, path, body, extra = {}) {
+  const r = await fetch(base + path, { method, headers: { ...h, ...extra }, body: body && JSON.stringify(body) });
+  if (!r.ok) throw new Error(`${method} ${path.split('?')[0]}: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+  return r.status === 204 ? null : r.json().catch(() => null);
+}
+
+(async () => {
+  const today = Math.max(1, todayET()), ahead = +arg('--ahead', 1), iters = +arg('--iters', 4000);
+  const have = new Set((await call('GET', `days?select=day&day=gte.${today}`)).map(r => r.day));
+  for (let d = today; d <= today + ahead; d++) {
+    if (have.has(d)) { console.log(`Daily #${d}: already stored`); continue; }
+    const t0 = Date.now(), row = serverDaily(secret, d, iters);
+    await call('POST', 'days', row, { Prefer: 'resolution=ignore-duplicates,return=minimal' });
+    console.log(`Daily #${d}: stored, opens ${row.opens_at}, ${row.track.pts.length} points, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  }
+  await call('POST', 'rpc/cleanup', {});
+  console.log('cleanup done');
+})().catch(e => { console.error(e.message); process.exit(1); });

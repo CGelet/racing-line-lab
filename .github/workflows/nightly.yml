@@ -3,7 +3,9 @@
 #     Starts ~23:30 ET (GitHub often starts scheduled jobs late) and waits for midnight.
 #  2. topup: when fewer than 45 days of daily pro lines are stored ahead, computes the next 60 days, commits them
 #     to a branch and opens a PR for review (it is never merged automatically unless someone labels it).
-# The daily tracks themselves need nothing: each device picks today's track from its own clock at local midnight.
+#  3. backend / days: the leaderboard's server dailies (today and tomorrow) are stored in Supabase, and the Edge
+#     Functions are redeployed after a merge so they run the same physics core as the game.
+# Offline (no leaderboard backend), each device picks today's track from its own clock.
 # Run it by hand from the Actions tab: dry_run (default on) only reports what it would merge.
 # Needs: Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull
 # requests" (for the topup PR). Merges made with the workflow token don't trigger other workflows, so this file
@@ -94,6 +96,37 @@ jobs:
     uses: ./.github/workflows/pages.yml
     with:
       ref: main
+
+  # Leaderboard backend: redeploy after a merge (the lap checker must run the same core as the game), which also
+  # stores the dailies; otherwise just store today's and tomorrow's server dailies and clean up. Skipped until the
+  # Supabase secrets exist.
+  backend:
+    needs: release
+    if: needs.release.outputs.merged == 'true'
+    uses: ./.github/workflows/supabase.yml
+    with:
+      ref: main
+    secrets: inherit
+  days:
+    needs: release
+    if: needs.release.outputs.go == 'true' && needs.release.outputs.merged != 'true' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      RLL_DAILY_SECRET: ${{ secrets.RLL_DAILY_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Store the server dailies
+        run: |
+          if [ -z "$SUPABASE_PROJECT_REF" ]; then echo "No Supabase secrets, skipping"; exit 0; fi
+          node tools/publish-days.js
 
   topup:
     needs: release
