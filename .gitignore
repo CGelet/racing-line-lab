@@ -3,3 +3,5 @@ dist/
 test-results/
 playwright-report/
 .DS_Store
+supabase/functions/_shared/core.js
+supabase/.temp/

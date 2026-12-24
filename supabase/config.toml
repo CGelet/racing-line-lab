@@ -1,0 +1,9 @@
+# Supabase CLI settings for the leaderboard (see docs/leaderboard.md). Deployed by .github/workflows/supabase.yml.
+project_id = "racing-line-lab"
+
+# Both functions are called by the game with the public anon key, which is a valid JWT.
+[functions.submit]
+verify_jwt = true
+
+[functions.feedback]
+verify_jwt = true

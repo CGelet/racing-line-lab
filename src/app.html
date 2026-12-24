@@ -589,7 +589,20 @@ const TRACK_SHORT = { ardena: 'Ardena', coast: 'Coastline', kestrel: 'Kestrel', 
 // (C.dailyTrack), so everyone gets the same one. Its pro line is precomputed in src/daily-pro.js;
 // past that range the game works one out once a day on the device (dailyPro).
 const DAILY_EPOCH = Date.UTC(2026, 11, 23);
-const DAY = (() => { const d = new Date(); return Math.max(1, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - DAILY_EPOCH) / 864e5) + 1); })();
+// LB_CFG is set by the build: null (no backend: the leaderboard stays hidden), { url, anon } for Supabase, or
+// { mock: true } for a preview with made-up drivers. CORE_HASH identifies this core; the server refuses other versions.
+const LB_CFG = /*LBCFG*/null;
+const CORE_HASH = /*COREHASH*/'';
+// With the Supabase backend the daily is one global track that changes at midnight in New York (it comes from the
+// server, see applyServerDaily); without it each device changes at its own local midnight.
+const SRV = !!(LB_CFG && LB_CFG.url);
+const DAY = (() => {
+  let y, m, dd;
+  if (SRV) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()).map(x => [x.type, +x.value])); y = p.year; m = p.month - 1; dd = p.day; }
+  else { const d = new Date(); y = d.getFullYear(); m = d.getMonth(); dd = d.getDate(); }
+  return Math.max(1, Math.round((Date.UTC(y, m, dd) - DAILY_EPOCH) / 864e5) + 1);
+})();
+let srvDaily = false;   // today's server daily is loaded (only then can a daily lap be posted)
 {
   const DP = typeof DAILY_PRO !== 'undefined' ? DAILY_PRO : null;
   const code = DP && DAY >= DP.first && DAY < DP.first + DP.days.length ? DP.days[DAY - DP.first] : '';
@@ -625,7 +638,7 @@ let S = { ver: PHYS, track: 'ardena', car: 'gt', aero: 'medium', gm: 'tt', diff:
 let line, ideal, plan, tags = [], LP = null, sel = null, mode = 'line', hist = [], run = null, ghost = null, spd = 2, drag = null, pend = false;
 let lastResult = null, showTags = true, probe = null, probeTimer = 0, challenge = null, medalCache = {}, proCache = {};
 let view = { w: 0, h: 0, dpr: 1, sc0: 1 };
-const PL = () => S.plans[tKey()] || (S.plans[tKey()] = { ctrl: C.defaultCtrl(), marks: [] });
+const PL = () => S.plans[tKey()] || (S.plans[tKey()] = { ctrl: C.defaultCtrl(), marks: [], ...(S.track === 'daily' && srvDaily ? { srv: 1 } : {}) });
 const comboKey = () => tKey() + '|' + S.car;
 
 // ---------- model ----------
@@ -684,7 +697,7 @@ function load(d) {
   if (!d || typeof d !== 'object' || (!d.plans && !d.ctrl)) { try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; } }
   if (!d || typeof d !== 'object') return;
   if (d.plans && typeof d.plans === 'object') {
-    for (const t in C.TRACKS) { const p = d.plans[tKey(t)]; if (p && okPts(p.ctrl, C.TRACKS[t].pts.length)) S.plans[tKey(t)] = { ctrl: p.ctrl, marks: cleanMarks(p.marks), snap: true }; }
+    for (const t in C.TRACKS) { const p = d.plans[tKey(t)]; if (p && okPts(p.ctrl, C.TRACKS[t].pts.length)) S.plans[tKey(t)] = { ctrl: p.ctrl, marks: cleanMarks(p.marks), snap: true, ...(p.srv ? { srv: 1 } : {}) }; }
   } else if (okPts(d.ctrl, C.TRACKS.ardena.pts.length)) S.plans.ardena = { ctrl: d.ctrl, marks: cleanMarks(d.marks) };   // older single-track save
   const num = o => { const r = {}; if (o && typeof o === 'object') for (const k in o) if (Number.isFinite(o[k])) r[k] = o[k]; return r; };
   if (d.ver === PHYS) { S.best = num(d.best); S.last = num(d.last); if (d.races && typeof d.races === 'object') S.races = d.races;
@@ -1863,10 +1876,6 @@ $('loadCode').addEventListener('click', () => {
 });
 
 // ---------- leaderboard and feedback ----------
-// LB_CFG is set by the build: null (no backend: everything here stays hidden), { url, anon } for Supabase, or
-// { mock: true } for a preview with made-up drivers. CORE_HASH identifies this core; the server refuses other versions.
-const LB_CFG = /*LBCFG*/null;
-const CORE_HASH = /*COREHASH*/'';
 const LB_ON = !!LB_CFG;
 const boardMap = () => S.track === 'daily' ? 'daily-' + DAY : S.track;
 const boardKey = (m = boardMap(), c = S.car, a = S.aero) => m + '|' + c + '|' + a;
@@ -1886,7 +1895,7 @@ function supabase(cfg) {
   const post = async (path, body) => {
     const r = await fetch(cfg.url + path, { method: 'POST', headers: h, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || j.message || 'Leaderboard unavailable');
+    if (!r.ok) throw new Error(j.error || 'Leaderboard unavailable');   // our functions' own messages only, not database errors
     return j;
   };
   const q = (m, c, a) => `map=eq.${encodeURIComponent(m)}&car=eq.${c}&aero=eq.${a}`;
@@ -1960,6 +1969,7 @@ const LB = !LB_CFG ? null : LB_CFG.mock ? mockBackend() : supabase(LB_CFG);
 function lbOffer(r) {
   const el = $('rPost'); el.hidden = true; el.innerHTML = '';
   if (!LB || r.dnf) return;
+  if (S.track === 'daily' && SRV && !srvDaily) { el.hidden = false; el.innerHTML = '<span>Today\'s daily couldn\'t be loaded from the leaderboard, so this lap can\'t be posted. Your times are still saved.</span>'; return; }
   const key = boardKey(), best = S.posted && S.posted[key];
   if (best && !(r.time < best)) { el.hidden = false; el.innerHTML = `<span>Your posted best on this board: <b>${best.toFixed(3)} s</b></span>`; return; }
   const run0 = { r, map: boardMap(), car: S.car, aero: S.aero, code: makeCode() };
@@ -2102,6 +2112,21 @@ document.addEventListener('click', e => { if (e.target.closest('[data-feedback]'
 $('fbOpen').addEventListener('click', openFeedback);
 $('lbBtn').addEventListener('click', () => openBoard());
 $('lbBtn').hidden = $('fbOpen').hidden = !LB_ON;
+
+// --- today's daily from the server ---
+// Replaces the built-in daily with the server's (made from a secret seed, so nobody could solve it in advance). A plan
+// made on the built-in track before the server answered is dropped: it was for a different circuit.
+function applyServerDaily(row) {
+  if (!row || row.day !== DAY || !row.track || !Array.isArray(row.track.pts)) return false;
+  const t = row.track; t.pro = C.dailyDecode(t, row.pro) || t.pts.map(p => p.slice());
+  C.TRACKS.daily = t; srvDaily = true;
+  const k = tKey('daily'); if (S.plans[k] && !S.plans[k].srv) delete S.plans[k];
+  delete proCache.daily; for (const key in medalCache) if (key.startsWith(k + '|')) delete medalCache[key];
+  if (S.track === 'daily' && !run) switchTrack('daily'); else renderSetup();
+  return true;
+}
+if (SRV) fetch(LB_CFG.url + '/rest/v1/today_track?select=day,track,pro&order=day.desc&limit=1', { headers: { apikey: LB_CFG.anon, Authorization: 'Bearer ' + LB_CFG.anon } })
+  .then(r => r.ok ? r.json() : []).then(rows => applyServerDaily(rows[0])).catch(() => {});
 
 // Read-only hooks for automated tests (e2e/app.spec.js).
 window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () => makeCode(), share: () => shareText(), sectors: () => C.sectors.slice(), pbSectors: () => S.sec[comboKey()] || null,

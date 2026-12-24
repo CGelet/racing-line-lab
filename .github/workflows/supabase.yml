@@ -1,0 +1,60 @@
+# Deploys the leaderboard backend to Supabase: database schema (supabase/migrations), the submit and feedback Edge
+# Functions (with the game's physics core), their secrets, and today's and tomorrow's server dailies.
+# Runs on pushes to main that touch the backend or the core (the submit function must run the same core as the game),
+# after midnight merges (called by nightly.yml), and by hand from the Actions tab. Secrets are repository secrets set by Colton; nothing is printed.
+name: Supabase
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/**', 'src/core.js', 'scripts/build-functions.js', 'tools/daily-seed.js', 'tools/publish-days.js', '.github/workflows/supabase.yml']
+  workflow_dispatch:
+  workflow_call:            # nightly.yml: after a midnight merge (its merges don't trigger push workflows)
+    inputs:
+      ref:
+        type: string
+        default: ''
+
+concurrency:
+  group: supabase
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Check the secrets are set
+        run: |
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF; do [ -n "${!v}" ] || { echo "::error::Repository secret $v is missing"; exit 1; }; done
+      - name: Link the project
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - name: Database schema
+        run: supabase db push
+      - name: Function secrets
+        run: supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" RLL_SECRET="$RLL_SECRET" ALLOWED_ORIGINS="https://playracingline.com,https://www.playracingline.com"
+        env:
+          RLL_SECRET: ${{ secrets.RLL_SECRET }}
+      - name: Edge Functions (with this commit's core)
+        run: |
+          node scripts/build-functions.js
+          supabase functions deploy submit --project-ref "$SUPABASE_PROJECT_REF"
+          supabase functions deploy feedback --project-ref "$SUPABASE_PROJECT_REF"
+      - name: Today's and tomorrow's dailies
+        run: node tools/publish-days.js
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RLL_DAILY_SECRET: ${{ secrets.RLL_DAILY_SECRET }}
