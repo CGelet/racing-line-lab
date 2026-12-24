@@ -24,7 +24,7 @@ async function press(page, sel) { const t = test.info().project.name === 'phone'
 test('loads and draws the circuit', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(URL);
-  await expect(page.locator('#stats')).toContainText('Line potential');
+  await expect(page.locator('#stats')).toContainText('Potential');
   const drawn = await page.evaluate(() => { const c = document.getElementById('cv'); return c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] > 0; });
   expect(drawn).toBe(true);
   expect(await errors()).toEqual([]);
@@ -250,8 +250,12 @@ test('intro: the ? button opens every action in a grid, and it closes with the b
   await expect(page.locator('#intro')).toBeHidden();          // automated browsers skip the first-visit intro
   await press(page, '#helpBtn');
   await expect(page.locator('#intro')).toBeVisible();
-  await expect(page.locator('.itile')).toHaveCount(8);
-  await expect(page.locator('.itile b').nth(6)).toHaveText(/^Daily #\d+$/);
+  // a 2x4 grid: race tiles are hidden, and Car & downforce stands in for Leaderboard when there's no backend
+  await expect(page.locator('#intro .itile:visible')).toHaveCount(8);
+  await expect(page.locator('#intro .itile:visible b').nth(5)).toHaveText(/^Daily #\d+$/);
+  await expect(page.locator('#intro .itile:visible b').nth(6)).toHaveText('Car & downforce');
+  const box = await page.locator('#intro .introcard').evaluate(c => c.scrollHeight - c.clientHeight);
+  expect(box).toBeLessThanOrEqual(1);   // the card itself never scrolls
   await press(page, '#introGo');
   await expect(page.locator('#intro')).toBeHidden();
   await press(page, '#helpBtn'); await page.keyboard.press('Escape');
