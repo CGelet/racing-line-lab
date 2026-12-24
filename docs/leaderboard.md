@@ -16,7 +16,7 @@ Status: design only. Nothing here is deployed or wired into CI. No Cloudflare or
 - **A feedback page** in the game, stored in the same Supabase project (see "Feedback").
 - **Boards per map × car × downforce (2026-12-24),** picked with three dropdowns. Every daily and every permanent track has boards, and more permanent tracks will be added for play outside the dailies (see "Boards and the leaderboard screen").
 - **Names are free text and not word-filtered (Colton, 2026-12-24).** Only invisible and control characters are removed; a run can still be hidden by hand.
-- **Results post immediately:** a checked time is on the board the moment it's posted.
+- **A Post button, not automatic (2026-12-24).** After a lap the player chooses to post it; a posted time is checked and on the board at once.
 - **Fastest routes are revealed when a daily closes:** after its 24 hours, anyone can load the top lines on that daily's boards.
 - **Built for a large public audience.** The repo goes private. The game's code still ships to every browser, so secrecy isn't the protection; the server re-running every plan is.
 
@@ -108,12 +108,12 @@ A board is one **map × car × downforce**: 3 cars × 3 downforce levels = 9 boa
   - **Tracks:** every permanent track (Ardena, Coastline, Kestrel, and new ones as they're added). These boards never close.
 - **Badges:** **LIVE** (counting down) on today's daily, **FINAL** on closed dailies, nothing on permanent tracks.
 - **Fastest routes (closed dailies only):** each of the top 20 rows gets a **Load line** button. It opens that daily with the line drawn in the editor so the player can watch it drive or race against it. Until a daily closes its plans are never sent to browsers, so a live line can't be copied.
-- **Permanent tracks:** times only, plans stay hidden (they never close). Open question below.
-- **After a run:** "Posted · #412 of 1,284 · Daily #14 · GT · Medium" with a "View board" link. A lap that doesn't beat the player's best isn't posted, and the result screen says so.
-- **First post:** the game asks for a name once (kept in localStorage, changeable in settings). Until a name is set, laps aren't posted.
+- **Permanent tracks:** times only; their plans are never revealed (decided 2026-12-24: those boards never close, so a revealed #1 line would just be copied).
+- **After a run:** the result screen shows a **Post to leaderboard** button when the lap beats the player's best on that board (otherwise "Your best here: 1:05.902"). After posting: "Posted · #412 of 1,284 · Daily #14 · GT · Medium" with a "View board" link.
+- **First post:** pressing Post the first time asks for a name (kept in localStorage, changeable in settings).
 - **Offline or Supabase paused:** the board says "Leaderboard offline", the game is otherwise unchanged.
 
-Size check: one row per player per board, about 300 bytes. 10,000 players on 9 boards of one permanent track is 27 MB, and dailies are trimmed after 90 days, so 500 MB holds several permanent tracks plus the daily history.
+Size check: one row per player per board, about 300 bytes. 10,000 players on 9 boards of one permanent track is 27 MB. Dailies are trimmed after 90 days to their top 20 per board (180 rows, ~54 KB a day, ~20 MB a year), so 500 MB holds several permanent tracks plus years of daily history.
 
 ## API (all through Supabase)
 
@@ -147,7 +147,7 @@ Submit body: `{ map, car, aero, fmt: "RLL1", code, core, claimed: { time, splits
 
 - **Payload:** 8 KB at most. **Markers:** 80 at most, each clamped like the game's `cleanMarks`. **Line offsets:** 150 m at most, like `parseCode`.
 - **The plan is the proof:** every plan is re-run, so an impossible time never stays on the board.
-- **Rate limit:** 30 posts an hour per client. Posting is automatic, but the game only posts a lap that beats the player's own best on that board, so normal play stays far below this. The key is `HMAC(daily salt, ip)`, with the salt derived from `RLL_SECRET` and the UTC date, so keys can't be linked across days. Raw IPs are never stored, and keys are deleted after 2 days. (B without a function rate-limits per player id in SQL instead; weaker, since ids are free to make.)
+- **Rate limit:** 30 posts an hour per client. Posting is a button press, and the button is only offered for a lap that beats the player's own best on that board, so normal play stays far below this. The key is `HMAC(daily salt, ip)`, with the salt derived from `RLL_SECRET` and the UTC date, so keys can't be linked across days. Raw IPs are never stored, and keys are deleted after 2 days. (B without a function rate-limits per player id in SQL instead; weaker, since ids are free to make.)
 - **Names:** free text, 18 characters at most, **no word filter** (decided). Invisible and control characters (zero-width spaces, right-to-left overrides, newlines) are stripped because they break the layout or fake a blank name. To take a run down, set `hidden = true` on it in the Supabase table editor; it disappears from every board, rank and route.
 - **Not prevented:** someone using an optimiser to find a near-perfect plan. It's still a legal plan in a planning game. Hiding tomorrow's track stops pre-solving.
 
@@ -164,7 +164,7 @@ A **Feedback** screen in the game (from the menu and the Help page), stored in t
 
 ## Privacy statement (for the help page)
 
-> Posting a lap stores the name you enter, your plan, your time and a random ID made by your browser. Your name and time are shown on the board at once; when a daily closes, the plans of the top 20 on each of its boards can be viewed by anyone. Feedback stores what you write, the game version and your browser and screen size, plus your plan if you choose to attach it. Your IP address is never stored; a scrambled one-day key is kept for two days to stop spam. Runs are deleted after 90 days and feedback after 180.
+> Posting a lap stores the name you enter, your plan, your time and a random ID made by your browser. Your name and time are shown on the board at once; when a daily closes, the plans of the top 20 on each of its boards can be viewed by anyone. Feedback stores what you write, the game version and your browser and screen size, plus your plan if you choose to attach it. Your IP address is never stored; a scrambled one-day key is kept for two days to stop spam. Daily runs are deleted after 90 days, except the top 20 on each board, which stay so old routes can be viewed; feedback is deleted after 180 days.
 
 ## Prerequisites in the code (before the leaderboard)
 
@@ -204,7 +204,7 @@ Each phase works on its own. Stop after any phase.
 
 **Phase 1: own domain (about 30 minutes)**
 1. Create a free Cloudflare account at dash.cloudflare.com. Turn on two-factor authentication.
-2. Put `playracingline.com` on Cloudflare: Add a domain → enter it → Free plan. If you bought it at another registrar, Cloudflare gives you two nameservers to set there (it can take up to a day to switch); you can transfer the registration to Cloudflare later for at-cost renewals, but it isn't needed.
+2. `playracingline.com` is already registered at Cloudflare, so its DNS is there and there's nothing to do here.
 3. Workers & Pages → Create → Pages → **Connect to Git** → authorise GitHub for **only** the racing-line-lab repo → select it.
    - Production branch: `main`. Build command: `npm run build`. Output directory: `dist`. Environment variable `NODE_VERSION=22`.
 4. In the new project → Custom domains → add the domain (and `www`, redirecting to it). DNS is set automatically because the domain is on Cloudflare.
@@ -227,10 +227,11 @@ Each phase works on its own. Stop after any phase.
 
 **Phase 3: switch on** (Claude, after a preview): the "Post to leaderboard" button, the board screen, the Feedback screen, the server-held daily, and the privacy line in Help.
 
-## Open questions for Colton
+## Decisions on the open questions (2026-12-24)
 
-Answered 2026-12-24: domain (`playracingline.com`), names (free text, no filter), boards (map × car × downforce), scope (dailies and permanent tracks), posting (immediate).
-
-1. **Routes on permanent tracks:** keep them hidden (recommended: those boards never close, so a revealed #1 line would just be copied), or reveal the top lines once a week?
-2. **Retention:** dailies' runs deleted after 90 days (recommended), but keep each closed daily's top 20 per board forever so old routes stay viewable? Permanent-track boards are kept for good.
-3. **Where did you buy `playracingline.com`?** If it isn't at Cloudflare, Phase 1 step 2 includes the nameserver change.
+- Domain: `playracingline.com`, registered at Cloudflare.
+- Names: free text, no word filter.
+- Boards: map × car × downforce; dailies and permanent tracks.
+- Posting: a Post button, not automatic.
+- Routes: revealed for closed dailies only; permanent tracks never.
+- Retention: daily runs deleted after 90 days, except each closed daily's top 20 per board, kept for good so old routes stay viewable. Permanent-track boards kept for good.

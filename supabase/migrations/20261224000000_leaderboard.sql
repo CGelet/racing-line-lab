@@ -74,10 +74,16 @@ create view routes as
   where now() >= d.opens_at + interval '24 hours' and x.rank <= 20;
 grant select on today_track, board, dailies, routes to anon;
 
--- Daily cleanup, called by the nightly workflow: keep 90 days of daily runs and 2 days of rate keys.
--- Permanent-track boards are never trimmed (one row per player per board).
+-- Daily cleanup, called by the nightly workflow. Daily runs older than 90 days are deleted except each board's
+-- top 20, which are kept for good so old routes stay viewable. Permanent-track boards are never trimmed.
+-- Rate keys are kept 2 days.
 create function cleanup() returns void language sql security definer as $$
-  delete from runs where day is not null and day < (select max(day) from days where opens_at <= now()) - 90;
+  delete from runs where id in (
+    select id from (select id, day, rank() over (partition by map, car, aero order by time_ms, time::float8, created_at) rk
+                    from runs where day is not null and status in ('ok','mismatch') and not hidden) x
+    where x.day < (select max(day) from days where opens_at <= now()) - 90 and x.rk > 20);
+  delete from runs where day is not null and day < (select max(day) from days where opens_at <= now()) - 90
+    and (status = 'rejected' or hidden);
   delete from rate where hour < extract(epoch from now())::bigint / 3600 - 48;
 $$;
 revoke execute on function cleanup() from public, anon, authenticated;
