@@ -1,11 +1,33 @@
+# Runs only the tests that cover the files a change touched (tools/ci-changes.js has the mapping).
+# Skipped jobs count as passed, so the midnight release still merges a docs-only PR.
 name: CI
 
 on:
   push:
+    branches: [main]      # branch pushes are tested through their pull request, not twice
   pull_request:
+  workflow_dispatch:      # runs everything
 
 jobs:
-  test:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      unit: ${{ steps.f.outputs.unit }}
+      browser: ${{ steps.f.outputs.browser }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: f
+        run: node tools/ci-changes.js
+        env:
+          CI_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_MERGE_BASE: ${{ github.event_name == 'pull_request' }}
+
+  unit:
+    needs: changes
+    if: needs.changes.outputs.unit == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -16,6 +38,18 @@ jobs:
       - run: npm ci
       - name: Physics and race tests
         run: npm test
+
+  browser:
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Build
         run: npm run build
       - name: Browser tests
