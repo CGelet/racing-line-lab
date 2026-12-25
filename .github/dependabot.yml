@@ -1,0 +1,8 @@
+# The workflows pin every action to an exact commit (a moved tag can't change what runs with the deploy secrets).
+# Dependabot opens a PR when a pinned action has a new release, so the pins don't go stale.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

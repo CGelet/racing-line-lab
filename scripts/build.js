@@ -1,4 +1,5 @@
-// Builds dist/index.html: one self-contained page with the physics core inlined into the app shell.
+// Builds dist/index.html: one self-contained page with the physics core inlined into the app shell, plus
+// dist/fonts (optional: the page falls back to system fonts) and dist/_headers (security headers for Cloudflare Pages).
 // The single-file output is deliberate: it runs from file://, any static host, or as a Claude artifact.
 const fs = require('fs');
 const path = require('path');
@@ -28,6 +29,39 @@ const coreHash = require('crypto').createHash('sha256').update(core).digest('hex
 for (const m of ['/*LBCFG*/null', "/*COREHASH*/''"]) if (shell.split(m).length !== 2) throw new Error(`src/app.html must contain exactly one ${m}`);
 const out = shell.replace(MARK, () => core).replace('/*DAILY*/', () => daily)
   .replace('/*LBCFG*/null', () => JSON.stringify(lbCfg)).replace("/*COREHASH*/''", () => JSON.stringify(coreHash));
-fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-fs.writeFileSync(path.join(root, 'dist', 'index.html'), out);
+const dist = path.join(root, 'dist');
+fs.mkdirSync(dist, { recursive: true });
+fs.writeFileSync(path.join(dist, 'index.html'), out);
+// Fonts are served next to the page (src/fonts/README.txt).
+fs.cpSync(path.join(root, 'src', 'fonts'), path.join(dist, 'fonts'), { recursive: true });
+
+// Security headers for Cloudflare Pages (dist/_headers; GitHub Pages ignores the file). The Content-Security-Policy
+// allows exactly this build's two inline scripts (by hash, no 'unsafe-inline'), its own fonts, data: icons and, when
+// the leaderboard is on, the Supabase project; nothing else loads or connects. It's sent as a header, not a <meta>
+// tag, so the same page still runs where a host adds its own scripts (a Claude artifact). frame-ancestors stops other
+// sites from framing the game (clickjacking).
+const scripts = [...out.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+if (scripts.length !== 2) throw new Error(`expected 2 inline scripts, found ${scripts.length}: update the CSP in scripts/build.js`);
+const hash = s => `'sha256-${require('crypto').createHash('sha256').update(s).digest('base64')}'`;
+const csp = [
+  "default-src 'none'",
+  `script-src ${scripts.map(hash).join(' ')}`,
+  "style-src 'self' 'unsafe-inline'",              // style="" attributes and the inline <style>; styles can't run code
+  "font-src 'self'",
+  "img-src 'self' data:",
+  `connect-src 'self'${lbCfg && lbCfg.url ? ' ' + lbCfg.url : ''}`,
+  "manifest-src 'self'",
+  "base-uri 'none'", "form-action 'none'", "object-src 'none'", "frame-ancestors 'none'",
+].join('; ');
+fs.writeFileSync(path.join(dist, '_headers'), `/*
+  Content-Security-Policy: ${csp}
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+/fonts/*
+  Cache-Control: public, max-age=2592000
+`);
 console.log(`dist/index.html written (${(out.length / 1024).toFixed(1)} KB, leaderboard: ${lbCfg ? (lbCfg.mock ? 'preview data' : lbCfg.url) : 'off'})`);
