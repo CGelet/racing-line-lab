@@ -251,3 +251,5 @@ time in the lap checker (tested).
 - `pro_board` view: the time while the daily is open; the code (the line itself) only once it has closed, so nobody
   can copy the optimal line during the day. Permanent tracks have no Pro row.
 - The board shows it as a purple PRO row in time order; after close it gets Watch and Code buttons.
+- After a core change, `publish-days.js` redoes the ghosts of today's and later days whose `days.core` is older (and
+  updates `core`), so the Pro time matches the physics the checker runs. Closed days keep theirs.

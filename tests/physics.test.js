@@ -51,7 +51,10 @@ for (const R of [40, 120]) {
     assert.equal(a.slides + a.spins, 0, '98% of the limit is clean');
     assert.ok(b.slides > 0, '106% slides');
     if (R < 60) assert.ok(c.spins > 0, '145% spins in a slow corner');
-    else assert.ok(c.slides > 0 && c.slideT > 1, '145% in a fast downforce corner understeers hard');
+    else {   // understeers without spinning, and the scrub sheds the extra speed back down to the limit
+      assert.ok(c.slides > 0 && c.spins === 0, '145% in a fast downforce corner understeers');
+      assert.ok(Math.min(...c.speed) * 3.6 < vl * 1.02, `145% settles to the limit (${(Math.min(...c.speed) * 3.6 / vl).toFixed(3)})`);
+    }
   });
 }
 

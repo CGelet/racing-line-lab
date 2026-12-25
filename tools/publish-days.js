@@ -1,10 +1,11 @@
 // Stores today's and tomorrow's server dailies in Supabase (the days table), if missing, with their pro ghosts
-// (tools/pro-ghost.js); adds pro ghosts to any stored day without them; then runs the cleanup.
+// (tools/pro-ghost.js); adds pro ghosts to any stored day without them; redoes the pro ghosts of today's and later
+// days stored by an older core (a physics change moves their times); then runs the cleanup.
 // Run by .github/workflows/supabase.yml after a deploy and by nightly.yml at midnight New York. Needs, from the
 // environment only: SUPABASE_PROJECT_REF, SUPABASE_SERVICE_ROLE_KEY, RLL_DAILY_SECRET. Prints no secret values.
 //   node tools/publish-days.js [--iters 4000] [--ahead 1]
 'use strict';
-const { serverDaily } = require('./daily-seed.js');
+const { serverDaily, coreHash } = require('./daily-seed.js');
 const { proGhosts } = require('./pro-ghost.js');
 const C = require('../src/core.js');
 
@@ -45,6 +46,14 @@ async function call(method, path, body, extra = {}) {
   for (const r of await call('GET', 'days?select=day,track,pro&ghosts=is.null&order=day')) {
     await call('PATCH', `days?day=eq.${r.day}`, { ghosts: ghostsOf(r) }, { Prefer: 'return=minimal' });
     console.log(`Daily #${r.day}: pro ghosts added`);
+  }
+  // A closed day keeps its ghosts (its board was run on the old core). Only the ghosts are redone: the pro line is
+  // optimised on the ideal lap, which slide physics doesn't touch; a change to the track generator or the ideal lap
+  // would need those days stored again instead.
+  const core = coreHash();
+  for (const r of await call('GET', `days?select=day,track,pro,core&day=gte.${today}&core=neq.${core}&order=day`)) {
+    await call('PATCH', `days?day=eq.${r.day}`, { ghosts: ghostsOf(r), core }, { Prefer: 'return=minimal' });
+    console.log(`Daily #${r.day}: pro ghosts redone for core ${core} (was ${r.core})`);
   }
   await call('POST', 'rpc/cleanup', {});
   console.log('cleanup done');

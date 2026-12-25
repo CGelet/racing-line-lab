@@ -563,6 +563,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
         <li><b>+ Corner:</b> tap the line where you want to brake. The editor shows your speed arriving, your target, the corner's limit and your exit speed, and can find a brake point that works.</li>
         <li><b>+ Throttle:</b> caps engine power until the next corner marker. It limits acceleration, not speed. Only a corner marker uses the brakes.</li>
         <li><b>Track limits:</b> your line must stay on the track (the kerbs count as track). If any of it is off, the lap doesn't count and the Plan box says Off track. Sliding wide onto the grass during a lap is allowed, it just costs grip.</li>
+        <li><b>Slides:</b> most start from braking too late into a corner that tightens, so the car is still braking when it runs out of grip. Move the brake point earlier rather than picking a lower speed. Just over the limit costs little; a big slide scrubs off a lot of speed.</li>
       </ul>
     </details>
     <details class="card" open>
@@ -606,7 +607,7 @@ const C = CORE;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'racing-line-lab-v1';
-const PHYS = 4;
+const PHYS = 5;
 const cv = $('cv'), ctx = cv.getContext('2d'), tr = $('trace');
 const COL = { grn: '#2fd07a', yel: '#ffd400', org: '#ff9a1f', red: '#ff4040', mag: '#ff4fd8' };
 const STATES = ['Throttle', 'Braking', 'Holding', 'Sliding', 'Spin'];
