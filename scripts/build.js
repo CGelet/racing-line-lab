@@ -39,17 +39,19 @@ fs.cpSync(path.join(root, 'src', 'fonts'), path.join(dist, 'fonts'), { recursive
 // allows exactly this build's two inline scripts (by hash, no 'unsafe-inline'), its own fonts, data: icons and, when
 // the leaderboard is on, the Supabase project; nothing else loads or connects. It's sent as a header, not a <meta>
 // tag, so the same page still runs where a host adds its own scripts (a Claude artifact). frame-ancestors stops other
-// sites from framing the game (clickjacking).
+// sites from framing the game (clickjacking). Cloudflare's bot-detection snippet (an inline script that changes on
+// every request) stays blocked: allowing it would need 'unsafe-inline', and players don't need it.
 const scripts = [...out.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 if (scripts.length !== 2) throw new Error(`expected 2 inline scripts, found ${scripts.length}: update the CSP in scripts/build.js`);
 const hash = s => `'sha256-${require('crypto').createHash('sha256').update(s).digest('base64')}'`;
 const csp = [
   "default-src 'none'",
-  `script-src ${scripts.map(hash).join(' ')}`,
+  // Cloudflare Web Analytics (cookieless visitor counts): Cloudflare Pages adds its beacon script to the page.
+  `script-src ${scripts.map(hash).join(' ')} https://static.cloudflareinsights.com`,
   "style-src 'self' 'unsafe-inline'",              // style="" attributes and the inline <style>; styles can't run code
   "font-src 'self'",
   "img-src 'self' data:",
-  `connect-src 'self'${lbCfg && lbCfg.url ? ' ' + lbCfg.url : ''}`,
+  `connect-src 'self' https://cloudflareinsights.com${lbCfg && lbCfg.url ? ' ' + lbCfg.url : ''}`,
   "manifest-src 'self'",
   "base-uri 'none'", "form-action 'none'", "object-src 'none'", "frame-ancestors 'none'",
 ].join('; ');
