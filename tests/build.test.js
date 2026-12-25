@@ -14,14 +14,14 @@ function build(env) {
 }
 const cspOf = h => (/Content-Security-Policy: (.*)/.exec(h) || [])[1] || '';
 
-test('CSP hashes match the inline scripts, with no unsafe-inline or eval for scripts', () => {
+test('CSP hashes match the inline scripts, with no unsafe-inline or eval for scripts (only Cloudflare\'s analytics beacon besides)', () => {
   const { html, headers } = build({});
   const csp = cspOf(headers), scriptSrc = /script-src ([^;]*)/.exec(csp)[1];
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   assert.ok(scripts.length >= 1);
   for (const s of scripts) assert.ok(scriptSrc.includes(`'sha256-${crypto.createHash('sha256').update(s).digest('base64')}'`), 'script hash missing from CSP');
   assert.ok(!/unsafe-inline|unsafe-eval/.test(scriptSrc));
-  for (const d of ["default-src 'none'", "frame-ancestors 'none'", "base-uri 'none'", "object-src 'none'", "connect-src 'self';"]) assert.ok((csp + ';').includes(d), d);
+  for (const d of ["default-src 'none'", "frame-ancestors 'none'", "base-uri 'none'", "object-src 'none'", "connect-src 'self' https://cloudflareinsights.com;"]) assert.ok((csp + ';').includes(d), d);
   assert.match(headers, /X-Frame-Options: DENY/);
   assert.ok(!/<script[^>]+src=/.test(html), 'no external scripts');
 });
@@ -29,7 +29,7 @@ test('CSP hashes match the inline scripts, with no unsafe-inline or eval for scr
 test('the leaderboard build may connect to its Supabase project and nowhere else', () => {
   const url = 'https://abcdefghijklmnop.supabase.co';
   const { headers } = build({ RLL_SUPABASE_URL: url, RLL_SUPABASE_ANON: 'x' });
-  assert.match(cspOf(headers), new RegExp(`connect-src 'self' ${url.replace(/\./g, '\\.')};`));
+  assert.match(cspOf(headers), new RegExp(`connect-src 'self' https://cloudflareinsights\\.com ${url.replace(/\./g, '\\.')};`));
   build({});   // leave dist as the default build
 });
 
