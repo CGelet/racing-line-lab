@@ -37,13 +37,12 @@ You can also just open `dist/index.html` in a browser.
 | `e2e/` | Playwright tests against the built page. |
 | `tools/` | `calibrate.js` (medal and AI balance report), `optimize-prolines.js` (recomputes the AI's racing lines), `daily-lines.js` (precomputes the daily tracks' pro lines). |
 | `docs/design.md` | The physics model, race model, medal formula and save/code formats. |
-| `deploy/homelab/` | Caddy + Docker Compose setup for self-hosting. |
 | `.github/workflows/` | CI (tests on every push) and GitHub Pages deployment. |
 
 ## Hosting
 
 - **GitHub Pages:** push to `main`, then in the repo's Settings > Pages set Source to "GitHub Actions". The `pages.yml` workflow runs the tests, builds and deploys `dist/`.
-- **Homelab:** see `deploy/homelab/README.md`.
-- **Anywhere else:** it's one static HTML file with no server code, so any static host works.
+- **Cloudflare Pages** (playracingline.com): builds `npm run build` into `dist/`, including `dist/_headers` with the security headers (a strict Content-Security-Policy, no framing).
+- **Anywhere else:** it's one static HTML file (plus optional `fonts/`) with no server code, so any static host works.
 
-Saves (plans, best times, your name) stay in each player's browser (`localStorage`). The page loads Google Fonts and falls back to system fonts offline.
+Saves (plans, best times, your name) stay in each player's browser (`localStorage`). Fonts are served from the site itself (`src/fonts`, SIL Open Font License), so the page contacts no third party; without them it falls back to system fonts.

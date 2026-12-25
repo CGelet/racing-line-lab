@@ -36,16 +36,44 @@ async function rateLimit(req: Request) {
   const key = (await hmac(salt, ip)).slice(0, 32);
   const { data, error } = await db.rpc('rate_hit', { k: key, h: Math.floor(Date.now() / 36e5) });  // upsert, returns count
   if (error) throw error;
-  if (data > 30) throw fail(429, 'Too many submissions, try again in an hour.');
+  if (data > 60) throw fail(429, 'Too many submissions from your network, try again in an hour.');   // per network (shared Wi-Fi counts once)
+}
+// Per player as well, so one browser can't use a whole network's allowance. The key is hashed like the IP's.
+async function playerLimit(player: string) {
+  const salt = await hmac(Deno.env.get('RLL_SECRET')!, new Date().toISOString().slice(0, 10));
+  const key = 'p:' + (await hmac(salt, player)).slice(0, 30);
+  const { data, error } = await db.rpc('rate_hit', { k: key, h: Math.floor(Date.now() / 36e5) });
+  if (error) throw error;
+  if (data > 20) throw fail(429, 'That is a lot of laps for one hour. Try again later.');
+}
+
+// Names: mild swearing is allowed, but slurs, hate terms and explicit sexual words are refused. Checked on a folded
+// copy (lower case, accents and look-alike digits removed, long letter runs shortened), so "N1GG3R" or
+// "f a g g o t" are caught. BAD_IN is matched anywhere in the squashed name; BAD_WORD only as a whole word, because
+// those also appear inside ordinary words ("spice", "Scunthorpe", "peacock"). Not perfect: a run can still be hidden
+// by hand (runs.hidden in the Supabase dashboard).
+const BAD_IN = ['nigger', 'nigga', 'faggot', 'retard', 'tranny', 'wetback', 'beaner', 'hitler', 'whitepower', 'siegheil', 'fuck', 'kkk'];
+const BAD_WORD = ['fag', 'fags', 'kike', 'kikes', 'spic', 'spics', 'chink', 'chinks', 'coon', 'coons', 'gook', 'gooks', 'nazi', 'nazis',
+  'rape', 'raped', 'rapist', 'pedo', 'pedos', 'cunt', 'cunts', 'cock', 'cocks', 'whore', 'slut', 'sluts', 'heil', 'jizz', 'porn', 'dildo', 'penis', 'vagina', 'anal'];
+function badName(name: string) {
+  if (/1488/.test(name)) return true;
+  const leet: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', '$': 's', '!': 'i', '|': 'i' };
+  const f = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[0134578@$!|]/g, c => leet[c]).replace(/(.)\1{2,}/g, '$1');
+  const words = f.split(/[^a-z]+/).filter(Boolean), squashed = words.join('');
+  const spelled = words.length > 1 && words.every(w => w.length === 1);   // "c.u.n.t": letters spelled out
+  return BAD_IN.some(w => squashed.includes(w)) || words.some(w => BAD_WORD.includes(w)) || (spelled && BAD_WORD.includes(squashed));
 }
 
 async function submit(b: any) {
   if (b.core !== CORE_HASH) throw fail(409, 'The game was updated. Reload the page and run your lap again.');
   if (b.fmt !== 'RLL1' || typeof b.code !== 'string') throw fail(400, 'Unsupported plan format');
   if (!['gt', 'formula', 'hatch'].includes(b.car) || !['low', 'medium', 'high'].includes(b.aero)) throw fail(400, 'Bad car');
-  // Names are not word-filtered (Colton's call). Only invisible and control characters (\p{C}: zero-width,
-  // right-to-left overrides, newlines) are removed, because they can break the board's layout or fake a blank name.
+  if (typeof b.player !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.player)) throw fail(400, 'Bad player id');
+  await playerLimit(b.player.toLowerCase());
+  // Invisible and control characters (\p{C}: zero-width, right-to-left overrides, newlines) are removed, because they
+  // can break the board's layout or fake a blank name; then the name is checked against badName.
   const name = [...String(b.name ?? '').replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 18).join('') || 'Driver';
+  if (badName(name)) throw fail(400, 'Please pick a different name for the leaderboard.');
   const map = String(b.map ?? '');
   let track, pro, day = null;
   const daily = /^daily-(\d+)$/.exec(map);
@@ -75,7 +103,7 @@ async function submit(b: any) {
   const c = b.claimed ?? {};
   const same = c.time === official.time && JSON.stringify(c.splits) === JSON.stringify(official.splits) && c.spins === official.spins;
 
-  const row = { map, day, car: b.car, aero: b.aero, player: b.player, name, fmt: b.fmt, core: CORE_HASH, code: b.code,
+  const row = { map, day, car: b.car, aero: b.aero, player: b.player.toLowerCase(), name, fmt: b.fmt, core: CORE_HASH, code: b.code,
     time: official.time, time_ms: Math.round(r.time * 1000), splits: official.splits, spins: r.spins,
     status: same ? 'ok' : 'mismatch', detail: same ? null : c };
   // Keep only the player's best on this board (best_run is a small SQL function: insert, or update if faster).
