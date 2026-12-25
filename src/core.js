@@ -428,7 +428,9 @@ const CORE = (() => {
       const ex = dem - g;
       c.vd += -Math.sign(keff) * ex * DT;
       c.vd = Math.max(-0.35 * v, Math.min(0.35 * v, c.vd));   // sideways drift comes from the car's own speed (slip angle under ~20°)
-      aLong = -Math.min(1, (ov - 1) / 0.25) * 0.45 * g; use = ov;
+      // Cornering force the tyres can't give isn't free: the excess (ex) scrubs speed, so a just-over slide costs little
+      // and a big one a lot. Not capped at the grip on purpose: a cap turns a slide into braking while cornering at the limit.
+      aLong = -Math.min(1, (ov - 1) / 0.25) * 0.45 * g - 8 * ex; use = ov;
       if (!c.sliding) { c.slides++; c.slideAt.push(sl); }
       c.sliding = true; c.slideT += DT;
       if (ov > SPIN_AT && !off) { c.spin = 2.2; c.spins++; c.spinAt.push(sl); }

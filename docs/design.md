@@ -20,7 +20,7 @@ Why not Catmull-Rom (used up to PHYS 3): it's only C1, so curvature jumps at eve
 
 **Over the limit** (ratio = demand / grip):
 - up to 1.03: tyres scrub a little, no slide;
-- above: understeer. The car drifts outward (offset `d` grows, at most 0.35 × speed sideways, a ~20° slip angle), which opens the radius (`k / (1 − k d)`), and the scrubbing tyres slow it by up to 0.45 g, so mild overspeed settles back to the limit;
+- above: understeer. The car drifts outward (offset `d` grows, at most 0.35 × speed sideways, a ~20° slip angle), which opens the radius (`k / (1 − k d)`), and the scrubbing tyres slow it by up to 0.45 g plus 8 × the cornering force it can't get (demand − grip), so a slide just over the limit costs little but a big one costs a lot and settles back to the limit fast;
 - above 1.7 (not on grass): spin, the car loops round for 2.2 s, losing most of its speed.
 
 **Offset paths.** A car at offset `d` from its line follows curvature `k / (1 − k d)` and covers `(1 − k d)` metres of path per metre of line. This is what makes running wide self-correcting and the inside line tighter but shorter. On the inside of a bend `k d` is held at or below 0.65, so a car never crosses the bend's centre (the offset path would fold and the car would jump).
