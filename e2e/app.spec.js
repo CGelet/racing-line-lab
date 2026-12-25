@@ -217,6 +217,36 @@ test('daily track: its own tab, numbered, drives a lap and shares a code', async
   expect(await errors()).toEqual([]);
 });
 
+test('random track: rolls a new circuit, drives a lap, and its code brings the same track to another browser', async ({ browser }) => {
+  const a = await browser.newContext(), pa = await a.newPage(), errors = watchErrors(pa);
+  await pa.goto(URL);
+  await press(pa, '#segRand [data-trk=random]');
+  await expect(pa.locator('#segRand [data-trk=random]')).toHaveAttribute('aria-pressed', 'true');
+  const name1 = await pa.locator('#segRand [data-trk=random]').textContent();
+  await expect(pa.locator('#sub')).toContainText('Random ' + name1);
+  await press(pa, '#roll');
+  await expect(pa.locator('#roll')).toHaveText(/New track/, { timeout: 30_000 });
+  const name2 = await pa.locator('#segRand [data-trk=random]').textContent();
+  expect(name2).not.toBe(name1);
+  await expect(pa.locator('#sub')).toContainText('Random ' + name2);
+  await press(pa, '[data-spd="4"]'); await press(pa, '#go');
+  await expect(pa.locator('#result')).toHaveClass(/on/, { timeout: 45_000 });
+  await expect(pa.locator('#rPost')).toBeHidden();                       // no leaderboard for random tracks
+  await press(pa, '#rClose');
+  const code = await pa.evaluate(() => RLL_TEST.code());
+  // a fresh browser has its own random track; the code replaces it with this one
+  const b = await browser.newContext(), pb = await b.newPage(); await pb.goto(URL);
+  await press(pb, '#segRand [data-trk=random]');
+  await pb.fill('#codeIn', code); await press(pb, '#loadCode');
+  await expect(pb.locator('#codeMsg')).toContainText('Ready');
+  await expect(pb.locator('#segRand [data-trk=random]')).toHaveText(name2);
+  await expect(pb.locator('#sub')).toContainText('Random ' + name2);
+  // and it is still there after a reload
+  await pb.reload(); await expect(pb.locator('#segRand [data-trk=random]')).toHaveText(name2);
+  expect(await errors()).toEqual([]);
+  await a.close(); await b.close();
+});
+
 test('sectors: three timed sectors on the result that add up to the lap, kept as personal bests, and a share text', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(URL);

@@ -438,6 +438,7 @@ body:not(.no-race) .race-off{display:none}
   <div class="setup">
     <div class="r"><span>Track</span><div class="seg" role="group" aria-label="Track" id="segTrack"></div></div>
     <div class="r"><span>Daily</span><div class="seg" role="group" aria-label="Daily track" id="segDaily"></div></div>
+    <div class="r"><span>Random</span><div class="seg" role="group" aria-label="Random track" id="segRand"></div></div>
     <div class="r"><span>Car</span><div class="seg" role="group" aria-label="Car" id="segCar"></div></div>
     <div class="r"><span>Downforce</span><div class="seg" role="group" aria-label="Downforce" id="segAero"></div></div>
     <div class="r race-only"><span>Opponents</span><div class="seg" role="group" aria-label="Opponents" id="segDiff"></div></div>
@@ -576,6 +577,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
     <details class="card" open>
       <summary><span class="hic" style="--c:#ffd400">★</span>Daily and medals</summary>
       <ul>
+        <li><b>Random:</b> 🎲 New track builds a fresh circuit from the daily's generator. Challenge codes made on it carry the track, so a friend gets the same one. Random tracks have no leaderboard.</li>
         <li><b>Daily:</b> a new circuit every day at midnight, the same for everyone, numbered from Daily #1. Your plan and times are kept for that day; challenge codes made on a daily work on the same day.</li>
         <li><b>Medals</b> are set per track and car, from the fastest lap the physics allows on a well-chosen line with the best downforce setting: gold within 4%, silver within 10%, bronze within 18%.</li>
       </ul>
@@ -616,7 +618,7 @@ const mq = matchMedia('(max-width: 899px)');
 // phones: How it works starts folded to its four headings, so the page doesn't end in a wall of text
 if (mq.matches) document.querySelectorAll('.hgrid details').forEach(d => { d.open = false; });
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
-const TRACK_SHORT = { ardena: 'Ardena', coast: 'Coastline', kestrel: 'Kestrel', daily: 'Daily' };
+const TRACK_SHORT = { ardena: 'Ardena', coast: 'Coastline', kestrel: 'Kestrel', daily: 'Daily', random: 'Random' };
 // ---------- daily track ----------
 // Daily #1 is 23 Dec 2026; the number goes up at local midnight. The track comes from the number alone
 // (C.dailyTrack), so everyone gets the same one. Its pro line is precomputed in src/daily-pro.js;
@@ -647,10 +649,43 @@ let srvDaily = false;   // today's server daily is loaded (only then can a daily
   t.pro = C.dailyDecode(t, code);
   C.TRACKS.daily = t;
 }
+// ---------- random track ----------
+// The daily's generator with a random 32-bit seed instead of the day's. The seed is saved and goes into challenge
+// codes, so a friend gets the same circuit. No leaderboard: anyone could roll the same seed again and again.
+const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+const seedName = sd => (sd >>> 0).toString(36).toUpperCase();
+function setRandom(sd) {
+  sd = sd >>> 0;
+  if (C.TRACKS.random && C.TRACKS.random.seed === sd) return true;
+  const t = C.dailyTrack(0, undefined, sd); if (!t) return false;
+  const turns = (t.blurb.match(/(\d+) turns/) || [])[1];
+  t.name = 'Random ' + seedName(sd); t.blurb = `A random circuit (${seedName(sd)}) with ${turns} turns. Roll a new one any time`;
+  t.seed = sd; delete t.day; t.pro = null;
+  C.TRACKS.random = t;
+  return true;
+}
+while (!setRandom(newSeed()));
+function randomPro() {   // its pro line (medal targets): a quick search, once per seed on this device
+  const t = C.TRACKS.random;
+  if (!t.pro) {
+    const k = KEY + '-random'; let c = null;
+    try { c = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
+    t.pro = c && c.seed === t.seed ? C.dailyDecode(t, c.code) : null;
+    if (!t.pro) {
+      C.setTrack('random'); C.setCar('gt'); C.setAero('medium');
+      t.pro = C.optimizeLine(C.defaultCtrl(), 300);
+      C.setCar(S.car); C.setAero(S.aero);
+      try { localStorage.setItem(k, JSON.stringify({ seed: t.seed, code: C.dailyEncode(t, t.pro) })); } catch (e) {}
+    }
+  }
+  if (!t.snapped) { C.setTrack('random'); t.pro[0] = C.snapStart(t.pro[0]); t.snapped = true; }
+  C.setTrack('random'); delete proCache.random;
+}
+const trackPro = () => { if (S.track === 'daily') dailyPro(); else if (S.track === 'random') randomPro(); };
 // storage key of a track: each day's daily keeps its own plan and times
 // Saves for the daily are per day, and kept apart for the server's daily ("dailys7") and the game's built-in one
 // ("daily7", used offline): they're different circuits, so their plans, bests and sectors must never mix.
-const tKey = (t = S.track) => t === 'daily' ? (srvDaily ? 'dailys' : 'daily') + DAY : t;
+const tKey = (t = S.track) => t === 'daily' ? (srvDaily ? 'dailys' : 'daily') + DAY : t === 'random' ? 'random' + C.TRACKS.random.seed : t;
 let srvPlanSaved = null;   // the server daily's saved plan, checked against its track once that has loaded
 function dailyPro() {
   const t = C.TRACKS.daily;
@@ -674,7 +709,7 @@ const CAMS = ['follow', 'chase', 'overview'];
 const CAM_LABEL = { follow: 'Follow camera', chase: 'Chase camera (car points up)', overview: 'Whole track' };
 const DIFF = { easy: { m: 2, f: [1.0, 0.985, 0.97], label: 'Easy' }, medium: { m: 1, f: [1.0, 0.985, 0.97], label: 'Medium' }, hard: { m: 0, f: [1.01, 0.995, 0.98], label: 'Hard' } };
 
-let S = { ver: PHYS, track: 'ardena', car: 'gt', aero: 'medium', gm: 'tt', diff: 'medium', laps: 3, plans: {}, best: {}, last: {}, races: {}, sec: {}, name: '', cam: 'follow' };
+let S = { ver: PHYS, rseed: 0, track: 'ardena', car: 'gt', aero: 'medium', gm: 'tt', diff: 'medium', laps: 3, plans: {}, best: {}, last: {}, races: {}, sec: {}, name: '', cam: 'follow' };
 let line, ideal, plan, tags = [], LP = null, sel = null, mode = 'line', hist = [], run = null, ghost = null, spd = 2, drag = null, pend = false;
 let lastResult = null, showTags = true, probe = null, probeTimer = 0, challenge = null, medalCache = {}, proCache = {};
 let view = { w: 0, h: 0, dpr: 1, sc0: 1 };
@@ -732,10 +767,11 @@ function undo() {
   S.plans[tKey()] = JSON.parse(h);
   sel = sel && PL().marks.find(m => m.id === sel.id) || null; renderInsp(); recompute();
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { S.rseed = C.TRACKS.random.seed; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function load(d) {
   if (!d || typeof d !== 'object' || (!d.plans && !d.ctrl)) { try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; } }
   if (!d || typeof d !== 'object') return;
+  if (Number.isInteger(d.rseed) && d.rseed >= 0 && d.rseed < 2 ** 32) setRandom(d.rseed);
   if (d.plans && typeof d.plans === 'object') {
     for (const t in C.TRACKS) { const p = d.plans[tKey(t)]; if (p && okPts(p.ctrl, C.TRACKS[t].pts.length)) S.plans[tKey(t)] = { ctrl: p.ctrl, marks: cleanMarks(p.marks), snap: true }; }
     if (SRV) srvPlanSaved = d.plans['dailys' + DAY] || null;
@@ -744,7 +780,8 @@ function load(d) {
   if (d.ver === PHYS) { S.best = num(d.best); S.last = num(d.last); if (d.races && typeof d.races === 'object') S.races = d.races;
     if (d.sec && typeof d.sec === 'object') for (const k in d.sec) { const a = d.sec[k]; if (Array.isArray(a) && a.length === 3 && a.every(v => Number.isFinite(v) && v > 0)) S.sec[k] = a; } }
   // results for earlier daily tracks are dropped: that track is gone
-  const old = k => /^dailys?\d+\|/.test(k) && !k.startsWith('daily' + DAY + '|') && !k.startsWith('dailys' + DAY + '|');
+  const old = k => (/^dailys?\d+\|/.test(k) && !k.startsWith('daily' + DAY + '|') && !k.startsWith('dailys' + DAY + '|')) ||
+    (/^random\d+\|/.test(k) && !k.startsWith(tKey('random') + '|'));   // and for earlier random tracks
   for (const o of [S.best, S.last, S.races, S.sec]) for (const k in o) if (old(k)) delete o[k];
   else if (d.ver === 2 && Number.isFinite(d.best)) S.best['ardena|gt'] = d.best;
   if (C.TRACKS[d.track]) S.track = d.track;
@@ -1429,8 +1466,10 @@ function seg(el, items, cur, attr) {
   el.innerHTML = items.map(([v, l]) => `<button type="button" data-${attr}="${v}" aria-pressed="${v === cur}">${l}</button>`).join('');
 }
 function renderSetup() {
-  seg($('segTrack'), Object.keys(C.TRACKS).filter(k => k !== 'daily').map(k => [k, TRACK_SHORT[k]]), S.track, 'trk');
+  seg($('segTrack'), Object.keys(C.TRACKS).filter(k => k !== 'daily' && k !== 'random').map(k => [k, TRACK_SHORT[k]]), S.track, 'trk');
   seg($('segDaily'), [['daily', `Daily #${DAY}`]], S.track, 'trk');
+  seg($('segRand'), [['random', seedName(C.TRACKS.random.seed)]], S.track, 'trk');
+  $('segRand').insertAdjacentHTML('beforeend', '<button type="button" id="roll" title="Make a new random track">🎲 New track</button>');
   seg($('segCar'), Object.keys(C.CARS).map(k => [k, CAR_SHORT[k]]), S.car, 'car');
   seg($('segAero'), [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], S.aero, 'aero');
   seg($('segDiff'), Object.keys(DIFF).map(k => [k, DIFF[k].label]), S.diff, 'diff');
@@ -1445,11 +1484,17 @@ function renderSetup() {
 function snapAll() { const cur = S.track; for (const t in C.TRACKS) { const p = S.plans[tKey(t)]; if (!p || !p.ctrl) continue; C.setTrack(t); p.ctrl[0] = C.snapStart(p.ctrl[0]); delete p.snap; } C.setTrack(cur); }
 function switchTrack(id) {
   if (run) stopRun();
-  S.track = C.setTrack(id); if (S.track === 'daily') dailyPro(); bounds(); buildScene(); MM = null; sel = null; hsel = -1; hist = []; probe = null; ghost = null;
+  S.track = C.setTrack(id); trackPro(); bounds(); buildScene(); MM = null; sel = null; hsel = -1; hist = []; probe = null; ghost = null;
   if (challenge && challenge.track !== S.track) clearChallenge();
   fit(); renderSetup(); renderInsp(); resize(); recompute();
 }
-for (const id of ['segTrack', 'segDaily']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.trk !== S.track) switchTrack(b.dataset.trk); });
+for (const id of ['segTrack', 'segDaily', 'segRand']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.trk && b.dataset.trk !== S.track) switchTrack(b.dataset.trk); });
+// a new random track: its pro line takes a moment to work out, so show that before the page is busy
+$('segRand').addEventListener('click', e => {
+  const b = e.target.closest('#roll'); if (!b || b.disabled) return;
+  b.disabled = true; b.textContent = 'Building…';
+  setTimeout(() => { while (!setRandom(newSeed())); switchTrack('random'); save(); }, 30);
+});
 $('segCar').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || run) return;
   S.car = C.setCar(b.dataset.car); C.setAero(S.aero); ghost = null;
@@ -1872,13 +1917,14 @@ const b64e = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).repl
 const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 function makeCode() {
   const { d, m } = C.encodePlan(S.track, PL());
-  return 'RLL1-' + b64e(JSON.stringify({ n: (S.name || 'A friend').slice(0, 18), tr: S.track, dn: S.track === 'daily' ? DAY : undefined, c: S.car, a: S.aero, d, m }));
+  return 'RLL1-' + b64e(JSON.stringify({ n: (S.name || 'A friend').slice(0, 18), tr: S.track, dn: S.track === 'daily' ? DAY : undefined, rs: S.track === 'random' ? C.TRACKS.random.seed : undefined, c: S.car, a: S.aero, d, m }));
 }
 function parseCode(txt) {
   const s = String(txt).trim().replace(/\s+/g, '');
   if (!s.startsWith('RLL1-')) throw new Error('That doesn\'t look like a challenge code. Codes start with RLL1-.');
   let o; try { o = JSON.parse(b64d(s.slice(5))); } catch (e) { throw new Error('The code is incomplete or damaged. Try copying it again.'); }
   if (!o || !C.TRACKS[o.tr] || !C.CARS[o.c] || !C.AERO[o.a]) throw new Error('This code is for a track or car this version doesn\'t have.');
+  if (o && o.tr === 'random') { if (!Number.isInteger(o.rs) || o.rs < 0 || o.rs >= 2 ** 32 || !setRandom(o.rs)) throw new Error('The random track in this code is damaged.'); }
   if (o.tr === 'daily' && o.dn !== DAY) throw new Error(`This code is for Daily #${o.dn}, and today's track is Daily #${DAY}. Daily codes only work on their own day.`);
   const p = C.decodePlan(o.tr, o.d, o.m);
   if (!p) throw new Error('The racing line in this code is damaged.');
@@ -1905,7 +1951,7 @@ $('loadCode').addEventListener('click', () => {
     const ch = parseCode($('codeIn').value);
     if (run) stopRun();
     if (S.gm !== 'tt') { S.gm = 'tt'; }
-    if (S.track !== ch.track) switchTrack(ch.track);
+    if (S.track !== ch.track || ch.track === 'random') switchTrack(ch.track);   // a random code may bring a new track
     S.car = C.setCar(ch.car);
     // their lap is replayed with their own setup, then your setup is restored
     C.setAero(ch.aero);
@@ -2016,7 +2062,7 @@ const LB = !LB_CFG ? null : LB_CFG.mock ? mockBackend() : supabase(LB_CFG);
 // Offered when a finished time-trial lap beats this player's posted best on the board (map x car x downforce).
 function lbOffer(r) {
   const el = $('rPost'); el.hidden = true; el.innerHTML = '';
-  if (!LB || r.dnf || r.limits) return;
+  if (!LB || r.dnf || r.limits || S.track === 'random') return;
   if (S.track === 'daily' && SRV && !srvDaily) { el.hidden = false; el.innerHTML = '<span>Today\'s daily couldn\'t be loaded from the leaderboard, so this lap can\'t be posted. Your times are still saved.</span>'; return; }
   const key = boardKey(), best = S.posted && S.posted[key];
   if (best && !(r.time < best)) { el.hidden = false; el.innerHTML = `<span>Your posted best on this board: <b>${best.toFixed(3)} s</b></span>`; return; }
@@ -2051,7 +2097,7 @@ function fillMaps(extra) {
   const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
   let h = '<optgroup label="Daily">' + opt('daily-' + DAY, `Today · Daily #${DAY}`) + (DAY > 1 ? opt('daily-' + (DAY - 1), `Yesterday · Daily #${DAY - 1}`) : '');
   if (extra && extra < DAY - 1) h += opt('daily-' + extra, `Daily #${extra}`);
-  h += opt('past', 'Past dailies…') + '</optgroup><optgroup label="Tracks">' + Object.keys(C.TRACKS).filter(t => t !== 'daily').map(t => opt(t, C.TRACKS[t].name)).join('') + '</optgroup>';
+  h += opt('past', 'Past dailies…') + '</optgroup><optgroup label="Tracks">' + Object.keys(C.TRACKS).filter(t => t !== 'daily' && t !== 'random').map(t => opt(t, C.TRACKS[t].name)).join('') + '</optgroup>';
   sel.innerHTML = h; sel.value = cur;
 }
 function openBoard(map = boardMap(), car = S.car, aero = S.aero) {
@@ -2195,7 +2241,7 @@ window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () =
 function start(d) {
   load(d);
   $('pname').value = S.name;
-  C.setCar(S.car); C.setAero(S.aero); S.track = C.setTrack(S.track); if (S.track === 'daily') dailyPro();
+  C.setCar(S.car); C.setAero(S.aero); S.track = C.setTrack(S.track); trackPro();
   bounds(); buildScene(); cam.cx = BB[0] + BW / 2; cam.cy = BB[1] + BH / 2;
   snapAll();
   renderSetup(); renderInsp(); resize(); recompute(); setCamMode(S.cam);
