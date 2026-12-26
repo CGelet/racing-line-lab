@@ -536,15 +536,18 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
 .friends .note b{color:var(--ink)}
 .howto{grid-column:1/-1;margin-top:8px}
 .howto>h2{margin:0 0 10px;font-size:24px}
-.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start}
+.hgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+@media(max-width:1100px){.hgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.hgrid{grid-template-columns:minmax(0,1fr);gap:10px}}
 .hgrid summary{list-style:none;display:flex;align-items:center;gap:10px;font:700 18px/1.2 var(--hd);cursor:pointer;min-height:32px}
 .hgrid summary::-webkit-details-marker{display:none}
 .hgrid summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-2px) rotate(45deg);transition:transform .2s}
 .hgrid details[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+@media(min-width:641px){.hgrid summary{pointer-events:none}.hgrid summary::after{display:none}}
 .hic{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:10px;font-size:17px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
-.hgrid ul{margin:10px 0 0;padding:0;list-style:none}
-.hgrid li{margin:0;padding:8px 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
-.hgrid b{color:var(--ink);font-weight:600}
+.hgrid ul{margin:12px 0 0;padding:0;list-style:none}
+.hgrid li{margin:0;padding:10px 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px;line-height:1.45}
+.hgrid li b{display:block;color:var(--ink);font-weight:600;font-size:14px;margin-bottom:2px}
 .foot{grid-column:1/-1;margin-top:12px;padding:16px 4px 4px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;color:var(--mute);font-size:12.5px}
 .foot p{margin:0}
 .foot b{color:var(--ink);font-weight:600}
@@ -583,35 +586,51 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
     <details class="card" open>
       <summary><span class="hic" style="--c:#2fd07a">✎</span>Plan your lap</summary>
       <ul>
-        <li><b>Line:</b> drag the white handles to shape your racing line. On a phone, tap a handle to pick it (yellow ring), then drag it; dragging anywhere else moves the map. Wider corners let you carry more speed.</li>
-        <li><b>+ Corner:</b> tap the line where you want to brake. The editor shows your speed arriving, your target, the corner's limit and your exit speed, and can find a brake point that works.</li>
-        <li><b>+ Throttle:</b> caps engine power until the next corner marker. It limits acceleration, not speed. Only a corner marker uses the brakes.</li>
-        <li><b>Track limits:</b> your line must stay on the track (the kerbs count as track). If any of it is off, the lap doesn't count and the Plan box says Off track. Sliding wide onto the grass during a lap is allowed, it just costs grip.</li>
-        <li><b>Slides:</b> most start from braking too late into a corner that tightens, so the car is still braking when it runs out of grip. Move the brake point earlier rather than picking a lower speed. Just over the limit costs little; a big slide scrubs off a lot of speed.</li>
+        <li><b>Line</b>Drag the white handles to shape your line. On a phone, tap a handle first, then drag.</li>
+        <li><b>+ Corner</b>Tap the line where you want to brake. The editor shows your speeds and can find a brake point that works.</li>
+        <li><b>+ Throttle</b>Limits engine power until the next corner marker. Only corner markers use the brakes.</li>
       </ul>
     </details>
     <details class="card" open>
-      <summary><span class="hic" style="--c:#a46bff">⇄</span><span class="race-ui">Racing and grip</span><span class="race-off">Grip and downforce</span></summary>
+      <summary><span class="hic" style="--c:#ff4040">◎</span>Physics</summary>
+      <ul>
+        <li><b>One grip budget</b>Braking, accelerating and turning all share it. Brake hard into a bend and there is less left for turning.</li>
+        <li><b>At the limit</b>On the speed trace, green has grip to spare, yellow is close and orange is right at the limit: the fastest way through.</li>
+        <li><b>Slides and spins</b>Ask for more grip than the tyres have and the car runs wide and loses speed. The further over, the more it costs; far over, it spins.</li>
+      </ul>
+    </details>
+    <details class="card" open>
+      <summary><span class="hic" style="--c:#a46bff">⇄</span><span class="race-ui">Racing and setup</span><span class="race-off">Car and setup</span></summary>
       <ul>
         <li class="race-ui"><b>Races:</b> you start last of four over 1, 3 or 5 laps. Following closely on a straight gives you a slipstream (less drag); following closely through a corner costs grip. On straights you'll pull out and pass by yourself; in corners you need a pass marker.</li>
         <li class="race-ui"><b>+ Pass (races):</b> if a car is close ahead when you reach this marker, you dive to the inside (or around the outside) and brake later by the amount you choose. Too late and you'll slide wide.</li>
-        <li><b>Grip and downforce:</b> one grip budget for braking, accelerating and turning. Downforce adds grip that grows with speed but costs top speed. The hot hatch has almost none, so its downforce setting barely matters.</li>
+        <li><b>Cars</b>The Formula car has the most grip and power, the hot hatch the least. Medals are set per car.</li>
+        <li><b>Downforce</b>More downforce means more grip in fast corners but a lower top speed. The hot hatch has almost none.</li>
+        <li><b>Braking</b>Most slides come from braking too late, not from the corner speed. Move the brake point earlier.</li>
       </ul>
     </details>
     <details class="card" open>
       <summary><span class="hic" style="--c:#ffd400">★</span>Daily and medals</summary>
       <ul>
-        <li><b>Random:</b> 🎲 New track builds a fresh circuit from the daily's generator. Challenge codes made on it carry the track, so a friend gets the same one. Random tracks have no leaderboard.</li>
-        <li><b>Daily:</b> a new circuit every day at midnight, the same for everyone, numbered from Daily #1. Your plan and times are kept for that day; challenge codes made on a daily work on the same day.</li>
-        <li><b>Medals</b> are set per track and car, from the fastest lap the physics allows on a well-chosen line with the best downforce setting: gold within 4%, silver within 10%, bronze within 18%.</li>
+        <li><b>Daily</b>A new circuit for everyone at midnight Eastern. Post your best lap to the leaderboard.</li>
+        <li><b>Random</b>🎲 New track builds a fresh circuit. Challenge codes carry it, so a friend gets the same one.</li>
+        <li><b>Medals</b>Gold, silver and bronze are set from the fastest lap the physics allows on a well-chosen line.</li>
+      </ul>
+    </details>
+    <details class="card" open>
+      <summary><span class="hic" style="--c:#ff9a1f">⚑</span>Rules</summary>
+      <ul>
+        <li><b>Track limits</b>Your line must stay on the track; the kerbs count. If any of it is off, the lap doesn't count.</li>
+        <li><b>Grass</b>Sliding onto the grass during a lap is allowed. It just costs grip and speed.</li>
+        <li><b>Fair times</b>Every posted lap is driven again on the server from your plan, so times can't be faked.</li>
       </ul>
     </details>
     <details class="card" open>
       <summary><span class="hic" style="--c:#3aa0ff">⌖</span>Map and camera</summary>
       <ul>
-        <li><b>Map:</b> pinch, scroll, use + / −, or double-tap the grass to zoom. Drag empty space to move around.</li>
-        <li><b>Camera:</b> the target button switches between <b>Follow</b> (zooms in and looks ahead of your car), <b>Chase</b> (turns with your car so it always points up) and <b>Whole track</b>. Zooming during a run sets how close it follows; dragging the map frees the camera, and the target button brings it back. A minimap shows everyone while you're zoomed in, and in time trials the HUD shows your gap to your best lap.</li>
-        <li><b>Full screen (phones):</b> the arrows button on the map fills the screen with it. Your tools float on top, and the graph button shows or hides the speed trace.</li>
+        <li><b>Map</b>Pinch, scroll, use + / −, or double-tap the grass to zoom. Drag empty space to move around.</li>
+        <li><b>Camera</b>The target button cycles Follow, Chase (car points up) and Whole track.</li>
+        <li><b>Full screen</b>The arrows button fills the screen with the map. On a computer, press F; Esc leaves.</li>
       </ul>
     </details>
   </div>
@@ -640,7 +659,7 @@ const SCOL = ['#2fd07a', '#ff4040', '#ffd400', '#ff4040', '#ff4fd8'];
 const ZMAX = 8, VM = 260;
 const mq = matchMedia('(max-width: 899px)');
 // phones: How it works starts folded to its four headings, so the page doesn't end in a wall of text
-if (mq.matches) document.querySelectorAll('.hgrid details').forEach(d => { d.open = false; });
+if (matchMedia('(max-width: 640px)').matches) document.querySelectorAll('.hgrid details').forEach(d => { d.open = false; });
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const TRACK_SHORT = { ardena: 'Ardena', coast: 'Coastline', kestrel: 'Kestrel', daily: 'Daily', random: 'Random' };
 // ---------- daily track ----------
