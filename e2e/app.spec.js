@@ -268,6 +268,27 @@ test('random track: rolls a new circuit, drives a lap, and its code brings the s
   await a.close(); await b.close();
 });
 
+test('desktop full screen: the map fills the window, the corner editor floats on it, F and Esc toggle it', async ({ page }) => {
+  test.skip(test.info().project.name === 'phone', 'desktop layout');
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await expect(page.locator('#fsBtn')).toBeVisible();
+  await page.click('#fsBtn');
+  const vp = page.viewportSize(), box = await page.locator('#stage').boundingBox();
+  expect(Math.round(box.width)).toBe(vp.width); expect(Math.round(box.height)).toBe(vp.height);
+  await page.click('[data-mode=corner]');
+  const p = await page.evaluate(() => RLL_TEST.ctrlXY(4)); await page.mouse.click(p.x, p.y);
+  await expect(page.locator('#sheet')).toContainText('Arrive');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('body')).not.toHaveClass(/\bfs\b/);
+  await expect(page.locator('#insp')).toContainText('Arrive');      // back in the side panel
+  await page.keyboard.press('f');
+  await expect(page.locator('body')).toHaveClass(/\bfs\b/);
+  await page.keyboard.press('f');
+  await expect(page.locator('body')).not.toHaveClass(/\bfs\b/);
+  expect(await errors()).toEqual([]);
+});
+
 test('sectors: three timed sectors on the result that add up to the lap, kept as personal bests, and a share text', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(URL);
