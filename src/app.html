@@ -263,8 +263,9 @@ main{max-width:1280px;margin:0 auto;padding:0 16px 28px;display:grid;gap:16px}
 #camBtn{color:var(--acc)}
 .zoom button[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
 .zoom .t{font-size:11px;font-weight:700}
-/* full-screen map (phones): the map fills the screen, controls float over it, the speed trace is a panel you can hide */
-@media(min-width:900px){#fsBtn{display:none}}
+/* full-screen map: the map fills the screen, controls float over it, the speed trace is a panel you can hide. On desktop
+   the browser goes full screen too, and the corner editor floats bottom-left instead of filling the width. */
+@media(min-width:900px){.stage.fs .sheet{right:auto;width:440px}}
 .fsbar,.fsgraph{display:none}
 body.fs{overflow:hidden}
 html{background:#090b0e}
@@ -366,7 +367,7 @@ html{background:#090b0e}
     <canvas class="mmap" id="mm" aria-hidden="true"></canvas>
     <div class="ticker" id="ticker" aria-live="polite"></div>
     <div class="zoom" role="group" aria-label="Map view">
-      <button type="button" id="fsBtn" aria-label="Full screen map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+      <button type="button" id="fsBtn" aria-label="Full screen map" title="Full screen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
       <button type="button" id="camBtn" aria-label="Follow camera"></button>
       <button type="button" id="zIn" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" id="zOut" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
@@ -1404,7 +1405,7 @@ function updateProj() {
   plot($('mini'), Math.max(0, p.s - 140), Math.min(line.L, p.e + 80), { mini: true, vmax: Math.max(60, Math.ceil(top / 20) * 20), target: m.v, zone: [p.s, p.e] });
 }
 function renderInsp() {
-  const narrow = mq.matches, ed = sel ? editorHTML(sel) : '';
+  const narrow = mq.matches || FS, ed = sel ? editorHTML(sel) : '';
   const [t, p] = HINT[mode], hint = `<h2>${t}</h2><p>${p}</p>`;
   $('sheet').innerHTML = narrow ? ed : '';
   $('sheet').classList.toggle('on', narrow && !!sel); $('sheet').classList.toggle('graph', !!S.graph);
@@ -1413,7 +1414,7 @@ function renderInsp() {
   else { clampCam(); drawSoon(); }   // the sheet closed: pull the map back inside its edges
 }
 function keepVisible() {
-  if (!sel || !mq.matches || !line) return;
+  if (!sel || !(mq.matches || FS) || !line) return;
   const sh = $('sheet').offsetHeight, i = posAt(sel.u * line.L), y = wy(line.y[i]), x = wx(line.x[i]);
   const room = view.h - sh - 16;
   if (y > room - 30 || y < 40 || x < 20 || x > view.w - 60) { cam.cy += (y - room / 2) / S_(); cam.cx += (x - view.w / 2) / S_(); clampCam(); drawSoon(); }
@@ -1427,7 +1428,7 @@ function setVal(id, v) {
   soon();
 }
 // ---------- full-screen map ----------
-let FS = false, hsel = -1;   // hsel: the line handle picked on a touch screen
+let FS = false, fsLeaving = false, hsel = -1;   // hsel: the line handle picked on a touch screen
 const ctlHome = { el: document.querySelector('.ctl'), after: $('chal') }, trHome = { el: $('trace'), after: $('trace').previousElementSibling };
 function setFS(on) {
   FS = on; const st = $('stage');
@@ -1435,14 +1436,32 @@ function setFS(on) {
   if (on) { st.appendChild(ctlHome.el); $('fsgraph').appendChild(trHome.el); }   // the same controls, moved onto the map
   else { ctlHome.after.after(ctlHome.el); trHome.after.after(trHome.el); }
   $('fsGr').setAttribute('aria-pressed', !!S.fsGraph);
-  resize(); fit(); renderInfo(); drawTrace();
+  resize(); fit(); renderInfo(); renderInsp(); drawTrace();
+  // desktop: the browser's own full screen as well (phones keep the in-page one: iPhones only allow it for video)
+  if (!mq.matches && document.fullscreenEnabled && !fsLeaving) {   // while leaving, the fullscreenchange handler finishes the job
+    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else if (!on && document.fullscreenElement) { fsLeaving = true; document.exitFullscreen().catch(() => { fsLeaving = false; }); }
+  }
   if (!on) { st.scrollIntoView({ block: 'nearest' }); scrollBy(0, 1); requestAnimationFrame(() => scrollBy(0, -1)); }   // nudge so Safari re-reads the page colour for its bars
 }
 $('fsBtn').addEventListener('click', () => setFS(true));
 $('fsExit').addEventListener('click', () => setFS(false));
 $('fsUndo').addEventListener('click', undo);
 $('fsGr').addEventListener('click', () => { S.fsGraph = !S.fsGraph; save(); $('fsGr').setAttribute('aria-pressed', S.fsGraph); $('stage').classList.toggle('graph', S.fsGraph); drawTrace(); });
-mq.addEventListener('change', () => { if (FS && !mq.matches) setFS(false); });
+// Esc leaves the browser's full screen first: follow it out of the full-screen map. If we asked to leave and the map
+// was opened again meanwhile (Esc then F quickly), go back into the browser's full screen instead.
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) return;
+  if (fsLeaving) { fsLeaving = false; if (FS) document.documentElement.requestFullscreen().catch(() => {}); }
+  else if (FS) setFS(false);
+});
+// F toggles the full-screen map and Esc leaves it (not while typing in a field or with a dialog open)
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
+  const dlg = !$('intro').hidden || !$('lb').hidden || !$('fb').hidden;
+  if ((e.key === 'f' || e.key === 'F') && !dlg && !run) { e.preventDefault(); setFS(!FS); }
+  else if (e.key === 'Escape' && FS && !dlg) setFS(false);
+});
 let canvasUpT = 0;
 const COARSE = matchMedia('(pointer: coarse)'), KIND = { corner: 'corner', thr: 'throttle', pass: 'pass' };
 let toastT = 0;
