@@ -37,6 +37,7 @@ You can also just open `dist/index.html` in a browser.
 | `e2e/` | Playwright tests against the built page. |
 | `tools/` | `calibrate.js` (medal and AI balance report), `optimize-prolines.js` (recomputes the AI's racing lines), `daily-lines.js` (precomputes the daily tracks' pro lines). |
 | `docs/design.md` | The physics model, race model, medal formula and save/code formats. |
+| `docs/physics/` | In-depth developer docs on the whole simulation and its design choices, as HTML pages: open `docs/physics/index.html` in a browser. |
 | `.github/workflows/` | CI (tests on every push) and GitHub Pages deployment. |
 
 ## Hosting

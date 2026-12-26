@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grip and speed: Racing Line Lab physics</title>
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html" aria-current="page">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
+<main>
+<h1>Grip and speed: one tyre budget, a handful of car constants, and a closed-form corner limit</h1>
+<p class="lede">How the three cars are defined, how grip, drive and drag turn into a corner speed limit and a top speed, and how <code>ideal()</code> builds the fastest possible speed profile for a line. Code is in <code>src/core.js</code> unless noted; line numbers refer to the current <code>main</code>. What happens once a car goes over the limit is on <a href="sliding.html">Sliding</a>.</p>
+
+<div class="summary">
+<b>In short</b>
+<ul>
+<li>A car is nine numbers in <code>CARS</code>. The downforce setting multiplies two of them (<code>df</code> and <code>drag</code>) in <code>applyCar</code>; everything else reads the shared <code>CAR</code> object.</li>
+<li>Grip is <code>mu·(G + df·v²)</code>, a friction circle that grows with speed². Braking, driving and turning all spend that one budget.</li>
+<li>The corner limit has a closed form, <code>v² = mu·G / (|k| − mu·df)</code>. Bends wider than <code>1/(mu·df)</code> never limit the car.</li>
+<li><code>ideal()</code> runs a forward (accelerate) and a backward (brake) pass over the line's 1 m samples. That gives the grey "Ideal" trace, the "Potential" lap time and the medal targets. <code>loopProfile</code> and <code>gsForLap</code> reuse it for the AI.</li>
+<li>Downforce trades top speed for cornering grip. The hot hatch has almost none, so its setting barely matters.</li>
+</ul>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#cars">Cars</a><a href="#aero">Downforce</a><a href="#grip">Grip</a><a href="#corner">Corner limit</a><a href="#long">Drive, drag, brakes</a><a href="#top">Top speed</a><a href="#numbers">Numbers</a><a href="#ideal">ideal()</a><a href="#loop">AI profile</a><a href="#trace">On the trace</a><a href="#design">Design choices</a>
+</nav>
+
+<h2 id="cars">A car is nine physics constants in one table</h2>
+<p><code>CARS</code> (lines 71–75) holds the GT3 (<code>gt</code>, the default), the Formula car and the hot hatch. The comment on line 70 states the whole model in one line: <em>grip = mu·(g + df·v²); drive = min(aMax, pm/v); drag = drag·v² + roll</em>. All values are per unit mass, so they come out directly in m/s².</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Field</th><th>Meaning</th><th class="n">GT3</th><th class="n">Formula</th><th class="n">Hot hatch</th></tr></thead>
+<tbody>
+<tr><td class="name"><code>mu</code></td><td>Tyre friction coefficient</td><td class="n">1.25</td><td class="n">1.45</td><td class="n">1.0</td></tr>
+<tr><td class="name"><code>pm</code></td><td>Power / mass, W/kg (m²/s³)</td><td class="n">260</td><td class="n">400</td><td class="n">120</td></tr>
+<tr><td class="name"><code>aMax</code></td><td>Drive cap at low speed, m/s²</td><td class="n">9.5</td><td class="n">11.5</td><td class="n">6.5</td></tr>
+<tr><td class="name"><code>drag</code></td><td>Aero drag coefficient, 1/m (× v²)</td><td class="n">0.0011</td><td class="n">0.0013</td><td class="n">0.00085</td></tr>
+<tr><td class="name"><code>roll</code></td><td>Rolling resistance, m/s²</td><td class="n">0.15</td><td class="n">0.12</td><td class="n">0.2</td></tr>
+<tr><td class="name"><code>brakeMax</code></td><td>Brake system cap, m/s²</td><td class="n">18</td><td class="n">30</td><td class="n">10.5</td></tr>
+<tr><td class="name"><code>engBrake</code></td><td>Lift-off decel, m/s²</td><td class="n">1.5</td><td class="n">2.5</td><td class="n">1.2</td></tr>
+<tr><td class="name"><code>df</code></td><td>Downforce coefficient, 1/m (× v²)</td><td class="n">0.00245</td><td class="n">0.0052</td><td class="n">0.0003</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref">The table also has <code>name</code>, <code>color</code>, <code>len</code> and <code>wid</code>, used only for drawing. <code>engBrake</code> is used only in <code>stepCar</code> when the plan lifts (line 444, scaled down below 25 m/s); <code>ideal()</code> never coasts, so it never uses it.</p>
+
+<h2 id="aero">The downforce setting scales df and drag, and nothing else</h2>
+<p><code>AERO</code> (line 76) has three settings. <code>applyCar</code> (line 79) copies the chosen car into the shared <code>CAR</code> object and multiplies its <code>df</code> and <code>drag</code> by the setting's factors:</p>
+<pre><code>AERO = { low: { df: 0.5, drag: 0.82 }, medium: { df: 1, drag: 1 }, high: { df: 1.7, drag: 1.25 } }
+CAR  = { ...CARS[carId], df: base.df · AERO.df, drag: base.drag · AERO.drag, id, aero }</code></pre>
+<p><code>setCar(id)</code> and <code>setAero(id)</code> (lines 80–81) fall back to <code>'gt'</code> and <code>'medium'</code> for unknown ids, call <code>applyCar</code>, and return the id actually used. <code>CAR</code> is mutated in place (<code>Object.assign</code>), so every function that reads <code>CAR.mu</code> or <code>CAR.df</code> sees the change at once without anything being passed around. The flip side is that callers which switch the car temporarily must switch it back. <code>medals()</code> in <code>src/app.html</code> (line 773) loops over all three settings and then calls <code>C.setAero(S.aero)</code> to restore the player's choice.</p>
+
+<h2 id="grip">Grip is a friction circle whose radius grows with speed²</h2>
+<p><code>gripOf</code> (line 351) is the total acceleration the tyres can give, in any direction:</p>
+<pre><code>grip(v) = mu · (G + df · v²) · (offTrack ? GRASS.grip : 1)        // G = 9.81, GRASS.grip = 0.55</code></pre>
+<p>The <code>G</code> term is mechanical grip from the car's weight. The <code>df·v²</code> term is downforce: the wings press the car down harder the faster it goes, so grip rises with speed. On grass the whole circle shrinks to 55%.</p>
+<p>The budget is shared. If the corner asks for a lateral acceleration <code>lat = v²·k</code>, what remains for braking or accelerating is the other leg of the triangle:</p>
+<pre><code>avail = sqrt(max(0, grip² − lat²))</code></pre>
+
+<div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin:18px 0" role="img" aria-label="Friction circle: total grip is the radius. A lateral demand of 80 percent of grip leaves 60 percent for braking or acceleration.">
+<div style="position:relative;width:200px;height:200px;flex:none">
+<div style="position:absolute;inset:0;border:2px solid var(--mute);border-radius:50%"></div>
+<div style="position:absolute;left:100px;top:99px;width:80px;height:3px;background:var(--org)"></div>
+<div style="position:absolute;left:179px;top:40px;width:3px;height:60px;background:var(--grn)"></div>
+<div style="position:absolute;left:96px;top:96px;width:9px;height:9px;border-radius:50%;background:var(--ink)"></div>
+<span style="position:absolute;left:112px;top:104px;font-size:13px;color:var(--org)">lat 0.8</span>
+<span style="position:absolute;left:126px;top:34px;font-size:13px;color:var(--grn)">avail 0.6</span>
+</div>
+<p style="margin:0;max-width:40ch;font-size:15px;color:var(--mute)">Radius = <code>grip</code>. A corner using 80% of it sideways leaves √(1 − 0.8²) = 60% for the brakes or throttle. At 100% sideways nothing is left, which is why a car at the corner limit can neither brake nor accelerate.</p>
+</div>
+
+<p>Both <code>ideal()</code> (lines 367–368, 374–375) and <code>stepCar</code> (line 440) compute <code>avail</code> this way, so the reference profile and the simulated car use the same budget.</p>
+
+<h2 id="corner">The corner limit solves v²k = grip(v) in closed form</h2>
+<p>At the limit all grip goes sideways: <code>v²·|k| = mu·(G + df·v²)</code>. Collecting the <code>v²</code> terms gives <code>cornerLimit</code> (lines 352–356):</p>
+<pre><code>f = (offTrack ? GRASS.grip : 1) · gs             // gs: grip scale, 1 except for AI profiles
+a = |k| − mu · df · f
+vLimit = a &gt; 1e-9 ? min(VTOP, sqrt(mu · G · f / a)) : VTOP     // VTOP = 100 m/s (360 km/h)</code></pre>
+<p>The denominator is the interesting part. Without downforce the limit is the textbook <code>sqrt(mu·G·R)</code>. Downforce subtracts <code>mu·df</code> from the curvature, so the limit grows faster than <code>sqrt(R)</code>. Once <code>|k| ≤ mu·df</code>, extra speed brings at least as much grip as the corner demands, and the corner is flat out. That gives each car and setting a <b>flat-out radius</b>:</p>
+<pre><code>R_flat = 1 / (mu · df)          // GT3 medium: 1 / (1.25 · 0.00245) = 327 m</code></pre>
+<p>Bends wider than this never cap the car; only top speed and the straights do. <code>VTOP</code> is a stand-in for "no limit", not a speed the car can reach. The test <em>corner limit satisfies v²k = grip(v)</em> in <code>tests/physics.test.js</code> checks the closed form against <code>gripOf</code> at radii 12, 30, 80 and 150 m.</p>
+
+<h2 id="long">Acceleration is capped by power or traction, minus drag</h2>
+<p>Three one-line functions (lines 349–357) give the longitudinal forces:</p>
+<pre><code>drive(v)       = min(aMax, pm / max(v, 1))             // line 349
+dragA(v)       = drag · v² + roll                       // line 350
+extraA(off, v) = off ? 4 + 0.008 · v² : 0               // line 357, GRASS.decel + GRASS.drag·v²</code></pre>
+<p><code>drive</code> has two regimes. At low speed the cap <code>aMax</code> applies; it stands in for traction and launch limits. Above <code>v = pm / aMax</code> the car is power-limited and drive falls as <code>1/v</code>, because power = force × speed. The crossover is at about 99 km/h for the GT3, 125 km/h for the Formula car and 66 km/h for the hot hatch.</p>
+<p>The tyre budget then caps whatever <code>drive</code> asks for. In <code>ideal()</code> the net acceleration is</p>
+<pre><code>a = min(drive(v), avail) − dragA(v) − extraA(off, v)</code></pre>
+<p>On a straight, <code>avail</code> is the full grip, which is above <code>aMax</code> for all three cars at any speed (GT3 12.3 m/s² at rest against an <code>aMax</code> of 9.5). So in a straight line the tyres never limit acceleration. They start to limit it when the car accelerates while still turning, on corner exit. Braking works the same way with <code>brakeMax</code> in place of <code>drive</code>, and drag and grass add to the deceleration rather than subtracting from it:</p>
+<pre><code>b = min(brakeMax, avail) + dragA(v) + extraA(off, v)</code></pre>
+<p>Here the tyres often do limit things. The GT3's brakes (18 m/s²) are stronger than its grip at rest, so its braking is grip-limited below about 156 km/h on medium downforce and brake-limited above. The hot hatch's 10.5 m/s² is just above its 9.81 m/s² of mechanical grip, so its braking is grip-limited below about 173 km/h on medium downforce, close to its 182 km/h top speed.</p>
+
+<h2 id="top">Top speed is where power equals drag</h2>
+<p>At top speed <code>pm / v = drag·v² + roll</code>. <code>topSpeed</code> (line 358) solves that by fixed-point iteration from 40 m/s, 200 times:</p>
+<pre><code>v ← cbrt(max(1, (pm − roll · v) / drag))</code></pre>
+<p>It uses <code>DM.cbrt</code>, the deterministic maths kernel (see <a href="determinism.html">Determinism</a>). Top speed ignores <code>aMax</code> and grip, which is correct because neither binds at that speed. The test <em>GT3 straight-line acceleration is plausible</em> integrates a straight run for 60 s and checks the result is within 0.3 m/s of <code>topSpeed()</code>. The app shows the value in the setup text (<code>src/app.html</code> line 1539), scales the speed trace's y axis from it (line 1304) and fills the HUD speed bar against it (line 1837).</p>
+
+<h2 id="numbers">The three cars, by the numbers</h2>
+<p>Calculated by running node against the current <code>src/core.js</code> (<code>setCar</code>, <code>setAero</code>, <code>topSpeed</code>, <code>cornerLimit</code> on tarmac; the lateral g figure is <code>gripOf(0, v)/9.81</code> at top speed). Lap times are <code>ideal(buildLine(pro)).time</code>, a standing-start lap of each track's Pro line.</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Car, setting</th><th class="n">Top speed</th><th class="n">Grip at top</th><th class="n">Flat-out R</th><th class="n">R 15 m</th><th class="n">R 30 m</th><th class="n">R 60 m</th><th class="n">R 120 m</th><th class="n">R 250 m</th></tr></thead>
+<tbody>
+<tr><td class="name">GT3 low</td><td class="n">235</td><td class="n">1.9 g</td><td class="n">653 m</td><td class="n">49</td><td class="n">71</td><td class="n">102</td><td class="n">153</td><td class="n">254*</td></tr>
+<tr><td class="name">GT3 medium</td><td class="n">220</td><td class="n">2.4 g</td><td class="n">327 m</td><td class="n">50</td><td class="n">72</td><td class="n">108</td><td class="n">174</td><td class="n">flat</td></tr>
+<tr><td class="name">GT3 high</td><td class="n">204</td><td class="n">3.0 g</td><td class="n">192 m</td><td class="n">51</td><td class="n">75</td><td class="n">118</td><td class="n">225*</td><td class="n">flat</td></tr>
+<tr><td class="name">Formula low</td><td class="n">258</td><td class="n">3.4 g</td><td class="n">265 m</td><td class="n">54</td><td class="n">79</td><td class="n">120</td><td class="n">201</td><td class="n">flat</td></tr>
+<tr><td class="name">Formula medium</td><td class="n">241</td><td class="n">4.9 g</td><td class="n">133 m</td><td class="n">56</td><td class="n">85</td><td class="n">142</td><td class="n">flat</td><td class="n">flat</td></tr>
+<tr><td class="name">Formula high</td><td class="n">224</td><td class="n">6.5 g</td><td class="n">78 m</td><td class="n">59</td><td class="n">95</td><td class="n">219</td><td class="n">flat</td><td class="n">flat</td></tr>
+<tr><td class="name">Hot hatch low</td><td class="n">194</td><td class="n">1.0 g</td><td class="n">6667 m</td><td class="n">44</td><td class="n">62</td><td class="n">88</td><td class="n">125</td><td class="n">182</td></tr>
+<tr><td class="name">Hot hatch medium</td><td class="n">182</td><td class="n">1.1 g</td><td class="n">3333 m</td><td class="n">44</td><td class="n">62</td><td class="n">88</td><td class="n">126</td><td class="n">185*</td></tr>
+<tr><td class="name">Hot hatch high</td><td class="n">169</td><td class="n">1.1 g</td><td class="n">1961 m</td><td class="n">44</td><td class="n">62</td><td class="n">89</td><td class="n">127</td><td class="n">191*</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref">Speeds in km/h. "flat" means the radius is beyond <code>R_flat</code>, so <code>cornerLimit</code> returns <code>VTOP</code>. * marks a corner limit above the car's top speed, so that bend is flat out in practice too. Corner limits on grass are lower; see the table on <a href="sliding.html#grip">Sliding</a>.</p>
+
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Car, setting</th><th class="n">Ardena</th><th class="n">Coastline</th><th class="n">Kestrel</th><th class="n">0–100 km/h</th><th class="n">200–0 km/h</th></tr></thead>
+<tbody>
+<tr><td class="name">GT3 low</td><td class="n">53.6 s</td><td class="n">35.5 s</td><td class="n">46.3 s</td><td class="n">3.0 s</td><td class="n">97 m</td></tr>
+<tr><td class="name">GT3 medium</td><td class="n">51.5 s</td><td class="n">33.5 s</td><td class="n">44.8 s</td><td class="n">3.1 s</td><td class="n">88 m</td></tr>
+<tr><td class="name">GT3 high</td><td class="n">49.2 s</td><td class="n">31.4 s</td><td class="n">42.9 s</td><td class="n">3.1 s</td><td class="n">82 m</td></tr>
+<tr><td class="name">Formula low</td><td class="n">46.1 s</td><td class="n">29.6 s</td><td class="n">40.4 s</td><td class="n">2.5 s</td><td class="n">74 m</td></tr>
+<tr><td class="name">Formula medium</td><td class="n">42.2 s</td><td class="n">26.5 s</td><td class="n">37.0 s</td><td class="n">2.5 s</td><td class="n">62 m</td></tr>
+<tr><td class="name">Formula high</td><td class="n">38.5 s</td><td class="n">26.0 s</td><td class="n">33.4 s</td><td class="n">2.5 s</td><td class="n">56 m</td></tr>
+<tr><td class="name">Hot hatch low</td><td class="n">64.0 s</td><td class="n">43.3 s</td><td class="n">54.7 s</td><td class="n">5.0 s</td><td class="n">130 m†</td></tr>
+<tr><td class="name">Hot hatch medium</td><td class="n">63.9 s</td><td class="n">43.2 s</td><td class="n">54.7 s</td><td class="n">5.1 s</td><td class="n">112 m†</td></tr>
+<tr><td class="name">Hot hatch high</td><td class="n">63.9 s</td><td class="n">43.1 s</td><td class="n">54.6 s</td><td class="n">5.1 s</td><td class="n">95 m†</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref">0–100 and braking distances are straight-line integrations of the same formulas (<code>dt</code> = 1 ms), not game output. † The hot hatch can't reach 200 km/h, so its braking distance is from its top speed. On these three tracks high downforce is fastest for every car; the lap-time gaps are what the <a href="pro.html">medals</a> code chooses from when it takes each car's best setting.</p>
+
+<div class="cmp" role="img" aria-label="Top speed against lateral grip at 200 km/h for the GT3: low downforce 235 km/h and 1.7 g, medium 220 and 2.2 g, high 204 and 2.9 g">
+<div class="row"><span>GT3 low</span><div class="track"><div class="fill" style="width:90%;background:var(--grn)"></div></div><span class="v">235 km/h</span></div>
+<div class="row"><span>GT3 medium</span><div class="track"><div class="fill" style="width:85%;background:var(--grn)"></div></div><span class="v">220 km/h</span></div>
+<div class="row"><span>GT3 high</span><div class="track"><div class="fill" style="width:78%;background:var(--grn)"></div></div><span class="v">204 km/h</span></div>
+<div class="row"><span>GT3 low</span><div class="track"><div class="fill" style="width:58%;background:var(--org)"></div></div><span class="v">1.7 g</span></div>
+<div class="row"><span>GT3 medium</span><div class="track"><div class="fill" style="width:74%;background:var(--org)"></div></div><span class="v">2.2 g</span></div>
+<div class="row"><span>GT3 high</span><div class="track"><div class="fill" style="width:96%;background:var(--org)"></div></div><span class="v">2.9 g</span></div>
+</div>
+<p class="ref">Green: top speed (scale 0–260 km/h). Orange: grip at 200 km/h (scale 0–3 g). Downforce buys cornering grip with straight-line speed.</p>
+
+<h2 id="ideal">ideal() is the fastest lap the physics allows on a given line</h2>
+<p><code>ideal(ln, opt)</code> (lines 362–382) works on a built line: samples every <code>DS</code> = 1 m (line 8) with curvature <code>ln.k[i]</code> and an off-track flag <code>ln.off[i]</code> (from <code>buildLine</code>, see <a href="geometry.html">Geometry</a>). It is the classic two-pass speed-profile method and runs in four steps.</p>
+
+<h3>1. Cap every sample at its corner limit</h3>
+<pre><code>vmax[i] = cornerLimit(k[i], off[i], gs)          // i = 0..n, wrapping with i % n</code></pre>
+
+<h3>2. Forward pass: accelerate as hard as the grip left over allows</h3>
+<pre><code>v[0] = startV != null ? min(startV, vmax[0]) : 0          // default: standing start
+for i = 0..n−1:
+  g     = gripOf(off, v[i]) · gs;   lat = v[i]² · k[i]
+  avail = sqrt(max(0, g² − lat²))
+  a     = min(drive(v[i]), avail) − dragA(v[i]) − extraA(off, v[i])
+  v[i+1] = min(vmax[i+1], sqrt(max(0.25, v[i]² + 2·a·ds)))</code></pre>
+<p>The update is <code>v² = v₀² + 2·a·ds</code>, constant acceleration over one metre, with forces evaluated at the start of the step. The 0.25 floor keeps the speed at least 0.5 m/s if drag or grass would otherwise stop the car.</p>
+
+<h3>3. Backward pass: brake as late as the grip left over allows</h3>
+<pre><code>if (loop) v[n] = min(v[n], v[0] || v[n])
+for i = n−1..0:
+  g = gripOf(off, v[i+1]) · gs;   lat = v[i+1]² · k[i]
+  b = min(brakeMax, sqrt(max(0, g² − lat²))) + dragA(v[i+1]) + extraA(off, v[i+1])
+  if (i &gt; 0 || loop) v[i] = min(v[i], sqrt(v[i+1]² + 2·b·ds))</code></pre>
+<p>Walking backwards from each slow point, this asks: "what is the fastest speed here from which the car can still brake down to the next sample?" Taking the minimum of both passes gives a profile that never accelerates or brakes harder than the tyres allow, and never exceeds a corner limit. Without <code>loop</code>, sample 0 is left alone, so a standing start stays at 0.</p>
+
+<h3>4. Integrate the lap time</h3>
+<pre><code>t = Σ 2·ds / max(0.5, v[i] + v[i+1])        // trapezoid: each metre at its average speed</code></pre>
+<p>It returns <code>{ v, time }</code>, where <code>v</code> has <code>n + 1</code> entries (the last is the finish). The sim itself (<code>stepCar</code>) runs at <code>DT</code> = 1/120 s with the same <code>gripOf</code>, <code>drive</code> and <code>dragA</code>, so a well-driven plan comes close to <code>ideal</code>. The test <em>no clean plan beats the ideal lap</em> checks that 30 randomly varied clean plans never beat it by more than 0.05 s.</p>
+
+<div class="note">The ideal profile is the best case <em>for the line</em>, not for the track. It doesn't move the line, ignore track limits, or use the 3% scrub tolerance (<code>SLIP_OK</code>). Finding the best line is the player's job, and the Pro line's (see <a href="pro.html">Pro line and medals</a>).</div>
+
+<p>Callers: <code>recompute()</code> in <code>src/app.html</code> (line 799) builds it for the player's line on every edit; it drives the "Potential" stat (line 1349) and the grey trace. <code>medals()</code> (lines 773–787) takes the best <code>ideal(proLine()).time</code> over the three downforce settings, sets Gold, Silver and Bronze at ×1.04, ×1.10 and ×1.18, and cuts sector reference times from the same profile. <code>tests/helpers.js</code> repeats that formula. The optimiser in core (line 663) scores candidate lines by <code>ideal(ln).time</code> plus an off-track penalty, and the daily tests require each day's Pro line to beat the centre line by <code>ideal</code> time (see <a href="daily.html">Daily track</a>).</p>
+
+<h2 id="loop">The AI drives a rolling-lap profile slowed by a grip scale</h2>
+<p>A race lap after the first starts at speed, so a standing-start profile is wrong for the AI. <code>loopProfile(ln, gs)</code> (lines 384–388) runs <code>ideal</code> twice with <code>loop: true</code>:</p>
+<pre><code>p = ideal(ln, { gs, startV: VTOP, loop: true })            // start "as fast as allowed" at s = 0
+p = ideal(ln, { gs, startV: p.v[n], loop: true })          // restart at the speed the lap ended with</code></pre>
+<p>With <code>loop</code>, the finish is capped at the start speed and the backward pass also updates sample 0, so braking for the first corner can reach back across the line. The second pass makes the start speed consistent with the end of the lap: the speed the car can actually carry over the line lap after lap. On Ardena with the GT3 on medium, the standing-start ideal is 51.5 s and the rolling lap 49.3 s.</p>
+<p><code>gsForLap(ln, lap)</code> (lines 391–396) finds the grip scale <code>gs</code> whose rolling lap takes <code>lap</code> seconds. It bisects 22 times between 0.35 and 1.0 using <code>profTime</code> (line 389, the same trapezoid sum) and returns 1.0 if even full grip can't reach the target. In the example above, a rolling lap 5% slower needs <code>gs</code> ≈ 0.91 and 10% slower ≈ 0.83. Because <code>gs</code> multiplies grip everywhere, a slower AI is slower in corners and under braking, while its straight-line speed (power and drag) is untouched.</p>
+<p><code>goRace()</code> in <code>src/app.html</code> (line 1749) sets each AI's target as a medal time × a difficulty factor × 0.97. <code>race()</code> stores <code>c.prof = loopProfile(ln, c.gs)</code> (line 515). Each step the AI holds the minimum of its profile over a short look-ahead (<code>v·0.35</code> m), and the <code>gs</code>-scaled <code>cornerLimit</code> of its offset path when it is beside another car (lines 588–597). <code>gs</code> shapes only the AI's <em>target</em>. <code>stepCar</code> gives the AI car full grip (times any dirty-air <code>mods.grip</code>), so it drives with margin and rarely slides.</p>
+
+<h2 id="trace">On the speed trace, grey is the ideal and dotted is the corner limit</h2>
+<p>The trace is drawn by <code>plot()</code> in <code>src/app.html</code> (lines 1300–1335). The legend (lines 560–566) labels the two reference lines "Corner limit" and "Ideal".</p>
+<table class="stack">
+<thead><tr><th>Line</th><th>Source</th><th>Drawing</th></tr></thead>
+<tbody>
+<tr><td>Corner limit (dotted, white 60%)</td><td><code>limitAt(i)</code> (line 770): <code>cornerLimit(line.k[i], line.off[i])</code>, or 1e9 where it returns <code>VTOP</code></td><td>Lines 1318–1320, dash <code>[2, 3]</code>. Flat-out stretches are clamped to the top of the chart.</td></tr>
+<tr><td>Ideal (solid grey <code>#5d6570</code>)</td><td><code>ideal.v</code>, the global set in <code>recompute()</code>: a standing start on the player's own line</td><td>Lines 1321–1323, width 1.4</td></tr>
+<tr><td>Plan (coloured, thick)</td><td><code>plan.speed</code> from <code>simulate</code>, coloured by usage and state</td><td>Lines 1325–1329; colours on <a href="sliding.html#trace">Sliding</a></td></tr>
+</tbody>
+</table>
+<p>The y axis runs to <code>max(160, ceil(topSpeed·3.6/20)·20 + 20)</code> km/h. How to read it: where the dotted line dips, a corner caps the speed. The grey line meets the dotted one at each apex and slopes into and out of it at the steepest the grip allows. The gap between your coloured plan and the grey line is time you could gain on this line. Where the coloured line rises above the dotted one, the car is over the limit and sliding. The hover readout (line 1340) shows the limit at the probe point when it is below 400 km/h.</p>
+
+<h2 id="design">Design choices</h2>
+<h3>One grip budget for braking, throttle and steering</h3>
+<p>Design choice: a single friction circle (no separate front and rear axles, no load transfer, no slip curves) is the simplest model in which trail-braking and early throttle cost cornering speed. That trade is what a racing line is about. It also keeps the corner limit in closed form and the ideal profile to two linear passes, cheap enough to rerun on every handle drag. Everything stays deterministic for server re-scoring (see <a href="determinism.html">Determinism</a>).</p>
+<h3>Downforce as top speed against cornering</h3>
+<p>Design choice: one setting moves two numbers in opposite directions (<code>df</code> ×0.5 / 1 / 1.7 against <code>drag</code> ×0.82 / 1 / 1.25), which gives the player a real setup decision with no extra UI. The ×1.7 downforce costs only ×1.25 in drag, so on the current tracks high downforce is the fastest setting for every car. The tracks have enough medium and fast bends to reward grip over top speed. Medals use each car's best setting, so a player on a slower setting is measured against the best one.</p>
+<h3>The hot hatch has almost no downforce</h3>
+<p>Its <code>df</code> of 0.0003 is about an eighth of the GT3's. Its grip is about 1.0 g at any speed and its flat-out radius is kilometres, so corner speed follows the textbook <code>sqrt(mu·G·R)</code> and its downforce setting changes lap times by about 0.1 s. Design choice: it is the "no aero" car, where corners are about mechanical grip and momentum. Its weak brakes and low power make braking points matter more than in the other two cars.</p>
+<h3>Where to tune</h3>
+<ul>
+<li>Car feel: <code>CARS</code> (lines 71–75). <code>mu</code> moves every corner limit; <code>df</code> mostly fast corners; <code>pm</code> and <code>drag</code> set top speed; <code>aMax</code> sets low-speed punch.</li>
+<li>Setup trade: <code>AERO</code> (line 76).</li>
+<li>Grass: <code>GRASS</code> (line 6), shared with <a href="sliding.html#grass">sliding</a>.</li>
+</ul>
+<p>Any change here changes every lap time and the <code>CORE_HASH</code> the server checks, so it needs the re-scoring steps on <a href="determinism.html">Determinism</a>. <code>tests/physics.test.js</code> <em>every car and downforce setting gives sane numbers</em> requires default-line laps of 35–110 s and top speeds of 150–320 km/h for all nine combinations.</p>
+<div class="pager"><a href="geometry.html">← Track and line</a><a href="car.html">Car simulation →</a></div>
+</main>
+</body>
+</html>

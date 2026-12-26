@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pro line and medals: Racing Line Lab physics</title>
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html" aria-current="page">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
+<main>
+<h1>The Pro line is a searched reference lap, and medals are fixed percentages of it</h1>
+<p class="lede">Developer notes on how the game finds a "pro" racing line for every track, turns it into medal targets, and drives it as the leaderboard's Pro ghost. Code is in <code>src/core.js</code> (<code>optimizeLine</code>), <code>src/app.html</code> (<code>medals</code>, <code>dailyPro</code>, <code>randomPro</code>), <code>tools/</code> and <code>supabase/migrations/</code>. Line numbers refer to the current <code>main</code>.</p>
+
+<div class="summary">
+<b>In short</b>
+<ul>
+<li><code>optimizeLine</code> moves the line's handles to minimise <code>ideal(line).time</code>, the physics' best-case lap on that line, plus a penalty for getting within 1 m of the track edge. It runs a coarse-to-fine sweep across the track, then a greedy random search with a seeded PRNG, so the same input always gives the same line.</li>
+<li>Pro lines are always searched with the GT3 on medium downforce. Built-in tracks store theirs in <code>TRACKS[id].pro</code>. Daily lines are precomputed into <code>src/daily-pro.js</code> or stored by the server, and random tracks get a 300-iteration search on the player's device, cached in <code>localStorage</code>.</li>
+<li>Medals: for each car, the reference is the fastest <code>ideal()</code> lap on the pro line across all three downforce settings. Gold is within 4% of it, silver 10%, bronze 18%.</li>
+<li>The Pro ghost places corner markers on the pro line's braking zones and tunes their speeds until the lap is clean. The board shows its time while a daily is open, and its code only once the daily has closed.</li>
+<li>Known limitation: an experimental search outside the repo found laps about 2.5 s quicker than the Pro on some tracks, mostly through braking points and line choice. The Pro is a strong reference lap, not the optimum.</li>
+</ul>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#pipeline">Pipeline</a><a href="#optimize">optimizeLine</a><a href="#builtin">Built-in tracks</a><a href="#daily">Daily and random</a><a href="#encode">Encoding</a><a href="#medals">Medals</a><a href="#ghost">Pro ghost</a><a href="#reveal">Reveal</a><a href="#gap">Known gap</a><a href="#design">Design choices</a>
+</nav>
+
+<h2 id="pipeline">One searched line feeds medals, sector colours, AI and the Pro ghost</h2>
+<div class="flow">
+<div><b>1. Search</b><span><code>optimizeLine</code> or <code>tools/optimize-prolines.js</code> minimises the ideal lap (GT3, medium).</span></div>
+<div><b>2. Store</b><span>Built-in: <code>TRACKS[id].pro</code>. Daily: <code>DAILY_PRO</code> or the server's <code>days.pro</code>. Random: <code>localStorage</code>.</span></div>
+<div><b>3. Medals</b><span><code>medals()</code>: best <code>ideal()</code> over the three downforce settings, then ×1.04 / 1.10 / 1.18.</span></div>
+<div><b>4. Pro ghost</b><span><code>tools/pro-ghost.js</code> adds markers to the line and checks the lap with <code>scorePlan</code> (dailies only).</span></div>
+</div>
+<p><code>setTrack</code> copies the active track's line into <code>api.pro</code> (line 310). If a track has no <code>pro</code> it falls back to the track's own handles, the centre line. The app builds it once per track with <code>proLine()</code> (app line 771). Race-mode AI drivers also follow it (<code>goRace</code>, app line 1748), but race mode is currently switched off (<code>RACE_ON = false</code>).</p>
+
+<h2 id="optimize">optimizeLine is a deterministic local search on the ideal lap time</h2>
+<p><code>optimizeLine(ctrl, iters = 4000, seed = 11)</code> (core lines 661–682) works on the current track and the currently selected car and downforce. Every caller sets GT3 and medium first. The input is the list of line handles (one per track point), and the output is a new list of handles.</p>
+
+<h3>The score: ideal lap time plus an edge penalty</h3>
+<pre><code>lim   = W/2 − 1                                   // 1 m inside the track edge
+score = ideal(buildLine(c)).time + 0.5 · Σ max(0, cd[i] − lim)     // over every 1 m sample</code></pre>
+<p><code>ideal()</code> (line 362) is the friction-circle forward/backward pass described in <a href="limits.html">Speed and grip limits</a>. It starts from a standing start and gives the fastest lap the physics allows on that exact path, with no markers and no slides. <code>cd[i]</code> is the sample's distance from the centre line (<code>buildLine</code>, line 336). The penalty is soft: 0.5 s per metre beyond the limit, summed over 1 m samples. A line can poke past <code>lim</code> if that saves more time than the penalty costs. Track limits in the game only begin past <code>W/2 + KERB</code> (1.5 m kerb), so the search keeps 2.5 m of margin inside the point where a lap stops counting.</p>
+<p>The first handle sits on the start/finish line. After every move it goes back through <code>snapStart</code> (line 324), which projects it onto the start line's normal and clamps it to <code>±(W/2 − 1)</code>.</p>
+
+<h3>Phase 1: sweep each handle across the track, with shrinking steps</h3>
+<pre><code>for step in [4, 2, 1, 0.5] m:
+  up to 2 passes:
+    for each handle k, for each direction ±1:
+      keep moving k by step along the centre-line normal while the score improves (by more than 1e-5)
+    stop early if a pass improved nothing</code></pre>
+<p>The normals are taken once, at each handle's nearest centre-line point before the search starts (<code>nrm</code>, line 666). This phase moves handles only sideways, which is the main thing a racing line does: outside on entry, inside at the apex, outside on exit.</p>
+
+<h3>Phase 2: greedy random search with a three-stage step size</h3>
+<pre><code>rnd = seed ← seed · 16807 mod (2³¹ − 1)            // Park–Miller PRNG
+k   = (it % 5 == 0) ? 0 : floor(rnd · handles)      // every 5th try moves the start handle
+sc  = 3 m    for the first 45% of iters
+      1.2 m  up to 78%
+      0.5 m  after that
+c[k] += ((rnd − 0.5)·2·sc, (rnd − 0.5)·2·sc)         // a uniform move in x and y
+accept if score(c) &lt; best                           // strictly better, nothing else</code></pre>
+<p>Unlike phase 1, moves here also go along the track, so this phase can shift where a corner's apex falls. Nothing worse is ever accepted. There is no annealing or restart, so the search finds a local optimum near the starting line. In Node a search of 4000 iterations takes about 16 s, according to the code comment. A run of 300 iterations took 2.2–3.1 s on the tracks we tried.</p>
+
+<h3>Determinism</h3>
+<p>The PRNG is seeded (default 11), the order of moves is fixed, and <code>ideal()</code> uses the core's deterministic maths (<code>DM</code>). So the same core, track, start handles, iterations and seed always give the same line. That lets the server, the precompute tool and a player's browser all agree. See <a href="determinism.html">Determinism</a>.</p>
+
+<h2 id="builtin">Built-in tracks ship a stored line, refined by a separate tool</h2>
+<p>Ardena, Coastline and Kestrel each carry a <code>pro: [[x, y], …]</code> array in <code>TRACKS</code> (core lines 86, 92, 96). These lines are made by <code>tools/optimize-prolines.js</code>, not by <code>optimizeLine</code>. The tool uses the same score and the same three-stage random search, 9000 iterations by default, seed 11. It has no phase 1 sweep, and it starts from the track's current <code>pro</code>, so each run refines the stored line. It rounds handles to 0.1 m (the start handle to 0.01 m after a final snap) and, with <code>--write</code>, rewrites the arrays in <code>src/core.js</code>. Its header says to run it after any change to a track's shape or the physics.</p>
+<p>Measured on current <code>main</code> (GT3 medium, <code>ideal()</code> time):</p>
+<table>
+<thead><tr><th>Track</th><th class="n">Centre line</th><th class="n">Pro line</th><th class="n">Gain</th></tr></thead>
+<tbody>
+<tr><td>Ardena Circuit</td><td class="n">55.83 s</td><td class="n">51.53 s</td><td class="n">4.30 s</td></tr>
+<tr><td>Coastline GP</td><td class="n">37.02 s</td><td class="n">33.49 s</td><td class="n">3.53 s</td></tr>
+<tr><td>Kestrel Street</td><td class="n">51.65 s</td><td class="n">44.83 s</td><td class="n">6.82 s</td></tr>
+</tbody>
+</table>
+
+<h2 id="daily">Daily lines are computed ahead, and random tracks get a quick search on the device</h2>
+<p>There are three sources, depending on which daily is showing:</p>
+<table class="stack">
+<thead><tr><th>Track</th><th>Where the line comes from</th><th class="n">Iterations</th></tr></thead>
+<tbody>
+<tr><td data-l="Track">Server daily (leaderboard)</td><td data-l="Source"><code>serverDaily</code> in <code>tools/daily-seed.js</code> runs <code>optimizeLine(defaultCtrl(), 4000)</code> on the secret-seeded track. The nightly <code>tools/publish-days.js</code> stores the result in <code>days.pro</code>. The game reads it from the <code>today_track</code> view (<code>applyServerDaily</code>, app line 2284).</td><td class="n" data-l="Iterations">4000</td></tr>
+<tr><td data-l="Track">Built-in daily (offline)</td><td data-l="Source">Precomputed by <code>tools/daily-lines.js</code> (also <code>optimizeLine(defaultCtrl(), 4000)</code>) into <code>src/daily-pro.js</code> as <code>DAILY_PRO = { first, days: [codes] }</code>, currently Daily #1–#380. It is decoded at load time (app lines 688–694).</td><td class="n" data-l="Iterations">4000</td></tr>
+<tr><td data-l="Track">Built-in daily past the stored range, and Random tracks</td><td data-l="Source"><code>dailyPro()</code> / <code>randomPro()</code> (app lines 711–747) run <code>optimizeLine(defaultCtrl(), 300)</code> with GT3 medium, then put the player's car and downforce back. The result is stored encoded under <code>KEY-daily</code> (keyed by day) or <code>KEY-random</code> (keyed by seed), so each track is searched once per device.</td><td class="n" data-l="Iterations">300</td></tr>
+</tbody>
+</table>
+<p>All three start from <code>defaultCtrl()</code>, the track's own handles, so a daily line always comes from the centre line in a single search. The 300-iteration fallback is weaker. On three stored dailies it was 1.7–4.2 s slower than the 4000-iteration line (e.g. Daily #120: centre 51.13 s, 4000 iterations 42.54 s, 300 iterations 46.70 s). Medals on random tracks are easier for that reason.</p>
+<p class="ref"><code>tests/daily.test.js</code> checks that every stored line decodes for its own track, leaves the track for at most 3 m, beats the centre line, and that the next 30 days are covered.</p>
+
+<h2 id="encode">A daily line travels as quarter-metre offsets with a checksum</h2>
+<p><code>dailyEncode(t, pro)</code> (line 689) packs bytes into URL-safe base64:</p>
+<pre><code>byte 0      min(255, t.try)                        // which generator candidate made the track
+byte 1      ptsSum(t.pts)                          // (s·31 + x·7 + y) mod 251 over the track handles
+bytes 2..   per handle, per axis: round((pro − pts) · 4), clamped to ±127   // 0.25 m steps, ±31.75 m</code></pre>
+<p><code>dailyDecode</code> (line 701) returns <code>null</code> if the checksum or the length doesn't match. A line made for an older generator is then ignored and searched again, instead of being applied to the wrong track. <code>dailyHint</code> returns byte 0, so the game can go straight to the right generator candidate (<code>dailyTrack(day, hint)</code>; see <a href="daily.html">The daily track generator</a>). The round trip is accurate to within 0.18 m (test "pro-line encoding round-trips").</p>
+
+<h2 id="medals">Medals are 4%, 10% and 18% above the car's best ideal lap on the pro line</h2>
+<p><code>medals()</code> (app lines 773–787) is cached per track and car (<code>comboKey</code>):</p>
+<pre><code>ref = min over aero in {low, medium, high} of ideal(proLine()).time   // this car, standing start
+gold   = round1(ref · 1.04)
+silver = round1(ref · 1.10)
+bronze = round1(ref · 1.18)          // round1 = toFixed(1): targets shown and compared to 0.1 s
+medal  = first target with lapTime ≤ target</code></pre>
+<p>A lap that does not finish or breaks track limits gets no medal (<code>finish</code>, app line 1893). The reference uses the car being driven, but the pro line itself was searched with the GT3 on medium. For the other cars it is a good line, not necessarily their best one. The downforce is chosen per car, so the reference never depends on the setting the player picked, and choosing a slow setting doesn't make medals easier.</p>
+
+<div class="bar" role="img" aria-label="Lap time as a multiple of the reference: gold up to 1.04, silver to 1.10, bronze to 1.18, no medal beyond">
+<div style="flex:4;background:var(--yel)">gold</div>
+<div style="flex:6;background:#d6dde6">silver</div>
+<div style="flex:8;background:#d98b4a">bronze</div>
+<div style="flex:7;background:var(--code);color:var(--mute)">none</div>
+</div>
+<div class="axis" aria-hidden="true">
+<span style="left:0%;transform:none">1.00</span><span style="left:16%">1.04</span><span style="left:40%">1.10</span><span style="left:72%">1.18</span><span style="left:100%;transform:translateX(-100%)">1.25</span>
+</div>
+<p class="ref">Lap time ÷ reference. Scale 1.00–1.25.</p>
+
+<p>Current reference and targets on the built-in tracks (high downforce was the best setting in every case):</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Track, car</th><th class="n">Reference</th><th class="n">Gold</th><th class="n">Silver</th><th class="n">Bronze</th></tr></thead>
+<tbody>
+<tr><td class="name">Ardena, GT3</td><td class="n">49.21</td><td class="n">51.2</td><td class="n">54.1</td><td class="n">58.1</td></tr>
+<tr><td class="name">Ardena, Formula</td><td class="n">38.54</td><td class="n">40.1</td><td class="n">42.4</td><td class="n">45.5</td></tr>
+<tr><td class="name">Ardena, Hot hatch</td><td class="n">63.88</td><td class="n">66.4</td><td class="n">70.3</td><td class="n">75.4</td></tr>
+<tr><td class="name">Coastline, GT3</td><td class="n">31.42</td><td class="n">32.7</td><td class="n">34.6</td><td class="n">37.1</td></tr>
+<tr><td class="name">Kestrel, GT3</td><td class="n">42.88</td><td class="n">44.6</td><td class="n">47.2</td><td class="n">50.6</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Sector colours use the same reference</h3>
+<p><code>medals()</code> also splits the winning ideal lap at the sector boundaries (<code>sectorS</code>) into three reference sector times. <code>secTier</code> (app line 794) rates a sector against its reference with the same ratios: ≤ 1.04 gold pace (purple in game, 🟩 on the share card), ≤ 1.10 silver, ≤ 1.18 bronze. These ratios aren't rounded.</p>
+
+<h2 id="ghost">The Pro ghost is the pro line driven as a real plan, with markers tuned until the lap is clean</h2>
+<p>Medals compare against <code>ideal()</code>, which no marker plan can follow exactly. The leaderboard needs a lap that the lap checker can actually reproduce. <code>proGhost(t, car, aero)</code> (<code>tools/pro-ghost.js</code>, line 8) builds one for each car and downforce:</p>
+<ol>
+<li><b>Find braking zones.</b> Walk the ideal speed profile on the pro line. A zone runs from the sample where speed starts to fall to the bottom of that fall. Zones losing less than 4 km/h are dropped.</li>
+<li><b>One corner marker per zone</b> at the start of the zone (<code>u = i0·ds/L</code>, 4 decimals). Its target speed is the zone's minimum, floored to 5 km/h (at least 20). Its length is <code>(zone length + 15 m)</code> rounded to 5 m, between 10 and 250.</li>
+<li><b>Check it like a submission.</b> The plan goes through <code>canonPlan</code> (encode and decode, the same rounding as a challenge code) and is scored with <code>scorePlan</code>, the leaderboard's function. A lap counts as clean when it finishes, stays within track limits and has <code>spins === 0</code>.</li>
+<li><b>Back off, then raise.</b> If the lap isn't clean, lower every target by 5 km/h at a time, up to 60, until it is. Then for up to 3 passes, try each corner +5 km/h, then −5 km/h, and keep the first change that is still clean and faster.</li>
+</ol>
+<pre><code>proGhosts(t, day) → { "gt|medium": { time: String(time), code: "RLL1-…" }, … }   // 3 cars × 3 settings</code></pre>
+<p>The code is a normal challenge code with name <code>"Pro"</code>. The raw plan is encoded, not the decoded one, so the start handle is only rounded once (comment at line 25). <code>tests/pro-ghost.test.js</code> checks that the ghost is deterministic and that its code scores to exactly the stored time through the same path as <code>supabase/functions/submit</code>.</p>
+
+<div class="note">"Clean" here means no spins. Slides are allowed. Measured on current <code>main</code>, every built-in ghost (all three cars, medium) slides, from 2 to 170 times per lap, and finishes 0.08–0.41 s <em>faster</em> than <code>ideal()</code> on the same line (e.g. Kestrel GT3: ideal 44.84 s, ghost 44.56 s). The ghost is therefore not bounded by the medal reference. The reason sits in the slide model (the car drifts wide, which lowers its effective curvature); see <a href="sliding.html">Sliding</a>.</div>
+
+<p>Ghosts are made only for dailies. <code>publish-days.js</code> calls <code>proGhosts</code> when it stores a day, fills in any stored day missing them, and redoes the ghosts of today's and later days whose <code>days.core</code> hash is older than the current core. Closed days keep theirs, because their boards were run on the old core. Only the ghosts are redone, not the line: the comment says the line is searched on <code>ideal()</code>, which slide physics doesn't touch. The board only asks for a Pro row when a daily is selected (<code>loadBoard</code>, app line 2182), so the built-in tracks have no Pro ghost.</p>
+
+<h2 id="reveal">The Pro time shows while a daily is open, and its code only after it closes</h2>
+<p>The <code>pro_board</code> view (<code>20261224010000_pro_ghosts.sql</code>) expands <code>days.ghosts</code> into one row per car and downforce:</p>
+<pre><code>where now() &gt;= opens_at                                           -- nothing before the day opens
+code = case when now() &gt;= opens_at + interval '24 hours' then code end   -- null while open</code></pre>
+<p>This uses the same 24-hour rule as the <code>routes</code> view, which reveals the top 20 player plans of a closed daily, and <code>closed_days</code>, which serves a closed day's track and pro line so a revealed route can be drawn and re-run. In the game, the Pro row is placed in time order among the players, and it gets <b>Watch</b> and <b>Code</b> buttons only when <code>pro.code</code> is present (app lines 2189–2192).</p>
+<p class="ref">What's held back is the ghost's plan (its markers and its rounded line), not the line itself. <code>today_track</code> sends the encoded pro line to the browser while the day is open, because <code>medals()</code> needs it on the device. The game never draws it.</p>
+
+<h2 id="gap">Known limitation: the Pro is not the fastest possible lap</h2>
+<p>An experimental "fastest lap search" outside this repo found laps about 2.5 s quicker than the Pro ghost on some tracks. Most of the gain came from braking points and line choice, not from sliding. This is a limitation of the reference, not a feature. The code shows where the room is:</p>
+<ul>
+<li><b>The line is optimised for <code>ideal()</code>, not for the plan the car actually drives.</b> A line whose ideal is fastest isn't necessarily the one that is fastest when driven with markers.</li>
+<li><b>Both searches are greedy and local.</b> Neither phase ever accepts a worse score, so the search stops at the nearest local optimum. Daily searches start from the centre line, and the in-browser fallback runs only 300 iterations.</li>
+<li><b>Ghost markers never move.</b> <code>proGhost</code> fixes each brake point at the start of the ideal braking zone and only changes target speeds, in 5 km/h steps. It never tries braking later or earlier, and never tunes marker lengths or throttle markers.</li>
+<li><b>One line for every car.</b> The line is searched with the GT3 on medium downforce and reused for the Formula and the Hot hatch, and for every downforce setting.</li>
+</ul>
+<p>Medals are relative to <code>ideal()</code>, and the board shows the Pro next to real laps. So a better ghost would change the Pro row, and a better line would change medal targets everywhere. Either would also need the stored pro lines (<code>optimize-prolines.js</code>, <code>daily-lines.js</code>) and the server's days to be regenerated.</p>
+
+<h2 id="design">Design choices</h2>
+<ul>
+<li><b>Medals from physics, not set by hand.</b> Every daily and random track is new, so hand-set targets can't exist for them. Deriving them from <code>ideal()</code> gives every track, car and generator the same difficulty, and a physics change retunes medals on its own. Taking the best downforce setting means the target doesn't depend on the player's setup choice.</li>
+<li><b>Fixed percentage bands</b> (4 / 10 / 18%) instead of absolute seconds, so short and long tracks are equally hard.</li>
+<li><b>The search is deterministic and seeded</b>, so the server, the precompute tools and the fallback search on a device produce the same line from the same input. See <a href="determinism.html">Determinism</a>.</li>
+<li><b>Precompute where possible.</b> A 4000-iteration search takes seconds on a device, so lines are computed offline or by the nightly job, and the device search is a short, cached fallback.</li>
+<li><b>Ghost revealed only after the daily closes</b>, so a near-optimal plan isn't handed out while the board is live. Players see the Pro's time as a target during the day and can study its line afterwards, together with the top player routes.</li>
+<li><b>The ghost is scored by the lap checker</b>, so the Pro row is a lap the game can really produce, with exactly the time shown.</li>
+</ul>
+<div class="pager"><a href="daily.html">← Daily generator</a><a href="determinism.html">Determinism and scoring →</a></div>
+</main>
+</body>
+</html>

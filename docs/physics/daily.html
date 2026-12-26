@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily generator: Racing Line Lab physics</title>
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html" aria-current="page">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
+<main>
+<h1>The daily generator: one seed, a star-shaped polygon with rounded corners, and strict checks until a candidate passes</h1>
+<p class="lede">Developer notes on how Racing Line Lab makes a new circuit every day: the generator in <code>src/core.js</code>, the built-in offline daily and the Random mode in <code>src/app.html</code>, and the server daily made by <code>tools/daily-seed.js</code> and <code>tools/publish-days.js</code>. Line numbers refer to the current <code>main</code>.</p>
+
+<div class="summary">
+<b>In short</b>
+<ul>
+<li><code>dailyTrack(n, hint, seed)</code> turns a 32-bit seed into a list of whole-metre handles. It tries candidate seeds in a fixed order and returns the first one that <code>dailyCheck</code> accepts, so the same seed always gives the same track.</li>
+<li>A candidate is a star-shaped polygon (9–14 corners in angle order, so it can never cross itself) with an arc of random radius at each corner. The checks reject anything too short or long, tighter than 14 m, too close to itself, without a 70 m start straight, or with too few slow corners. About 1 candidate in 21 passes.</li>
+<li>Offline, the daily comes from the day number alone (public). With the leaderboard, today's track comes from Supabase and is made from a per-day seed derived from a secret, so nobody can generate it in advance.</li>
+<li>Pro lines are stored as compact base64url codes (<code>dailyEncode</code>) that carry a checksum of the track, so a line made for a different track is ignored and the line is worked out again.</li>
+<li>Random mode is the same generator with a random 32-bit seed. The seed travels in challenge codes, and the mode has no leaderboard.</li>
+</ul>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#prng">Seeded PRNG</a><a href="#candidate">Candidate</a><a href="#check">Checks</a><a href="#track">Retries and hint</a><a href="#stats">Statistics</a><a href="#encode">Pro line codes</a><a href="#builtin">Built-in daily</a><a href="#server">Server daily</a><a href="#reveal">Closed days</a><a href="#random">Random mode</a><a href="#design">Design choices</a>
+</nav>
+
+<div class="flow" aria-label="Generator pipeline">
+<div><b>1. Seed</b><span>Day number, secret-derived seed or random seed, mixed with the try index <code>k</code></span></div>
+<div><b>2. Polygon</b><span>9–14 points in angle order, about a third pulled deep inward</span></div>
+<div><b>3. Arcs</b><span>Each corner rounded with an arc of random radius; handles on arcs and every ~100 m of straight</span></div>
+<div><b>4. Place</b><span>Start 35% along the longest straight, rotated to run left to right along the bottom, rounded to whole metres</span></div>
+<div><b>5. Check</b><span><code>dailyCheck</code> on the spline. If it fails, try <code>k + 1</code></span></div>
+</div>
+
+<h2 id="prng">A small 32-bit PRNG makes every random choice reproducible</h2>
+<p><code>seeded(a)</code> (line 230) is a Mulberry32-style generator: one 32-bit state, advanced by <code>0x6D2B79F5</code> per call, scrambled with <code>Math.imul</code>, shifts and xors, and divided by 2³² to give a float in [0, 1).</p>
+<pre><code>a = a + 0x6D2B79F5 | 0
+t = imul(a ^ a&gt;&gt;&gt;15, 1 | a)
+t = t + imul(t ^ t&gt;&gt;&gt;7, 61 | t) ^ t
+return ((t ^ t&gt;&gt;&gt;14) &gt;&gt;&gt; 0) / 4294967296</code></pre>
+<p>It uses only integer operations, which give identical results in every JavaScript engine. A generator from <code>Math.random</code> can't be seeded, and one built on floating-point maths could differ between browsers. Each candidate gets a new generator, and every random number it needs is drawn from it in a fixed order. So adding, removing or reordering any <code>r()</code> call in <code>dailyCandidate</code> changes every daily that has not been stored yet (see <a href="#encode">pro line codes</a> for what that breaks).</p>
+
+<h2 id="candidate">A candidate is a star polygon whose corners are rounded with arcs</h2>
+<p><code>dailyCandidate(seed)</code> (lines 231–271) builds one circuit in four steps.</p>
+
+<h3>The polygon: points ordered by angle never cross</h3>
+<p>Three numbers set the overall shape (line 232):</p>
+<pre><code>K       = 9 + floor(r()·6)          // 9–14 corners
+Lt      = 1350 + r()·650             // target length, m
+stretch = 1 + r()·0.6                // x stretch, makes it wider than tall</code></pre>
+<p>Corner <code>i</code> sits at angle <code>(i + 0.15 + 0.7·r()) / K · 2π</code>: one point per equal slice of the circle, jittered inside its slice. Its radius is chosen as follows (line 235):</p>
+<pre><code>rad = r() &lt; 0.32 ? 0.22 + 0.25·r()      // pulled deep toward the middle: hairpins and esses
+                 : 0.68 + 0.32·r()      // near the rim
+P_i = [cos(a)·rad·stretch, sin(a)·rad]</code></pre>
+<p>Because the angles increase strictly, the polygon is star-shaped around the origin and can't intersect itself. The inward points are what make the shape interesting: one deep point between two rim points makes a sharp V, which becomes a hairpin. Two in a row make esses. The polygon is then scaled so its perimeter is <code>1.06 · Lt</code> (lines 238–239). The extra 6% roughly makes up for the length that the corner arcs cut off.</p>
+
+<h3>Fillets: an arc of random radius at each corner</h3>
+<p>For every corner <code>V</code>, with unit edge directions <code>a</code> (incoming) and <code>b</code> (outgoing), turn angle <code>φ = acos(a·b)</code> and side given by the sign of the cross product (lines 241–246):</p>
+<pre><code>q = r()
+R = min(13 + 75·q², 0.45 · min(E_in, E_out) / tan(φ/2))    // m
+t = R · tan(φ/2)                                            // tangent length from V</code></pre>
+<p>Squaring <code>q</code> skews the radius toward tight corners: the median is about 32 m, the range 13–88 m. The second term stops an arc from using more than 45% of either neighbouring edge, so two fillets never overlap. The arc runs from <code>V − a·t</code> to <code>V + b·t</code>. It gets <code>max(2, ceil(φ / 0.9))</code> segments, so one handle at least every ~52° of turn (lines 248–250).</p>
+<p>Straights between arcs get extra handles every ~100 m (<code>pieces = max(1, round(length / 100))</code>, line 252). Each straight's endpoints and length are recorded so the start line can be placed.</p>
+
+<h3>Start line, orientation and handles</h3>
+<ul>
+<li>The start point is 35% along the <b>longest straight</b>. The map is rotated so that straight runs in +x. It is mirrored in y if needed, so that the circuit lies on one side and the start straight sits along the bottom of the screen (lines 257–262).</li>
+<li>The start point becomes handle 0 at the origin, followed by the handles after it on the start straight, then the rest in order. Handles within 25 m of the start are dropped (line 265).</li>
+<li>Handles less than 20 m from the previous kept handle are merged away, since nearly-straight "corners" with very close handles would only be clutter to drag (lines 266–268).</li>
+<li>Finally everything is shifted so the minimum x is 40 and the minimum y is 20, and <b>rounded to whole metres</b> (line 270). Integer handles mean that tiny floating-point differences in the trigonometry can't change the track that reaches the physics.</li>
+<li>Width: <code>r() &lt; 0.5 ? 13 : 14</code> m, the last random draw.</li>
+</ul>
+<p>The handles are then passed through the same closed C2 spline as every track (<code>sampleClosed</code>, see <a href="geometry.html">Track and line</a>). The polygon and arcs only position the handles, so the corners that are actually driven are the spline's, which is why the checks run on the spline.</p>
+
+<h2 id="check">dailyCheck rejects candidates on the spline, not on the polygon</h2>
+<p><code>dailyCheck(t)</code> (lines 272–285) samples the candidate every 1 m with <code>sampleClosed(t.pts, DS)</code> and returns <code>{ L, turns }</code> or <code>null</code>. The checks run in this order, and the first one that fails rejects the candidate:</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Check</th><th>Rule</th><th>Purpose (code comment, or design choice)</th></tr></thead>
+<tbody>
+<tr><td class="name">Length</td><td>1250 m ≤ <code>L</code> ≤ 2150 m</td><td>Design choice: laps of a similar length from day to day</td></tr>
+<tr><td class="name">Tightest corner</td><td>max <code>|k|</code> ≤ 1/14 (radius ≥ 14 m)</td><td>Design choice: no corner slower than a hairpin</td></tr>
+<tr><td class="name">Aspect</td><td>bounding box width/height between 0.8 and 2</td><td>Design choice: no long, thin circuits</td></tr>
+<tr><td class="name">Start straight</td><td>≥ 70 m with <code>|k|</code> &lt; 1/300 (radius &gt; 300 m) on <b>both</b> sides of the start</td><td>Comment: “room for the grid, pit lane and grandstand”</td></tr>
+<tr><td class="name">Self-proximity</td><td>any two samples ≥ 150 m apart along the lap (either way round) must be ≥ 55 m apart in the plane; checked on every 3rd sample</td><td>Comment: “parts of the track 150 m apart stay 55 m apart”; it rules out near-crossings and parallel sections that touch</td></tr>
+<tr><td class="name">Turn count</td><td>6–12 turns from <code>findTurns</code></td><td>Design choice</td></tr>
+<tr><td class="name">Slow corners</td><td>at least 2 turns with radius &lt; 38 m</td><td>Comment: “at least two proper slow corners”</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref">Turns come from <code>findTurns</code> (line 200), which is also what numbers T1, T2… in the game: stretches tighter than 120 m radius, with same-direction apexes less than 60 m apart merged into one corner.</p>
+<p>The polygon can't cross itself, but its spline could come close to doing so where a deep inward point pinches two edges together. The 55 m proximity rule rejects those candidates, so the generator never needs a separate intersection test.</p>
+
+<h2 id="track">dailyTrack tries seeds in a fixed order, and the hint skips straight to the right one</h2>
+<pre><code>base   = seed == null ? imul(n, 0x9E3779B1) : seed | 0      // line 291
+seedOf = k =&gt; base ^ imul(k + 1, 0x85EBCA77)
+tries  = (hint != null ? [hint] : []) ++ [0, 1, …, 399]</code></pre>
+<p>The first candidate that passes is returned as <code>{ name: 'Daily #n', blurb, width, pts, day: n, try: k }</code>. If all 400 fail it returns <code>null</code>; that has not happened in any run measured below. <code>0x9E3779B1</code> (a golden-ratio-derived multiplier) spreads consecutive day numbers across the 32-bit range, and the second multiplier gives each try its own seed.</p>
+<p>A correct hint changes only the speed. If <code>hint</code> is the first try that passes, the track is built from that one candidate, about 3 ms instead of about 35 ms in Node. A hint that fails the checks costs one extra candidate, and then the normal search finds the usual track. One case does change the answer: a hint that points at a <i>later</i> try that also passes would return a different track. Hints only ever come from a stored <code>t.try</code>, which is the first passing try, so this doesn't happen in practice. <code>tests/daily.test.js</code> checks that <code>dailyTrack(n)</code> and <code>dailyTrack(n, a.try)</code> give identical points.</p>
+<p>The hint is the first byte of a stored pro line code. <code>dailyHint(s)</code> (line 700) decodes it, and returns <code>undefined</code> for 255, the "unknown" value <code>dailyEncode</code> writes when <code>try</code> doesn't fit in a byte.</p>
+
+<h2 id="stats">Measured statistics: 8 turns and 1.8 km for a typical track</h2>
+<p>Measured on the current core in Node: <code>C.dailyTrack(…)</code>, then <code>C.setTrack(t)</code> and read <code>t.pts.length</code>, <code>C.turns</code> and <code>C.center.L</code>. Two sets of 300: random 32-bit seeds as in Random mode (<code>dailyTrack(0, undefined, seed)</code>), and the public dailies #1–#300 (<code>dailyTrack(n)</code>).</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Measure</th><th class="n">Min</th><th class="n">p10</th><th class="n">Median</th><th class="n">p90</th><th class="n">Max</th></tr></thead>
+<tbody>
+<tr><td class="name">Handles, random seeds</td><td class="n">18</td><td class="n">22</td><td class="n">26</td><td class="n">29</td><td class="n">36</td></tr>
+<tr><td class="name">Handles, Daily #1–300</td><td class="n">17</td><td class="n">22</td><td class="n">25</td><td class="n">29</td><td class="n">34</td></tr>
+<tr><td class="name">Turns, random seeds</td><td class="n">6</td><td class="n">6</td><td class="n">8</td><td class="n">9</td><td class="n">12</td></tr>
+<tr><td class="name">Turns, Daily #1–300</td><td class="n">6</td><td class="n">6</td><td class="n">8</td><td class="n">9</td><td class="n">11</td></tr>
+<tr><td class="name">Length (m), random seeds</td><td class="n">1364</td><td class="n">1590</td><td class="n">1818</td><td class="n">2013</td><td class="n">2092</td></tr>
+<tr><td class="name">Length (m), Daily #1–300</td><td class="n">1303</td><td class="n">1559</td><td class="n">1824</td><td class="n">1995</td><td class="n">2092</td></tr>
+<tr><td class="name">Slow turns (&lt; 38 m), random</td><td class="n">2</td><td class="n">2</td><td class="n">4</td><td class="n">6</td><td class="n">8</td></tr>
+<tr><td class="name">Tightest radius (m), random</td><td class="n">14.0</td><td class="n">14.6</td><td class="n">17.9</td><td class="n">26.7</td><td class="n">33.8</td></tr>
+<tr><td class="name">Passing try <code>k</code>, random</td><td class="n">0</td><td class="n">1</td><td class="n">13</td><td class="n">44</td><td class="n">94</td></tr>
+<tr><td class="name">Passing try <code>k</code>, Daily #1–300</td><td class="n">0</td><td class="n">2</td><td class="n">14</td><td class="n">47</td><td class="n">118</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref">Turn counts for the 300 random seeds: 6 → 58, 7 → 86, 8 → 94, 9 → 43, 10 → 13, 11 → 5, 12 → 1. Widths: 162 at 13 m, 138 at 14 m. No seed returned <code>null</code>.</p>
+<ul>
+<li><b>Acceptance rate.</b> Over the 380 stored dailies the mean number of candidates per accepted track is 21.5, so about 1 in 21 candidates passes. (<code>docs/design.md</code> says about 1 in 16, which was measured on an earlier version of the generator.) Only 6% of tracks pass on try 0.</li>
+<li><b>The upper length cap is never reached in these samples.</b> The longest accepted tracks are about 2.09 km, under 2150 m, because <code>Lt</code> stops at 2000 m and the arcs shorten it.</li>
+<li><b>The 14 m limit is often reached.</b> One in ten tracks has a corner within 0.6 m of it, so the curvature check is what removes the tightest arcs (the generator allows radii down to 13 m).</li>
+</ul>
+
+<h2 id="encode">A pro line code stores the passing try, a checksum, and each handle's offset in quarter metres</h2>
+<p>A pro line has one point per track handle. <code>dailyEncode(t, pro)</code> (line 689) packs it into bytes:</p>
+<pre><code>byte 0      min(255, t.try)                           // the hint
+byte 1      ptsSum(t.pts)                             // s = (s·31 + x·7 + y) mod 251 over all handles
+then per handle, x then y:
+            clamp(round((pro − track)·4), −127, 127) &amp; 255   // 0.25 m steps, ±31.75 m</code></pre>
+<p>The bytes are written as URL-safe base64 (<code>A–Z a–z 0–9 - _</code>), 3 bytes to 4 characters, with no padding: a final partial group gets only as many characters as it needs. <code>dailyBytes</code> reads them back. <code>dailyDecode(t, s)</code> (line 701) returns <code>null</code> unless the checksum matches <code>t.pts</code> <b>and</b> the length is exactly <code>2 + 2·handles</code>. A stored code is 48–94 characters for the current dailies.</p>
+<p>The checksum is what keeps old data safe. If the generator changes, a stored line for day <i>n</i> no longer matches the new track's handles. It is then ignored and the game works out a line itself, instead of placing handles in the wrong spots. The test "pro-line encoding round-trips" checks a 0.18 m worst-case error (the 0.25 m grid gives at most √2·0.125 ≈ 0.177 m) and that a code for one day is rejected on another. The same format caches the device-computed lines for the daily and for Random tracks in <code>localStorage</code>.</p>
+
+<h2 id="builtin">The built-in daily comes from the day number alone, with precomputed pro lines</h2>
+<p>The day number is counted from Daily #1, <b>23 Dec 2026</b> (<code>DAILY_EPOCH</code>, <code>src/app.html</code> line 669):</p>
+<pre><code>DAY = max(1, round((Date.UTC(y, m, d) − DAILY_EPOCH) / 86400000) + 1)      // line 677</code></pre>
+<p>The date <code>(y, m, d)</code> depends on the mode. With the Supabase backend (<code>SRV</code>) it is today's date in <b>America/New_York</b>, so the daily changes for everyone at midnight Eastern. Without a backend it is the device's local date, so each device changes at its own midnight. Working on calendar dates through <code>Date.UTC</code> makes daylight-saving changes irrelevant.</p>
+<p>At start-up (lines 688–694) the page looks up today's code in <code>DAILY_PRO</code> and builds the track with its hint:</p>
+<pre><code>code = DAILY_PRO.days[DAY − DAILY_PRO.first] || ''
+t = C.dailyTrack(DAY, C.dailyHint(code));  t.pro = C.dailyDecode(t, code)</code></pre>
+<p><code>DAILY_PRO</code> lives in <code>src/daily-pro.js</code>, generated by <code>tools/daily-lines.js</code> (currently Daily #1–#380) and inlined into the page by <code>scripts/build.js</code> at the <code>/*DAILY*/</code> placeholder. Each line is <code>optimizeLine</code> with 4000 iterations on GT3, medium downforce (about 16 s per day in Node; see <a href="pro.html">Pro line and medals</a>). Precomputing saves the player that wait. For a day past the stored range, or a code whose checksum fails, <code>dailyPro()</code> (line 733) runs a shorter 300-iteration search once on the device and caches it per day.</p>
+<p>The nightly workflow keeps the stored range ahead. When fewer than 45 days are left it computes the next 60 and opens a PR. <code>tests/daily.test.js</code> fails when the next 30 days aren't covered, and when any sampled stored line doesn't decode against its track.</p>
+<div class="note">The built-in daily's seed is public: anyone with the code can generate any future day. That is fine offline, where there is nothing to win, and is why posting a daily lap requires the server's track (<code>srvDaily</code>). Saves are kept apart for the two (<code>tKey</code>: <code>daily7</code> versus <code>dailys7</code>, line 731), because they are different circuits.</div>
+
+<h2 id="server">The leaderboard's daily is made from a secret per-day seed, ahead of time, and published when it opens</h2>
+<p><code>tools/daily-seed.js</code> derives each day's seed from a secret held only as a GitHub Actions secret (<code>RLL_DAILY_SECRET</code>, read from the environment, never from an argument, at least 32 characters):</p>
+<pre><code>seed(day) = first 4 bytes, big-endian, of HMAC-SHA256(secret, "rll-daily:" + day)
+track     = C.dailyTrack(day, undefined, seed(day))</code></pre>
+<p>Using a per-day HMAC matters because 32 bits can be brute-forced. With a published track, someone could search every seed and find that day's, but that reveals nothing about the secret or about tomorrow's seed. <code>serverDaily()</code> then optimises the pro line (4000 iterations, GT3 medium) and returns the <code>days</code> row: <code>{ day, opens_at, track, pro, core }</code>. <code>opens_at</code> is 00:00 New York on that date, EST or EDT as applicable. <code>core</code> is the first 12 hex digits of the SHA-256 of <code>src/core.js</code>.</p>
+
+<h3>publish-days.js keeps today and tomorrow stored</h3>
+<p><code>tools/publish-days.js</code> runs after each backend deploy (<code>supabase.yml</code>) and in the nightly job at midnight New York (<code>nightly.yml</code>), with the service-role key. It:</p>
+<ol>
+<li>stores today's and tomorrow's rows if missing (<code>--ahead 1</code>), each with its pro ghosts from <code>tools/pro-ghost.js</code> (one drivable plan, time and code per car and downforce);</li>
+<li>adds ghosts to any stored day that has none;</li>
+<li>for today and later days stored by a different core hash, <b>redoes only the ghosts</b>. A physics change moves ghost times, but the pro line is optimised on the ideal lap. A change to the generator or to the ideal lap would need those days stored again (comment at lines 50–52). Closed days keep their ghosts, because their boards were scored on the old core;</li>
+<li>calls the <code>cleanup</code> RPC.</li>
+</ol>
+
+<h3>The browser only sees a day once it opens</h3>
+<p>The <code>days</code> table has row-level security, and the browser's anon key may read only views. <code>today_track</code> returns rows with <code>opens_at ≤ now()</code> within the last 3 days. Tomorrow's row exists but can't be read until midnight. <code>applyServerDaily(row)</code> (<code>src/app.html</code> line 2284) takes the newest row and accepts it only if <code>row.day === DAY</code> and it has a points array. It then replaces <code>C.TRACKS.daily</code> with the stored points and decoded pro line, and sets <code>srvDaily</code>. The server row carries the actual handles, so the browser never needs, or learns, the seed. If the fetch fails, the built-in daily stays in place and laps on it can't be posted (line 2127). The submit Edge Function scores daily runs against the stored row and accepts them only while the day is open: 24 hours plus one hour's grace for a lap started just before close.</p>
+
+<h2 id="reveal">When a day closes, its pro ghost and top routes become public</h2>
+<p>A daily's board is live for 24 hours from <code>opens_at</code>. The views make the reveal time-based, with no job needed (migrations <code>20261224000000_leaderboard.sql</code> and <code>20261224010000_pro_ghosts.sql</code>):</p>
+<table class="stack">
+<thead><tr><th>View</th><th>While open</th><th>After 24 h</th></tr></thead>
+<tbody>
+<tr><td><code>pro_board</code></td><td>Pro time only; <code>code</code> is null</td><td>Pro ghost's challenge code (Watch / Code buttons)</td></tr>
+<tr><td><code>routes</code></td><td>Nothing</td><td>Top 20 plans per board</td></tr>
+<tr><td><code>closed_days</code></td><td>Nothing</td><td>The day's track and pro line, so old routes can be watched</td></tr>
+</tbody>
+</table>
+<p>Design choice: showing the Pro time during the day gives a target to chase, and hiding its line until the day closes stops anyone copying the optimum.</p>
+
+<h2 id="random">Random mode is the same generator with a random seed and no leaderboard</h2>
+<p><code>setRandom(sd)</code> (line 700) calls <code>C.dailyTrack(0, undefined, sd)</code> with <code>sd</code> from <code>crypto.getRandomValues</code> (a uint32). The track is named "Random " plus the seed in upper-case base 36 (<code>seedName</code>). The page keeps rolling until a seed returns a track (line 710), though none has returned <code>null</code> in testing. The seed is saved, and challenge codes carry it as <code>rs</code>. Loading a code checks that it is an integer in [0, 2³²) and rebuilds the same circuit (line 1988). Its pro line (medal targets) is a 300-iteration search run once per seed on the device and cached (<code>randomPro</code>, line 711).</p>
+<p>Random tracks never post to the leaderboard (line 2126). The comment at line 697 gives the reason: anyone could reroll the same seed again and again and optimise it offline.</p>
+
+<h2 id="design">Design choices</h2>
+<ul>
+<li><b>Generate, then reject.</b> Rejection sampling keeps the generator simple and makes every rule a plain check. The price is about 21 candidates per track, which costs about 35 ms in Node and is skipped entirely with the hint.</li>
+<li><b>Same handles for everyone.</b> A racing line has exactly one handle per track handle, and the generator decides how many there are and where they go (3–5 points per arc before handles closer than 20 m are merged, plus handles along the straights). Players can't add handles. Design choice: identical handles keep daily times comparable and every placement testable. When a corner turns out badly served by its handles, the fix belongs in the generator, not in letting users add nodes.</li>
+<li><b>Whole-metre handles</b> mean the track that reaches the physics is identical on every device, even though the generator uses <code>DM</code> trigonometry (see <a href="determinism.html">Determinism and scoring</a>).</li>
+<li><b>Any change to <code>dailyCandidate</code>, <code>dailyCheck</code>, <code>findTurns</code> or the spline</b> changes future dailies. Afterwards, rerun <code>tools/daily-lines.js</code> for the stored range (the checksum makes stale lines harmless, but they would all be recomputed on devices), and restore any future server days already in <code>days</code>. <code>publish-days.js</code> doesn't regenerate stored tracks.</li>
+</ul>
+<div class="pager"><a href="sliding.html">← Sliding</a><a href="pro.html">Pro line and medals →</a></div>
+</main>
+</body>
+</html>
