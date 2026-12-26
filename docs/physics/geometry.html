@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Track and line: Racing Line Lab physics</title>
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html" aria-current="page">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
+<main>
+<style>
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:18px 0 6px;font-size:13px}
+.flow div{flex:1 1 120px;background:var(--code);border-radius:8px;padding:8px 10px;border:1px solid var(--rule)}
+.flow b{display:block;font-size:14px}
+.flow span{color:var(--mute)}
+</style>
+<h1>Track and line: every path in the game is the same closed spline, sampled once per metre</h1>
+<p class="lede">Developer notes on the geometry in <code>src/core.js</code>: how tracks and racing lines are defined, how curvature is measured, and how corners, sectors and track limits are derived from them. Line numbers refer to the current <code>main</code>.</p>
+
+<div class="summary">
+<b>In short</b>
+<ul>
+<li>A track is a list of control points (<code>pts</code>, metres, screen coordinates with y down) and a <code>width</code>. The centre line and the player's line both go through <code>sampleClosed</code>: a closed C2 cubic spline with centripetal knots, resampled every ~1 m (<code>DS = 1</code>).</li>
+<li>Curvature comes from the spline's exact derivatives and is capped at <code>|k| ≤ 1</code>. Corners (<code>findTurns</code>) are runs tighter than a 120 m radius. Sector boundaries are the straightest points near ⅓ and ⅔ of the lap.</li>
+<li><code>buildLine</code> projects each line sample onto the centre line. Any sample more than <code>W/2 + KERB</code> (kerb 1.5 m) from it counts as off track, and one off sample (<code>offCount &gt; 0</code>) makes the lap not count.</li>
+<li>The player moves the track's own handles and can't add any: every player on a track has the same handles, so daily times stay comparable. Handle 0 is fixed to the start line and can only slide across it (<code>snapStart</code>).</li>
+</ul>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#tracks">Tracks</a><a href="#spline">Spline</a><a href="#sampling">Sampling</a><a href="#curvature">Curvature</a><a href="#turns">Corners</a><a href="#sectors">Sectors</a><a href="#projection">Projection</a><a href="#line">The player's line</a><a href="#start">Start handle</a><a href="#helpers">Helpers</a><a href="#nodes">Handle placement</a><a href="#ui">In the UI</a>
+</nav>
+
+<h2 id="tracks">A track is a list of handles and a width, all in metres</h2>
+<p>The built-in circuits are in <code>TRACKS</code> (line 85). Each entry has:</p>
+<table class="stack">
+<thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td data-l="Field"><code>pts</code></td><td data-l="Meaning">Control points of the centre line, <code>[x, y]</code> in metres. Screen coordinates: x to the right, y <em>down</em>. <code>pts[0]</code> is the start/finish line.</td></tr>
+<tr><td data-l="Field"><code>width</code></td><td data-l="Meaning">Tarmac width <code>W</code> in metres (13 or 14 on the built-ins; <code>setTrack</code> defaults to 14).</td></tr>
+<tr><td data-l="Field"><code>pro</code></td><td data-l="Meaning">The precomputed Pro line, with the same number of points as <code>pts</code> (see <a href="pro.html">pro.html</a>).</td></tr>
+<tr><td data-l="Field"><code>name</code>, <code>blurb</code></td><td data-l="Meaning">Display text only.</td></tr>
+</tbody>
+</table>
+<p>Measured from the current core:</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Track</th><th class="n">Handles</th><th class="n">W</th><th class="n">Centre length</th><th class="n">Corners</th><th class="n">Sector cuts (fraction of lap)</th></tr></thead>
+<tbody>
+<tr><td class="name">Ardena Circuit</td><td class="n">25</td><td class="n">14</td><td class="n">1800 m</td><td class="n">7</td><td class="n">0.332, 0.663</td></tr>
+<tr><td class="name">Coastline GP</td><td class="n">18</td><td class="n">14</td><td class="n">1373 m</td><td class="n">7</td><td class="n">0.253, 0.690</td></tr>
+<tr><td class="name">Kestrel Street</td><td class="n">26</td><td class="n">13</td><td class="n">1382 m</td><td class="n">9</td><td class="n">0.289, 0.660</td></tr>
+</tbody>
+</table>
+</div>
+<p>Daily tracks have the same shape, <code>{ pts, width }</code>, built by <code>dailyCandidate</code> (line 231) with whole-metre handles. See <a href="daily.html">daily.html</a>. <code>setTrack(id)</code> (line 302) accepts a key of <code>TRACKS</code> or a track object, and from it sets the module's state: <code>TRACK</code>, <code>W</code>, <code>center</code>, <code>api.turns</code>, <code>api.pro</code> and <code>api.sectors</code>. Everything below reads that state, so it applies to the track that is currently set.</p>
+
+<div class="flow" role="img" aria-label="Pipeline: handles, spline, arc-length table, uniform samples, then turns, sectors and line projection">
+<div><b>Handles</b><span>pts or the player's ctrl</span></div>
+<div><b>splineClosed</b><span>periodic cubic, centripetal knots</span></div>
+<div><b>Arc-length table</b><span>~0.2 m steps, Simpson</span></div>
+<div><b>sampleClosed</b><span>n samples, step ≈ DS</span></div>
+<div><b>Derived</b><span>findTurns, sectors, buildLine</span></div>
+</div>
+
+<h2 id="spline">The spline goes through every handle and keeps heading and curvature continuous</h2>
+<p><code>splineClosed(raw)</code> (lines 109–145) fits an interpolating, periodic cubic spline in x and y separately.</p>
+<ol>
+<li><b>Merge near duplicates.</b> A handle closer than <code>MERGE = 0.5</code> m to the previous one is dropped. Trailing handles within 0.5 m of the first are dropped as well (while more than 3 remain). This prevents zero-length spans.</li>
+<li><b>Centripetal knots.</b> Span <code>i</code> runs over parameter <code>t ∈ [0, h[i]]</code>, with
+<pre><code>h[i] = sqrt(max(MERGE, chord[i]))      // chord = straight distance between handles i and i+1</code></pre>
+Using the square root of the chord rather than the chord itself (centripetal parameterisation) keeps the curve close to its handles, with no overshoot loops when handle spacing is uneven. That is the design reason given in the comment at lines 102–105.</li>
+<li><b>Solve for second derivatives.</b> For each coordinate <code>c</code>, the standard C2 continuity conditions form a cyclic system:
+<pre><code>h[i−1]·M[i−1] + 2·(h[i−1] + h[i])·M[i] + h[i]·M[i+1]
+    = 6 · ( (P[i+1] − P[i]) / h[i]  −  (P[i] − P[i−1]) / h[i−1] )     // indices mod m</code></pre>
+The wrap-around terms make this cyclic tridiagonal. The code fills a dense <code>m × (m+1)</code> matrix and runs plain Gaussian elimination with no pivoting, which is safe because the matrix is diagonally dominant. A track has only a few dozen handles, so O(m³) costs nothing.</li>
+<li><b>Evaluate.</b> <code>ev(i, t)</code> returns position, first derivative and second derivative on span <code>i</code> (six numbers: <code>x, y, x', y', x'', y''</code>), with <code>u = h − t</code>:
+<pre><code>r(t)   = M_i·u³/(6h) + M_j·t³/(6h) + A·u + B·t,   A = P_i/h − M_i·h/6,  B = P_j/h − M_j·h/6
+r'(t)  = −M_i·u²/(2h) + M_j·t²/(2h) − A + B
+r''(t) =  M_i·u/h + M_j·t/h</code></pre></li>
+</ol>
+<p>The spline is C2: position, heading and curvature are all continuous through every handle. A line you draw therefore has no kinks or curvature spikes at the handles, and the corner speeds the physics computes never jump at a handle. Tests: "curvature is continuous along the line: no spikes or jumps at handles" and "stacked or near-stacked handles do not put a kink in the line" (<code>tests/geometry.test.js</code>).</p>
+
+<h2 id="sampling">The spline is resampled at equal arc-length steps of about 1 m</h2>
+<p>Every consumer (physics, drawing, projection) works on samples, not on the spline. <code>sampleClosed(pts, ds)</code> (lines 146–177) builds them in two passes:</p>
+<ol>
+<li><b>Arc-length table.</b> Each span is cut into <code>max(8, ceil(chord / 0.2))</code> parameter steps, roughly 0.2 m each. The length of each step is integrated with Simpson's rule on the speed <code>|r'(t)|</code>:
+<pre><code>Δs = Δt · (|r'(t0)| + 4·|r'(tmid)| + |r'(t1)|) / 6</code></pre>
+The running sum gives the cumulative length <code>cs</code>, and its last value is <code>L</code>.</li>
+<li><b>Uniform resampling.</b>
+<pre><code>n    = max(8, floor(L / ds))
+step = L / n                 // the returned ds: a little over DS, e.g. 1.0001 on Ardena</code></pre>
+For each <code>s = i·step</code>, the fine step containing it is found, <code>t</code> is linearly interpolated inside that step, and the spline is evaluated there exactly.</li>
+</ol>
+<p>The result is <code>{ x, y, k, tx, ty, n, L, ds }</code>: <code>Float64Array</code>s of position, signed curvature and unit tangent, plus the sample count, total length and actual step. Sample <code>i</code> sits at distance <code>s = i·ds</code>, and sample 0 is handle 0 exactly. Every caller passes <code>DS = 1</code> (line 8). The test "the lap time does not depend on the sample spacing" checks that a finer spacing gives the same answer.</p>
+<p class="note">Because <code>step = L/n</code> rather than exactly <code>DS</code>, always use the returned <code>ds</code> (or <code>ln.ds</code>) to turn indices into metres, never the constant.</p>
+
+<h2 id="curvature">Curvature is read from the spline's derivatives, signed and capped at a 1 m radius</h2>
+<p>At each sample (line 172):</p>
+<pre><code>k = (x'·y'' − y'·x'') / (x'² + y'²)^(3/2)
+k = clamp(k, −K_MAX, K_MAX)          // K_MAX = 1  →  tightest radius 1 m
+tx, ty = (x', y') / |r'|</code></pre>
+<p>There is no averaging and no finite differencing, so a corner's real tightness reaches the physics regardless of sample spacing. Test: "the curvature the physics uses is the real curvature of the drawn line". Handles on a circle give back that circle's radius within 3%, even with only 12 handles for R = 10 m ("handles on a circle give that circle").</p>
+<p>The cap is a deliberate penalty. A line that folds back on itself has a near-zero radius, and it is meant to be driven at walking pace rather than seen as a gentle bend (test "a line that folds back on itself is seen as a near-zero radius"). At a degenerate point where <code>|r'| ≈ 0</code>, the tangent is copied from the previous sample and <code>k</code> is set to <code>K_MAX</code>.</p>
+<h3>Sign convention</h3>
+<p>The normal used everywhere is <code>(−ty, tx)</code>, and positive <code>k</code> turns toward that normal. The code comments call this "left" (line 194), which holds in a y-up frame. Because the game's y axis points down, on screen a positive <code>lat</code> is the driver's <em>right</em>, and <code>k &gt; 0</code> is a clockwise (right-hand) turn. Ardena runs anticlockwise on screen, and most of its corners have <code>sign = −1</code>. The physics only uses relative signs (for example, sliding drifts toward <code>−sign(keff)</code>, the outside), so the convention is consistent. Keep it in mind when you draw labels.</p>
+
+<h2 id="turns">A corner is a run of centre-line samples tighter than a 120 m radius</h2>
+<p><code>findTurns(c)</code> (lines 200–224) runs on the centre line when the track is set and produces <code>api.turns</code>:</p>
+<ol>
+<li><b>Start on a straight.</b> The scan begins at the first sample with <code>|k| ≤ 1/120</code>, so a corner that spans the start line isn't split in two.</li>
+<li><b>Find runs.</b> Going once around the lap, each contiguous run with <code>|k| &gt; 1/120</code> is one candidate corner. It is recorded at its peak: index <code>i</code> of the largest <code>|k|</code>, radius <code>r = 1/|k|max</code>, and the <code>sign</code> of <code>k</code> there.</li>
+<li><b>Merge wobbles.</b> If a run's peak is within 60 samples (~60 m) of the previous corner's peak and turns the same way, it joins that corner, keeping whichever peak is tighter. A double-apex corner is therefore one turn, while an S-bend (opposite signs) is two.</li>
+<li><b>Merge across the line.</b> With more than two corners, if the first and last peaks are under 70 samples apart and turn the same way, they are merged. The tighter peak is kept and the first entry is removed. This catches a gentle kink just after the line that belongs to the last corner.</li>
+<li><b>Number.</b> Corners are sorted by index and numbered from 1 starting at the start line, with <code>s = i·ds</code> added. Each entry is <code>{ i, r, sign, n, s }</code>.</li>
+</ol>
+<p>The 120 m threshold is a design choice: anything gentler is flat out or close to it for most cars (see <a href="limits.html">limits.html</a>), so it doesn't deserve a number. The same function also drives the daily generator's acceptance test: <code>dailyCheck</code> (line 283) requires 6–12 corners, at least two of them with <code>r &lt; 38</code> m.</p>
+
+<h2 id="sectors">Sector boundaries are the straightest points near a third and two thirds of the lap</h2>
+<p>In <code>setTrack</code> (lines 312–313), for <code>j = 1, 2</code>:</p>
+<pre><code>a = round(n · j/3)             // nominal boundary
+w = round(n · 0.08)            // search ±8% of the lap
+boundary = argmin over o ∈ [−w, w] of  |k[a+o]| + |o| · 2e-6</code></pre>
+<p>The tiny <code>|o|·2e-6</code> term breaks ties toward the nominal third, so a long straight puts the cut near its ⅓ point and not at an arbitrary end. Placing a boundary on a straight means a split time isn't decided mid-corner, where lines differ the most. The result can sit at the edge of the window. On Coastline GP the first cut is at 0.253 of the lap because the straightest nearby point is that far back. The test "every track has two sector boundaries in order, near the thirds of the lap" allows 0.24–0.42 and 0.58–0.76.</p>
+<p>Boundaries are centre-line indices. A racing line can sit anywhere across the track, so <code>sectorS(ln)</code> (line 317) finds, for each boundary, the line sample whose <code>ci</code> (matched centre index, see below) is closest to it with lap wrap-around, and returns that sample's distance along the line. <code>simulate</code> takes these distances as <code>opt.splits</code>.</p>
+
+<h2 id="projection">Projection onto the centre line is a nearest-sample search, local when there is a hint</h2>
+<p><code>trackDist(px, py, hint)</code> (lines 184–193) returns the nearest centre-line sample <code>i</code> and the distance <code>d</code> to it:</p>
+<ul>
+<li><code>hint &lt; 0</code>: a full scan over all <code>n</code> samples.</li>
+<li>Otherwise only samples <code>hint − 60 … hint + 60</code> (mod <code>n</code>), about ±60 m.</li>
+</ul>
+<p><code>lateral(px, py, hint)</code> (line 195) adds the signed offset across the track, a dot product with the normal at that sample:</p>
+<pre><code>lat = (px − x[i])·(−ty[i]) + (py − y[i])·tx[i]</code></pre>
+<p>The local window matters for speed (each sample costs 121 checks, not ~1800) and for correctness. Where two parts of a track pass close to each other, a full scan could jump to the wrong one, but a hinted search stays on the stretch the point is actually following. The daily generator also rejects tracks whose parts 150 m apart along the lap come within 55 m of each other (line 281), which keeps the hint window unambiguous. Callers carry the hint forward: <code>buildLine</code> from the previous sample, and <code>stepCar</code> from the car's last <code>c.hint</code> (line 417).</p>
+<p class="ref">The distance is to the nearest sample point, not the exact perpendicular foot, so along-track error is at most about <code>ds/2</code> (0.5 m). Near the edge of the track that changes <code>d</code> by only a few centimetres.</p>
+
+<h2 id="line">The player's line is a spline through their handles, checked sample by sample against the track edge</h2>
+<p><code>buildLine(ctrl)</code> (lines 336–347) is <code>sampleClosed(ctrl, DS)</code> plus four per-sample arrays:</p>
+<table class="stack">
+<thead><tr><th>Array</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td data-l="Array"><code>ci</code></td><td data-l="Type">Int32</td><td data-l="Meaning">Matched centre-line index</td></tr>
+<tr><td data-l="Array"><code>cd</code></td><td data-l="Type">Float64</td><td data-l="Meaning">Distance to the centre line, m</td></tr>
+<tr><td data-l="Array"><code>lat</code></td><td data-l="Type">Float64</td><td data-l="Meaning">Signed offset across the track, m</td></tr>
+<tr><td data-l="Array"><code>off</code></td><td data-l="Type">Uint8</td><td data-l="Meaning">1 if past the kerb</td></tr>
+</tbody>
+</table>
+<pre><code>off[i] = cd[i] &gt; W/2 + KERB          // KERB = 1.5 m (line 7)
+offCount = number of off samples   // ≈ metres off track</code></pre>
+<p>The first sample does a full scan, and every later one uses the previous sample's index as its hint.</p>
+
+<div class="bar" role="img" aria-label="Cross-section of a 14 m track: grass beyond 8.5 m from the centre, kerb from 7 to 8.5 m, tarmac within 7 m">
+<div style="flex:2.5;background:var(--grn)"></div>
+<div style="flex:1.5;background:var(--red);color:#fff">kerb</div>
+<div style="flex:14;background:#9aa3ad">tarmac (W = 14)</div>
+<div style="flex:1.5;background:var(--red);color:#fff">kerb</div>
+<div style="flex:2.5;background:var(--grn)"></div>
+</div>
+<div class="axis" aria-hidden="true">
+<span style="left:11.36%">−8.5</span><span style="left:18.18%">−7</span><span style="left:50%">0</span><span style="left:81.82%">+7</span><span style="left:88.64%">+8.5</span>
+</div>
+<div class="bar" style="height:22px;margin-top:6px" role="img" aria-label="The start handle and the optimiser's limit: within 6 m of the centre">
+<div style="flex:5"></div>
+<div style="flex:12;background:var(--yel)">W/2 − 1</div>
+<div style="flex:5"></div>
+</div>
+<p class="ref">Metres from the centre line, W = 14. Top: the line counts as on track out to ±8.5 m (<code>W/2 + KERB</code>). The car grips as on tarmac out to the same distance (<code>stepCar</code>, line 418) and has grass grip beyond it. Bottom: the start handle's travel and the Pro optimiser's soft limit, ±6 m (<code>W/2 − 1</code>).</p>
+
+<p>The line, not the car, is what gets checked for track limits. <code>simulate</code> returns <code>limits: ln.offCount &gt; 0</code> (line 497), and a lap with <code>limits</code> set doesn't count for medals or the leaderboard. A car that only slides wide onto the grass is not flagged, because the lost grip already costs it time (see <a href="sliding.html#grass">sliding.html</a>). The UI shows the length off track as <code>offCount · ds</code> metres and marks those samples on the map.</p>
+<p class="note">There are three different widths: <code>W/2 + KERB</code> for track limits and grass grip, <code>W/2 − 1</code> for the start handle, and the optimiser's penalty at <code>W/2 − 1</code> (line 662). The optimiser's stricter limit gives the Pro line some margin. The daily test still allows a Pro line up to 3 m off (<code>tests/daily.test.js</code>).</p>
+
+<h2 id="start">Handle 0 is pinned to the start line and slides only across it</h2>
+<p>Sample 0 of every line is handle 0, and the lap is timed from it, so handle 0 must lie on the start line. <code>snapStart(p)</code> (lines 324–328) projects any point onto the normal at centre sample 0 and clamps it:</p>
+<pre><code>lat = clamp((p − c[0]) · n0, −(W/2 − 1), +(W/2 − 1))      // n0 = (−ty[0], tx[0])
+return c[0] + n0 · lat</code></pre>
+<p>It is applied while dragging handle 0, when a saved or shared plan is loaded (<code>snapAll</code> in <code>src/app.html</code>), to a daily or random track's Pro line the first time it is shown, and at every step of <code>optimizeLine</code>.</p>
+
+<h2 id="helpers">Smaller helpers</h2>
+<table class="stack">
+<thead><tr><th>Function</th><th>What it does</th><th>Used by</th></tr></thead>
+<tbody>
+<tr><td data-l="Function"><code>defaultCtrl()</code> (321)</td><td data-l="What it does">A copy of the track's own handles: the starting line is the centre line.</td><td data-l="Used by">New plans, reset</td></tr>
+<tr><td data-l="Function"><code>okPts(a, n)</code> (715)</td><td data-l="What it does">True if <code>a</code> is exactly <code>n</code> pairs of finite numbers.</td><td data-l="Used by"><code>decodePlan</code>, loading saved plans (the count must match the track's <code>pts.length</code>)</td></tr>
+<tr><td data-l="Function"><code>nearestOnLine(ln, px, py)</code> (653)</td><td data-l="What it does">Full scan for the nearest line sample, returning <code>{ i, d, s = i·ds }</code>.</td><td data-l="Used by">Mouse hover probe, tapping to add markers, measuring the ghost's and the replay's progress along your line</td></tr>
+<tr><td data-l="Function"><code>turnAt(s, L)</code> (329)</td><td data-l="What it does">The numbered corner whose <code>s</code> is nearest (with lap wrap) to a centre-line distance, or <code>null</code> if none is within 120 m. The <code>L</code> argument is unused.</td><td data-l="Used by">Race events ("passed at T4")</td></tr>
+</tbody>
+</table>
+
+<h2 id="nodes">Handle placement is fixed per track and the same for everyone</h2>
+<p>The player can't add, remove or reorder handles. A plan is the track's handles moved (<code>okPts</code> enforces the count), and the Pro line is stored as one offset per track handle (<code>dailyEncode</code>, see <a href="pro.html">pro.html</a>). How finely a corner can be shaped therefore depends on how many handles the track puts there.</p>
+<p>On the built-in tracks the handles were placed by hand. On dailies they come from the generator (lines 248–267). Each rounded corner arc gets <code>segs + 1</code> points with <code>segs = max(2, ceil(phi / 0.9))</code> (<code>phi</code> is the corner's turning angle). Long straights get a point about every 100 m. Then any handle within 20 m of the previously kept one is dropped. The net effect is adaptive: a small or gentle corner keeps one handle, a typical corner two, and a long, sweeping one three. Measured over dailies #1–60 (454 corners), 89% have 1–3 handles inside their tighter-than-120 m part. Most of the rest have a handle just outside that part, and 7 corners have 4.</p>
+<p>Design choice (Dec 2026): adaptive placement stays, and user-added handles were rejected. If every player has the same handles, daily times compare like for like, a faster time comes from a better line and not from a finer control net, and every placement can be tested, Pro line included. If a generated corner turns out badly handled, the fix belongs in the generator, not in letting players add handles.</p>
+
+<h2 id="ui">In the UI: drag handles, the line is rebuilt, the map is redrawn</h2>
+<ul>
+<li>Handles 1…m−1 are white dots. Dragging one sets it to the pointer, clamped to the map bounds, which are the centre line's bounding box plus <code>W + 14</code> m (<code>bounds()</code> in <code>src/app.html</code>). Handle 0 is a yellow pill on a dashed segment of ±(W/2 − 1), and dragging it calls <code>snapStart</code>. On touch screens a handle must be tapped once before it can be dragged.</li>
+<li>Every change runs <code>recompute()</code>: the plan is canonicalised (<code>canonPlan</code>: handles rounded as in its challenge code, see <a href="determinism.html">determinism.html</a>), the line is rebuilt with <code>C.buildLine</code>, and the ideal lap and the simulation run again. If <code>offCount &gt; 0</code>, a warning gives the metres off track.</li>
+<li>Markers (brake, throttle and pass points) live on the line as a fraction <code>u</code> of <code>ln.L</code>. Dragging one uses a windowed version of <code>nearestOnLine</code> (<code>slideOnLine</code>, ±60 m), so it follows the line and can't jump to a nearby part of the track.</li>
+<li>Corner labels <code>T1…</code> are drawn W/2 + 13 m to the outside of each corner's peak (<code>−sign · normal</code>). Sector ticks and labels <code>S2</code> and <code>S3</code> are drawn across the track at <code>api.sectors</code>.</li>
+</ul>
+<p>Next: how curvature becomes a speed limit, in <a href="limits.html">limits.html</a>.</p>
+<div class="pager"><a href="index.html">← Overview</a><a href="limits.html">Grip and speed →</a></div>
+</main>
+</body>
+</html>

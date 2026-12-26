@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview: Racing Line Lab physics</title>
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html" aria-current="page">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
+<main>
+<h1>How the Racing Line Lab simulation works, and why it is built this way</h1>
+<p class="lede">Developer documentation for the game's physics and its design choices. Each page explains one part of <code>src/core.js</code> and the code around it, with the real formulas and constants. Line numbers refer to <code>main</code> at the time of writing.</p>
+
+<div class="summary">
+<b>In short</b>
+<ul>
+<li>The player doesn't drive. They <b>plan</b> a lap: a racing line through fixed handles, plus brake and throttle markers along it. The core then drives that plan in fixed time steps.</li>
+<li>Grip is one budget shared by braking, accelerating and turning. It grows with speed through downforce. Asking for more than exists makes the car slide or spin.</li>
+<li>Everything is deterministic: the same plan gives the same time to the millisecond in every browser and on the server. The leaderboard server re-drives every posted lap with the same core file instead of trusting the time it is sent.</li>
+<li>A new daily circuit is generated every midnight (US Eastern) from a secret seed. The Pro ghost's plan stays hidden until the day closes.</li>
+</ul>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#pipeline">From plan to lap time</a><a href="#pages">The pages</a><a href="#choices">Design choices</a><a href="#code">Where the code lives</a><a href="#reading">Reading these pages</a>
+</nav>
+
+<h2 id="pipeline">A lap goes through five stages, from the track to a checked time</h2>
+<div class="flow">
+<div><b>1. Track</b><span>Control points become a smooth closed centre line with curvature and corners.</span><a href="geometry.html">Track and line</a></div>
+<div><b>2. Line</b><span>The player's handles become their racing line, checked against the track edges.</span><a href="geometry.html">Track and line</a></div>
+<div><b>3. Limits</b><span>Curvature, grip and the car set how fast each point of the line can be taken.</span><a href="limits.html">Grip and speed</a></div>
+<div><b>4. Drive</b><span>The car follows the plan's markers step by step, sliding or spinning if it asks for too much.</span><a href="car.html">Car simulation</a></div>
+<div><b>5. Score</b><span>The result is the official time. The server re-drives it to accept it onto a leaderboard.</span><a href="determinism.html">Determinism and scoring</a></div>
+</div>
+
+<h2 id="pages">Eight pages, one per part of the simulation</h2>
+<table class="stack">
+<thead><tr><th>Page</th><th>What it covers</th></tr></thead>
+<tbody>
+<tr><td><a href="geometry.html">Track and line</a></td><td>Track data, splines and sampling, curvature, corner detection, sectors, projecting onto the centre line, the player's line and track limits, and why every player gets the same handles.</td></tr>
+<tr><td><a href="limits.html">Grip and speed</a></td><td>The three cars and downforce settings, the friction circle, corner speed limits, power and drag, top speed, and the ideal speed profile behind the grey line on the speed trace.</td></tr>
+<tr><td><a href="car.html">Car simulation</a></td><td>The time-stepped drive: car state, the driver's states, how markers become events, integration, results and splits, and the hidden race mode.</td></tr>
+<tr><td><a href="sliding.html">Sliding</a></td><td>What happens over the limit: the overload ratio and its bands, slides, spins, grass, the speed-trace colours, and why the proportional slide penalty was added.</td></tr>
+<tr><td><a href="daily.html">Daily generator</a></td><td>The seeded circuit generator, its validity checks, encoding, the server's secret-seed daily, publishing, and the Random track mode.</td></tr>
+<tr><td><a href="pro.html">Pro line and medals</a></td><td>The line optimiser, the Pro ghost and its markers, how medal times are set, when the Pro ghost is revealed, and known limits of the Pro reference.</td></tr>
+<tr><td><a href="determinism.html">Determinism and scoring</a></td><td>The fixed time step and deterministic maths, plan encoding and challenge codes, the core hash, the server's lap check, and the tests that keep all of it exact.</td></tr>
+</tbody>
+</table>
+
+<h2 id="choices">The design choices that shape everything else</h2>
+<table class="stack">
+<thead><tr><th>Choice</th><th>Why</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Plan a lap, don't drive it</td><td>A plan is small, reproducible and shareable as a code, and it rewards thinking about lines and braking points rather than reflexes.</td><td><a href="car.html">Car simulation</a></td></tr>
+<tr><td>Same handles for everyone</td><td>Corners get 1 to 3 handles placed by the generator, and players can't add more. Daily times stay comparable, and every placement can be tested. Bad corners are fixed in the generator instead.</td><td><a href="geometry.html">Track and line</a></td></tr>
+<tr><td>One grip budget</td><td>Braking, accelerating and turning share the tyres, so trail-braking and corner exits behave like the real thing.</td><td><a href="limits.html">Grip and speed</a></td></tr>
+<tr><td>Track limits come from the plan</td><td>If the planned line leaves the track the lap doesn't count. Sliding onto the grass during a lap is allowed, because the grass already costs time.</td><td><a href="sliding.html">Sliding</a></td></tr>
+<tr><td>Over-driving costs in proportion</td><td>A slide's speed loss grows with how far over the limit the car is, so throwing the car in can't beat a clean lap.</td><td><a href="sliding.html">Sliding</a></td></tr>
+<tr><td>Medals from physics, not by hand</td><td>Medal times come from the ideal lap on the Pro line for each track and car (best downforce setting), so every track, including each new daily, gets fair medals automatically.</td><td><a href="pro.html">Pro line and medals</a></td></tr>
+<tr><td>Deterministic core, re-scored by the server</td><td>Client times can't be trusted. The server re-drives the plan with a byte-identical core, checked by its hash, so faked times are rejected.</td><td><a href="determinism.html">Determinism and scoring</a></td></tr>
+<tr><td>Secret-seed dailies, Pro revealed after close</td><td>Nobody can generate or solve tomorrow's circuit in advance, and the Pro ghost's plan isn't handed out while the day is still open.</td><td><a href="daily.html">Daily generator</a></td></tr>
+<tr><td>Race mode hidden, not deleted</td><td>Racing AI drivers is in the code but hidden in the interface while the time trial is the focus.</td><td><a href="car.html">Car simulation</a></td></tr>
+</tbody>
+</table>
+
+<h2 id="code">Where the code lives</h2>
+<table class="stack">
+<thead><tr><th>File</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td><code>src/core.js</code></td><td>The physics core: tracks, line geometry, grip, the car simulation, the daily generator, the optimiser and plan encoding. Pure and deterministic; runs in the browser, in Node (tests and tools) and in Deno (the server).</td></tr>
+<tr><td><code>src/app.html</code></td><td>The game page: drawing, editing, the speed trace, medals, challenge codes and the leaderboard client.</td></tr>
+<tr><td><code>src/daily-pro.js</code></td><td>Pro lines for the built-in dailies, shipped with the page.</td></tr>
+<tr><td><code>scripts/build.js</code></td><td>Builds <code>dist/index.html</code>: inlines the core, injects the core hash and leaderboard settings, writes security headers.</td></tr>
+<tr><td><code>scripts/build-functions.js</code></td><td>Copies the core into the server's Edge Functions so they score laps with the same file.</td></tr>
+<tr><td><code>supabase/</code></td><td>The leaderboard backend: database schema and the <code>submit</code> function that re-drives laps.</td></tr>
+<tr><td><code>tools/</code></td><td>Daily seeding and publishing, Pro ghost generation, and the link-preview image.</td></tr>
+<tr><td><code>tests/</code>, <code>e2e/</code></td><td>Unit tests of the physics and build, and browser tests including cross-browser determinism.</td></tr>
+</tbody>
+</table>
+
+<h2 id="reading">Reading these pages</h2>
+<p>GitHub shows HTML files as source, so open the pages locally: clone the repo and open <code>docs/physics/index.html</code> in a browser. They need no server or internet connection; they use the game's own fonts from <code>src/fonts</code>.</p>
+<div class="note">These pages describe the code; the code is the source of truth. When a change to <code>src/core.js</code> alters a formula or constant described here, update the page in the same pull request.</div>
+<div class="pager"><span></span><a href="geometry.html">Track and line →</a></div>
+</main>
+</body>
+</html>

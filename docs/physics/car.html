@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car simulation: Racing Line Lab physics</title>
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html" aria-current="page">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
+<main>
+<style>
+.fsm{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0 6px}
+.fsm div{border:1px solid var(--rule);border-left:6px solid var(--c);border-radius:8px;padding:10px 12px;font-size:14px;background:var(--code)}
+.fsm b{display:block;font-size:15px}
+.fsm small{display:block;color:var(--mute);margin-top:4px;font-size:13px;line-height:1.45}
+.flow{counter-reset:f;list-style:none;padding:0;margin:14px 0}
+.flow li{counter-increment:f;position:relative;padding:6px 0 6px 38px;border-bottom:1px solid var(--rule);max-width:none}
+.flow li::before{content:counter(f);position:absolute;left:0;top:7px;width:24px;height:24px;border-radius:50%;background:var(--slab);color:var(--slabInk);font-size:13px;font-weight:700;text-align:center;line-height:24px}
+</style>
+<h1>The car simulation: a plan of markers, driven one 1/120 s step at a time</h1>
+<p class="lede">Developer notes on how <code>src/core.js</code> turns a racing line plus a list of corner and throttle markers into a lap: the car state, the per-step physics in <code>stepCar</code>, the driver states, and the result object the game and the leaderboard read. Line numbers refer to the current <code>main</code>.</p>
+
+<div class="summary">
+<b>In short</b>
+<ul>
+<li>The player never drives live. A plan is a line plus markers at fixed fractions of the lap. <code>expand()</code> turns those into brake and throttle events, and <code>simulate()</code> drives them with a fixed step <code>DT = 1/120</code> s.</li>
+<li>Each <code>stepCar</code> places the car on the line with a sideways offset <code>d</code>, works out the curvature it is really driving (<code>keff = k/(1 − k·d)</code>), checks grass, then runs one of three branches: spinning, sliding (see <a href="sliding.html">Sliding</a>) or normal driving.</li>
+<li>Normal driving follows a small state machine: 0 throttle, 1 braking, 2 holding a target speed. States 3 (sliding) and 4 (spin) override it. All longitudinal force is clipped to the grip left over after cornering.</li>
+<li>Only corner markers use the brakes. A throttle marker limits power (and adds some engine braking) until the next event.</li>
+<li><code>scorePlan()</code> wraps the same <code>buildLine → expand → simulate</code> path and is the official result. Race mode (<code>race()</code>, AI drivers) still lives in the core but is hidden in the UI.</li>
+</ul>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#why">Why markers</a><a href="#plan">Plan markers</a><a href="#car">Car state</a><a href="#step">One step</a><a href="#states">Driver states</a><a href="#long">Throttle and brakes</a><a href="#lateral">Offset and drift</a><a href="#integrate">Integration</a><a href="#simulate">simulate()</a><a href="#score">scorePlan()</a><a href="#race">Race mode</a>
+</nav>
+
+<h2 id="why">Plans are markers along the line, so a lap is a pure function of its plan</h2>
+<p>Design choice: the game is a planning puzzle, not a driving game. The player shapes a line and drops markers on it; the car then drives itself. Because nothing depends on the frame rate, input timing or the device:</p>
+<ul>
+<li>the same plan gives the same lap time everywhere (together with the deterministic maths, see <a href="determinism.html">Determinism and scoring</a>),</li>
+<li>a plan is small enough to share as a challenge code (<code>encodePlan</code>, line 744), and a friend's ghost is just their plan simulated again,</li>
+<li>the leaderboard server can re-score every submitted lap from its plan instead of trusting a reported time.</li>
+</ul>
+<p>The editor uses the same simulation for its live feedback: <code>recompute()</code> in <code>src/app.html</code> (line 796) runs <code>simulate</code> on every edit to draw the speed trace and the corner messages.</p>
+
+<h2 id="plan">Three marker types; expand() turns them into brake and throttle events</h2>
+<p>A plan's markers are stored by their position as a fraction of the lap, <code>u</code> (0–1), so they stay in place when the line's length changes. <code>cleanMarks</code> (line 716) keeps only well-formed markers and clamps every field:</p>
+<table class="stack">
+<thead><tr><th>Type</th><th>Fields</th><th>Clamp (default)</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>corner</code></td><td><code>v</code>, <code>len</code></td><td>v 20–300 km/h (80); len 0–250 m (40)</td><td>Brake from <code>u</code> down to <code>v</code>, hold <code>v</code> until <code>len</code> metres after the brake point, then full throttle</td></tr>
+<tr><td><code>thr</code></td><td><code>val</code></td><td>10–100 % (60)</td><td>Partial throttle from <code>u</code> until the next event</td></tr>
+<tr><td><code>pass</code></td><td><code>side</code>, <code>late</code>, <code>gap</code></td><td>late 0–30 m; gap 10–50 m (30)</td><td>Races only: attack the car ahead (see <a href="#race">race mode</a>)</td></tr>
+</tbody>
+</table>
+<p><code>decodePlan</code> (line 752) also caps a plan at 80 markers, and the code form rounds <code>u</code> to 5 decimals and values to whole numbers. <code>expand(marks, L)</code> (line 724) turns the time-trial markers into events at line distance <code>s = u·L</code>:</p>
+<pre><code>corner → { s,                        type: 'brake',    val: v   }
+         { s: min(L − 0.01, s + len), type: 'throttle', val: 100 }
+thr    → { s,                        type: 'throttle', val: val }
+pass   → (nothing; passesOf() collects them for race())</code></pre>
+<p><code>applyEvent</code> (line 471) is the only thing an event does to the car:</p>
+<pre><code>brake    : st = 1; target = val / 3.6        // km/h → m/s
+throttle : st = 0; thr    = val / 100</code></pre>
+<p>So the hold length <code>len</code> is measured from the brake point, not from where the car reaches its target. The release event is clamped to just before the line so it is always applied in the lap. A corner with <code>len = 0</code> puts both events at the same <code>s</code>; the sort in <code>simulate</code> is stable, the throttle event comes second, and that corner does nothing.</p>
+<div class="note">Only corner markers can brake. A throttle marker at 10% still gives some deceleration through engine braking (below), but never the brakes. The game's help text says the same ("Only corner markers use the brakes", <code>src/app.html</code> line 591). Design choice: one marker type owns braking, so a corner is always one marker the editor can analyse and fix ("Find brake point", <code>findBrakePoint</code>, line 879, moves the brake point back 5 m at a time and lengthens <code>len</code> by the same amount, so the release point stays where it was).</div>
+
+<h2 id="car">The car is one plain object; newCar sets every field</h2>
+<p><code>newCar(ln, s0, d0)</code> (line 408) returns the full state. Time trials start it at <code>s = 0</code>, <code>d = 0</code>, <code>v = 0</code> (a standing start, unless <code>opt.startV</code> is given, which only tests use).</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Field</th><th>Start</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td class="name"><code>ln</code></td><td>line</td><td>The sampled racing line the car follows (<code>buildLine</code>, see <a href="geometry.html">Track and line</a>)</td></tr>
+<tr><td class="name"><code>s</code>, <code>v</code></td><td>s0, 0</td><td>Distance along the line (m) and speed (m/s)</td></tr>
+<tr><td class="name"><code>d</code>, <code>vd</code></td><td>d0, 0</td><td>Sideways offset from the line (+ = left of travel) and its rate (m/s)</td></tr>
+<tr><td class="name"><code>st</code>, <code>thr</code>, <code>target</code></td><td>0, 1, 0</td><td>Driver state 0–2, throttle fraction, target speed for states 1–2</td></tr>
+<tr><td class="name"><code>spin</code>, <code>spinYaw</code>, <code>sliding</code></td><td>0, 0, false</td><td>Spin time left (s), drawn spin rotation, in a slide this step</td></tr>
+<tr><td class="name"><code>slides</code>, <code>spins</code>, <code>slideT</code>, <code>grassT</code></td><td>0</td><td>Counters and accumulated time sliding (spins included) and on grass</td></tr>
+<tr><td class="name"><code>slideAt</code>, <code>spinAt</code></td><td>[]</td><td>Lap distance where each slide and spin started</td></tr>
+<tr><td class="name"><code>lastUse</code></td><td>0</td><td>Grip usage of the last step (feeds the trace colours)</td></tr>
+<tr><td class="name"><code>px</code>, <code>py</code>, <code>h</code>, <code>k</code>, <code>i</code>, <code>off</code></td><td>0</td><td>Outputs of the last step: position, drawn heading, effective curvature, sample index, on grass</td></tr>
+<tr><td class="name"><code>hint</code></td><td>−1</td><td>Last nearest centreline sample, so <code>trackDist</code> only searches ±60 samples around it</td></tr>
+<tr><td class="name"><code>dTarget</code>, <code>latRate</code>, <code>contact</code></td><td>null, 2.5, 0</td><td>Race-only: a deliberate sideways move and its speed (m/s); <code>contact</code> is initialised but never read</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref"><code>race()</code> adds more fields with <code>Object.assign</code> (line 514): name, grip scale <code>gs</code>, centreline progress <code>cp</code>, lap counters, <code>passMode</code> and so on. The proportional gain <code>kp</code> is not in <code>newCar</code>; <code>stepCar</code> reads <code>c.kp || 3</code>.</p>
+
+<h2 id="step">Every step runs the same fixed sequence</h2>
+<p><code>stepCar(c, mods)</code> (lines 413–469). <code>mods</code> is <code>null</code> in a time trial; races pass grip, drag and speed caps.</p>
+<ol class="flow">
+<li><b>Where am I?</b> <code>onLine(ln, s, d)</code> (line 399) interpolates position, unit tangent and curvature <code>k</code> between the 1 m samples, then moves the point <code>d</code> metres along the normal. No snapping to samples (test "car position is continuous").</li>
+<li><b>What am I really turning?</b> <code>denom = max(0.35, 1 − k·d)</code>, <code>keff = k / denom</code> (line 415). Offset to the inside of a bend tightens the radius, to the outside opens it.</li>
+<li><b>Am I on grass?</b> <code>trackDist</code> from the car's actual point to the centreline; off when it exceeds <code>W/2 + KERB</code> (line 418).</li>
+<li><b>How much grip?</b> <code>g = gripOf(off, v) · mods.grip</code>, lateral demand <code>lat = v²·keff</code>, overload <code>ov = |lat| / g</code> (line 420). The grip model is on <a href="limits.html">Grip and speed</a>.</li>
+<li><b>Branch:</b> spinning if <code>spin &gt; 0</code>; else sliding if <code>ov &gt; 1 + SLIP_OK</code>; else normal driving. Each branch sets <code>aLong</code> (tyre force along the path) and <code>use</code>.</li>
+<li><b>Move sideways</b> by <code>vd·DT</code>, clamp <code>d</code> to ±14 m and stop short of a tight bend's centre (lines 458–459).</li>
+<li><b>Integrate</b> speed with drag and grass decel, then advance <code>s</code> (lines 460–467).</li>
+</ol>
+<h3>The three branches</h3>
+<table class="stack">
+<thead><tr><th>Branch</th><th>When</th><th>Longitudinal accel</th><th>Lines</th></tr></thead>
+<tbody>
+<tr><td>Spin</td><td><code>spin &gt; 0</code></td><td><code>−1.4·g</code>, <code>use = 1.5</code>, drift decays as <code>exp(−3·DT)</code></td><td>422–425</td></tr>
+<tr><td>Slide</td><td><code>ov &gt; 1.03</code></td><td><code>−min(1,(ov−1)/0.25)·0.45·g − 8·ex</code>; drifts wide; markers ignored; spin if <code>ov &gt; 1.7</code> on tarmac</td><td>426–436</td></tr>
+<tr><td>Normal</td><td>otherwise</td><td>Driver command clipped to <code>±avail</code>, minus a small scrub when <code>1 &lt; ov ≤ 1.03</code></td><td>437–457</td></tr>
+</tbody>
+</table>
+<p>Sliding and spinning are covered in depth on <a href="sliding.html">Sliding</a>. The rest of this page is about the normal branch and what surrounds it.</p>
+
+<h2 id="states">Five driver states; the plan sets three, the physics forces two</h2>
+<p><code>stateOf(c)</code> (line 470) is what the trace, HUD and editor read:</p>
+<pre><code>stateOf(c) = c.spin &gt; 0 ? 4 : c.sliding ? 3 : c.st</code></pre>
+<div class="fsm" role="img" aria-label="Driver states: 0 throttle, 1 braking, 2 holding are set by markers; 3 sliding and 4 spin override them">
+<div style="--c:var(--grn)"><b>0 · Throttle</b><small>Set by a throttle event (incl. the end of a corner hold). Drive × <code>thr</code>.</small></div>
+<div style="--c:var(--red)"><b>1 · Braking</b><small>Set by a brake event. Full brakes until <code>v ≤ target</code>, then → 2.</small></div>
+<div style="--c:var(--yel)"><b>2 · Holding</b><small>Proportional control to <code>target</code> until the release event → 0.</small></div>
+<div style="--c:var(--red)"><b>3 · Sliding</b><small>While <code>ov &gt; 1.03</code>. <code>st</code> is frozen underneath and resumes after.</small></div>
+<div style="--c:var(--mag)"><b>4 · Spin</b><small>2.2 s after <code>ov &gt; 1.7</code> on tarmac. Overrides everything.</small></div>
+</div>
+<p class="ref">Border colours match <code>SCOL</code> in <code>src/app.html</code> (line 658), used for the HUD state badge; the labels are <code>STATES = ['Throttle', 'Braking', 'Holding', 'Sliding', 'Spin']</code> (line 657). The HUD shows "Grass" instead when the car is off track.</p>
+<p>The transitions:</p>
+<ul>
+<li>0 → 1 on a brake event, 1 → 2 inside <code>stepCar</code> when <code>v ≤ target</code> (line 442), 2 → 0 on the corner's release event. Any throttle event goes to 0, so a throttle marker placed inside a corner's hold ends the hold early.</li>
+<li>A brake event whose target is above the current speed goes 1 → 2 on the very next normal step, and state 2 then accelerates up to the target. A corner marker is a speed cap for its hold, not only a brake.</li>
+<li>States 3 and 4 never change <code>st</code>. Events passed during a slide or spin are still applied by <code>applyEvent</code>, so the car resumes in whichever state the plan has reached by then.</li>
+</ul>
+
+<h2 id="long">Throttle, brakes and holding all draw on the grip left after cornering</h2>
+<p>In the normal branch the tyres can deliver at most</p>
+<pre><code>avail = sqrt(g² − min(g, |lat|)²)                 // line 440, the rest of the friction circle</code></pre>
+<p>along the path. The driver's command <code>cmd</code> (m/s², + = forward) depends on the state (lines 442–445):</p>
+<pre><code>state 1 (braking):  cmd = −brakeMax
+state 2 (holding):  cmd = clamp((target − v) · kp + dragA(v)·dF,  −brakeMax,  drive(v))     // kp = 3 (AI: 8)
+state 0 (throttle): cmd = drive(v)·thr − (1 − thr) · engBrake · min(1, v / 25)
+traffic (races):    if v &gt; vcap:  cmd = min(cmd, max(−brakeMax, (vcap − v)·4))
+
+tyre  = clamp(cmd, −avail, +avail)
+aLong = tyre − scrub                                 // scrub only when 1 &lt; ov ≤ 1.03
+use   = max(ov, hypot(lat, tyre) / g)</code></pre>
+<p>with <code>drive(v) = min(aMax, pm / max(v, 1))</code> (power-limited above <code>pm/aMax</code>) and <code>dragA(v) = drag·v² + roll</code> (line 349–350).</p>
+<ul>
+<li><b>Braking</b> is <code>min(brakeMax, avail)</code>: hard braking in a straight line, less as the corner tightens. Braking too late into a tightening corner pushes <code>ov</code> past the slide band, which is the most common slide.</li>
+<li><b>Holding</b> is a proportional controller with drag feed-forward: the <code>dragA</code> term means the car holds its target without a steady-state error on a straight. With <code>kp = 3</code> a 1 m/s error asks for 3 m/s², so the car settles on the target within about a second. Design choice: the player's car uses a soft gain so holds feel smooth; AI drivers use 8 to track their speed profile closely.</li>
+<li><b>Throttle cap.</b> A throttle marker scales engine force by <code>thr</code> (10–100%). Below 100% it also adds engine braking proportional to the lifted fraction, fading in below 25 m/s. At 100% there is no engine braking at all, so a car on full throttle never slows except through drag, grass or the grip limit.</li>
+</ul>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Car</th><th class="n"><code>aMax</code> m/s²</th><th class="n"><code>pm</code></th><th class="n"><code>brakeMax</code> m/s²</th><th class="n"><code>engBrake</code> m/s²</th></tr></thead>
+<tbody>
+<tr><td class="name">GT3</td><td class="n">9.5</td><td class="n">260</td><td class="n">18</td><td class="n">1.5</td></tr>
+<tr><td class="name">Formula</td><td class="n">11.5</td><td class="n">400</td><td class="n">30</td><td class="n">2.5</td></tr>
+<tr><td class="name">Hot hatch</td><td class="n">6.5</td><td class="n">120</td><td class="n">10.5</td><td class="n">1.2</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref">Longitudinal parameters from <code>CARS</code> (lines 72–74). Grip, downforce and drag are on <a href="limits.html">Grip and speed</a>.</p>
+
+<h2 id="lateral">The car can sit off its line; it drifts back when grip allows</h2>
+<p>The offset <code>d</code> exists because the car does not always follow the drawn line exactly: a slide pushes it wide (<code>vd</code> builds up in the slide branch), and in races a pass moves it across on purpose. Its effects:</p>
+<ul>
+<li><b>Curvature.</b> <code>keff = k / max(0.35, 1 − k·d)</code>. Running wide lowers the demand, which is how a slide relieves itself. The 0.35 floor caps the tightening at about 2.9× on the inside.</li>
+<li><b>Distance.</b> A metre of path at offset <code>d</code> covers <code>1/denom</code> metres of line (line 466): the inside of a bend is shorter, the outside longer.</li>
+<li><b>Grass.</b> The grass check uses the offset position, so a car that drifts past the kerb loses grip and gets grass drag. It never fails track limits for that (only the planned line does; see <a href="sliding.html#grass">Sliding</a>).</li>
+</ul>
+<p>In the normal branch the drift rate decays and the car returns to its line (lines 449–456):</p>
+<pre><code>vd *= exp(−5·DT)                                       // time constant 0.2 s
+if (dTarget != null)  d moves toward dTarget at latRate·DT   // races: passing (2.5 m/s, 3 when attacking)
+else                  d −= sign(d) · min(|d|, 9·DT·max(0.15, 1 − use))</code></pre>
+<p>Recovery is up to 9 m/s sideways with grip to spare, but only 1.35 m/s at the limit: design choice, so that a car still at the limit after a slide stays wide for a while rather than snapping back. After the branch, <code>d</code> is clamped to ±14 m, and if <code>k·d &gt; 0.65</code> the car is put at <code>0.65/k</code> with <code>vd = 0</code> so it never reaches a tight bend's centre (line 459).</p>
+
+<h2 id="integrate">Integration is explicit Euler with a speed floor</h2>
+<pre><code>aNet = aLong − dragA(v)·dF − extraA(off, v)           // extraA: grass, 4 + 0.008·v² m/s²
+v'   = max(spin &gt; 0 ? 0.3 : 1,  v + aNet·DT)           // line 464
+v'   = min(v', max(0.3, hardCap))                     // races only, line 465
+ds   = (v + v')/2 · DT / denom                         // line 466, trapezoid on speed
+s   += ds</code></pre>
+<ul>
+<li><b>Fixed step.</b> <code>DT = 1/120</code> s (line 9). <code>setDT</code> (line 707) exists for the test "lap time converges with a smaller time step and is deterministic", which checks that 1/480 s stays within 0.08 s. The game never changes it.</li>
+<li><b>Minimum speeds.</b> The car never drops below 1 m/s (0.3 m/s in a spin), so a lap always finishes and a standing start gets moving on its first step. <code>drive</code> also divides by <code>max(v, 1)</code>, so the start is traction-limited at <code>aMax</code>, not infinite.</li>
+<li><b>Heading.</b> <code>h</code> is only for drawing: the line's tangent, yawed by the spin angle and by <code>min(0.9, |vd|·0.08)</code> rad (full while sliding, 40% otherwise) (line 463).</li>
+</ul>
+
+<h2 id="simulate">simulate() drives one standing-start lap and records what the UI shows</h2>
+<p><code>simulate(ln, markers, record, opt)</code> (lines 475–498). The loop:</p>
+<pre><code>sort markers by s
+car = newCar(ln, 0, 0); v = opt.startV || 0
+while s &lt; L and t &lt; (opt.maxT || 240):
+    apply every event with ev.s ≤ s                   // before the step
+    s0 = s; stepCar(car, null)
+    usage[i] = max(usage[i], lastUse); speed[i] = v; state[i] = stateOf(car)
+    if record and step is even: frames.push(px, py, h, v, state, off)   // 60 fps
+    for each sector boundary crossed: split = t + DT·(S − s0)/(s − s0)
+    if s ≥ L: t += DT·(L − s0)/(s − s0); stop          // finish interpolated inside the step
+    t += DT</code></pre>
+<p>Samples the car stepped over (a step covers more than 1 m of line above 120 m/s, or sooner when offset to the inside) get the previous sample's speed and state (line 494). Splits come from <code>opt.splits</code>; the game passes <code>sectorS(ln)</code> (line 317), which maps the track's two sector boundaries on the centreline to distances on this line. The tests in <code>tests/sectors.test.js</code> check that splits are ordered and interpolated, not rounded to a step.</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Result field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td class="name"><code>time</code></td><td>s</td><td>Lap time, interpolated to the line</td></tr>
+<tr><td class="name"><code>splits</code></td><td>s[]</td><td>Time at each sector boundary (empty unless asked for)</td></tr>
+<tr><td class="name"><code>dnf</code></td><td>bool</td><td>The lap hit <code>maxT</code> (240 s) before the line</td></tr>
+<tr><td class="name"><code>limits</code></td><td>bool</td><td>The planned line leaves the track (<code>ln.offCount &gt; 0</code>); the lap doesn't count</td></tr>
+<tr><td class="name"><code>usage</code></td><td>Float32[n]</td><td>Highest grip usage at each 1 m sample: trace colour</td></tr>
+<tr><td class="name"><code>speed</code>, <code>state</code></td><td>Float32[n], Uint8[n]</td><td>Last speed and state at each sample: speed trace and editor messages</td></tr>
+<tr><td class="name"><code>frames</code></td><td>number[] or null</td><td>Flat replay: 6 values per frame every other step, only when <code>record</code></td></tr>
+<tr><td class="name"><code>slides</code>, <code>slideT</code>, <code>slideAt</code></td><td></td><td>Slide count, total time and start positions</td></tr>
+<tr><td class="name"><code>spins</code>, <code>spinAt</code></td><td></td><td>Spin count and positions</td></tr>
+<tr><td class="name"><code>grassT</code></td><td>s</td><td>Time with the car's actual position on grass</td></tr>
+</tbody>
+</table>
+</div>
+<p>The game calls <code>simulate</code> without frames to re-plan on every edit and with frames to play a lap (<code>go()</code>, <code>src/app.html</code> line 1746). The fastest physically possible lap on the same line, <code>ideal()</code>, is a separate forward/backward pass (see <a href="limits.html">Grip and speed</a>); no clean plan beats it.</p>
+
+<h2 id="score">scorePlan() is the official lap: the same path, with the game state put back</h2>
+<p><code>scorePlan(t, car, aero, plan)</code> (line 763) sets the track, car and downforce, runs</p>
+<pre><code>ln = buildLine(plan.ctrl)
+r  = simulate(ln, expand(plan.marks, ln.L), false, { splits: sectorS(ln) })
+→ { time, splits, spins, dnf, limits }</code></pre>
+<p>and restores the previous car, downforce and track in <code>finally</code> blocks (<code>withTrack</code>, line 736). The leaderboard server decodes a submitted code with <code>decodePlan</code> and calls this; the game drives <code>canonPlan</code> (the plan as its code gives it back) through the same functions, so the lap you watch is the lap that is scored. The test "scorePlan gives the Run lap result and leaves the game state alone" (<code>tests/plan.test.js</code>) pins that. How the server checks it is running the same core is on <a href="determinism.html">Determinism and scoring</a>.</p>
+
+<h2 id="race">Race mode: hidden in the UI, kept in the core</h2>
+<p><code>race(o)</code> (lines 502–650) runs the player and AI cars together over several laps with the same <code>stepCar</code>. The UI hides it: <code>RACE_ON = false</code> in <code>src/app.html</code> (line 684) adds a <code>no-race</code> class that hides every <code>.race-ui</code> element, including the Race tab and the "+ Pass" tool. The code and <code>tests/race.test.js</code> remain, so it can be switched back on. In brief:</p>
+<ul>
+<li><b>Player.</b> Corner and throttle events repeat each lap of the player's own line; on crossing the line, any events left from the previous lap are applied first. Pass markers start an attack when a car is within <code>gap</code> metres ahead: the car moves to the inside (or outside) of the next real corner and brake events during the attack are delayed by <code>late</code> metres.</li>
+<li><b>AI drivers</b> always run in state 2 with <code>kp = 8</code>, aiming for their <code>loopProfile</code> (line 384, a rolling-lap <code>ideal()</code> at grip scale <code>gs</code>), looking about 0.35 s ahead and capped by <code>cornerLimit</code> at their actual offset when more than 0.3 m off their line. <code>gsForLap</code> (line 391) bisects <code>gs</code> in 0.35–1 so the AI laps in a target time; the app derives that from the medal times and the difficulty.</li>
+<li><b>Interaction</b> through <code>mods</code> (lines 555–557), using the gap along the centreline and the lateral distance on this car's line:</li>
+</ul>
+<table class="stack">
+<thead><tr><th>Effect</th><th>When</th><th>Mod</th></tr></thead>
+<tbody>
+<tr><td>Slipstream</td><td>3 &lt; gap &lt; 35 m, lateral &lt; 2.4 m</td><td><code>drag × (1 − 0.38·(1 − gap/35))</code></td></tr>
+<tr><td>Dirty air</td><td>gap &lt; 20 m, lateral &lt; 2.6 m, radius &lt; 150 m</td><td><code>grip × 0.93</code> (AI target × 0.975)</td></tr>
+<tr><td>Traffic</td><td>overlapping (lateral &lt; 2.2 m), gap &lt; 14 m</td><td><code>vcap = v_ahead + max(0, gap − 5.5)·1.3</code>; <code>hardCap = v_ahead</code> under 4.9 m</td></tr>
+</tbody>
+</table>
+<p>Passing is done by setting <code>dTarget</code>: on a straight (or after being blocked for 0.8 s in a gentle bend) a faster car picks the side with more room (at least 2.8 m) and moves across at <code>latRate</code>. Once it is more than 2.3 m to the side, the traffic caps are dropped.</p>
+<div class="pager"><a href="limits.html">← Grip and speed</a><a href="sliding.html">Sliding →</a></div>
+</main>
+</body>
+</html>

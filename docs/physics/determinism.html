@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Determinism and scoring: Racing Line Lab physics</title>
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html" aria-current="page">Determinism and scoring</a></div></nav>
+<main>
+<h1>Determinism and scoring: one plan, one time, on every device and on the server</h1>
+<p class="lede">Developer notes on how Racing Line Lab makes its physics bit-identical everywhere, how a plan travels as a code, and how the leaderboard server re-drives every posted lap with the same core file. Line numbers refer to the current <code>main</code>.</p>
+
+<div class="summary">
+<b>In short</b>
+<ul>
+<li>The simulation uses a fixed step (<code>DT = 1/120</code> s), and its maths uses only operations that every JavaScript engine rounds the same way. Engine-dependent <code>Math</code> functions are replaced by <code>DM</code>.</li>
+<li>A plan is quantised when it is encoded (handles to 0.5 m, markers to whole numbers and 5 decimals of the lap). The game always drives the canonical plan, so a code reproduces the exact lap.</li>
+<li><code>scorePlan</code> is the official result. The server never trusts a client's time: it decodes the code and re-scores it with the same <code>core.js</code>, byte for byte.</li>
+<li><code>CORE_HASH</code> (first 12 hex digits of the SHA-256 of <code>src/core.js</code>) is stamped into the page and the server. If the two hashes differ, the lap is refused with "The game was updated…".</li>
+<li>A fingerprint of hundreds of exact results is compared between Node, Chromium, Firefox, WebKit, real Safari on macOS and Deno in CI.</li>
+</ul>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#why">Why</a><a href="#step">Fixed step</a><a href="#dm">DM maths</a><a href="#plans">Plans and codes</a><a href="#score">scorePlan</a><a href="#hash">CORE_HASH</a><a href="#server">Server check</a><a href="#tests">Testing</a><a href="#choices">Design choices</a>
+</nav>
+
+<h2 id="why">Determinism matters because one rounding difference can turn into seconds</h2>
+<p>Three things depend on a plan giving exactly the same result wherever it runs:</p>
+<ul>
+<li><b>Challenge codes.</b> A friend who pastes your code must see your lap and your time, not a nearly identical one.</li>
+<li><b>Dailies.</b> Everyone races the same generated track against the same Pro line and medal times (see <a href="daily.html">Daily generator</a> and <a href="pro.html">Pro line and medals</a>). The track geometry itself comes from the same core maths.</li>
+<li><b>The leaderboard.</b> The server re-scores each posted lap. If its result differed from the browser's in the last bit, the player would see one time and the board another.</li>
+</ul>
+<p>Small differences don't stay small. The model has hard thresholds: <code>SLIP_OK</code> (slide or not), <code>SPIN_AT</code> (spin or not, worth more than 2 s), markers triggered at <code>mk.s &lt;= c.s</code>, and the lap ending at <code>c.s &gt;= L</code> (<a href="sliding.html">Sliding</a>). A plan sitting right on one of them can fall on different sides on different devices. The comment at <code>src/core.js</code> lines 13–18 states this directly: "a plan sitting on a spin threshold could spin on one device and not another". So the goal is not "close enough". It is the same bits.</p>
+
+<h2 id="step">A fixed time step makes the simulation independent of frame rate</h2>
+<pre><code>let DT = 1 / 120;        // sim step, s           (line 9)
+function setDT(v) { DT = v; }                     // line 707</code></pre>
+<p><code>simulate</code> (line 475) advances the car by exactly <code>DT</code> per step in a plain loop. It never reads a clock and never depends on how fast the device draws frames. Playback is a separate concern: with <code>record</code> set, every second step is stored as a frame (line 489), and the UI animates those frames.</p>
+<p>The fixed step would put lap times on a 1/120 s grid, so the two places where a fraction matters are interpolated inside the last step, using only arithmetic:</p>
+<pre><code>splits:  t + DT · (splitS − s0) / max(1e-9, c.s − s0)     // line 490
+finish:  t += DT · (L − s0) / (c.s − s0)                  // line 491</code></pre>
+<p>The loop also stops at <code>opt.maxT || 240</code> s (line 482). A car that hasn't covered the lap by then returns <code>dnf: c.s &lt; L</code> (line 497).</p>
+<p><code>setDT</code> exists for tests only: <code>tests/helpers.js</code> and <code>tests/fingerprint.js</code> reset it to 1/120, and "lap time converges with a smaller time step and is deterministic" (<code>tests/physics.test.js</code> line 78) checks that 1/480 s stays within 0.08 s and that a repeat run gives the identical time. The game and the server never call it.</p>
+<div class="note">Changing <code>DT</code> changes every lap time, every Pro time and every medal threshold. It also changes <code>CORE_HASH</code>, so every open tab has to reload before it can post.</div>
+
+<h2 id="dm">DM replaces every Math function that engines may round differently</h2>
+<p>JavaScript engines agree bit for bit on <code>+ − × ÷</code> and <code>Math.sqrt</code> (IEEE 754 requires these to be correctly rounded). Functions such as <code>Math.sin</code> or <code>Math.exp</code> only have to be approximately right, and each engine uses its own library. The core's comment names Safari, Firefox, and even Node versus Chrome as examples of engines that disagree in the last bit. <code>DM</code> (lines 19–66) rebuilds the functions the physics needs from exact operations only:</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">DM function</th><th>Replaces</th><th>How it is built</th></tr></thead>
+<tbody>
+<tr><td class="name"><code>sin</code>, <code>cos</code>, <code>sincos</code></td><td><code>Math.sin</code>, <code>Math.cos</code></td><td>Reduce <code>x = k·π/2 + r</code> with π/2 split into three parts (<code>P1, P2, P3</code>), so <code>|r| ≤ π/4</code>; fixed-coefficient polynomials <code>sinK</code>, <code>cosK</code>; quadrant from <code>k mod 4</code></td></tr>
+<tr><td class="name"><code>tan</code></td><td><code>Math.tan</code></td><td><code>sin / cos</code> from one <code>sincos</code></td></tr>
+<tr><td class="name"><code>atan</code>, <code>atan2</code></td><td><code>Math.atan</code>, <code>Math.atan2</code></td><td>Halve the angle twice (<code>t / (1 + sqrt(1 + t²))</code>), then an odd series to <code>z<sup>11</sup>/23</code>; quadrant logic by hand</td></tr>
+<tr><td class="name"><code>acos</code></td><td><code>Math.acos</code></td><td><code>atan2(sqrt((1 − x)(1 + x)), x)</code></td></tr>
+<tr><td class="name"><code>exp</code></td><td><code>Math.exp</code></td><td><code>x = k·ln2 + r</code> (ln2 split in two), an 18-term Horner series for <code>e<sup>r</sup></code>, times <code>2<sup>k</sup></code> built by repeated ×2 or ×0.5, which is exact</td></tr>
+<tr><td class="name"><code>cbrt</code></td><td><code>Math.cbrt</code></td><td>Newton iteration until the value stops changing (at most 200 steps)</td></tr>
+<tr><td class="name"><code>hypot</code></td><td><code>Math.hypot</code></td><td><code>sqrt(x² + y²)</code></td></tr>
+<tr><td class="name"><code>sq</code></td><td><code>**</code> / <code>Math.pow</code></td><td><code>v · v</code> (line 67)</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref"><code>Math.round</code>, <code>Math.abs</code>, <code>Math.sign</code>, <code>Math.min</code>/<code>max</code> and <code>Math.floor</code> stay: they are exact by definition.</p>
+<p>The results are within a few ulp (units in the last place) of <code>Math</code>: test "deterministic maths is as accurate as Math to within 4 ulp" checks 20,000 random inputs per function. Exactness is what matters, not accuracy: a <code>DM.sin</code> that is 1 ulp off is fine, as long as it is the same 1 ulp off in every engine. <code>DM</code> is exported on the core's <code>api</code> (line 180), so tests and tools can use it too.</p>
+<p>Two guards in <code>tests/determinism.test.js</code> keep it that way:</p>
+<ul>
+<li>"the core never calls engine-dependent Math functions" scans <code>src/core.js</code> (ignoring comment lines) for <code>Math.hypot|sin|cos|tan|atan|atan2|asin|acos|sinh|cosh|tanh|exp|expm1|log|log1p|log2|log10|pow|cbrt</code>, and for <code>**</code> after the DM block.</li>
+<li>"deterministic maths gives the recorded bits" compares eight DM results with exact strings stored in the test (<code>GOLDEN</code>). A change to a coefficient fails here first.</li>
+</ul>
+
+<h2 id="plans">Plans are quantised, so a code drives exactly the lap you watched</h2>
+<p>A plan is <code>{ ctrl: [[x, y], …], marks: […] }</code>, with one handle per track point plus the brake, throttle and pass markers. In the editor these are arbitrary doubles from mouse drags. If the game drove those doubles and the code stored rounded ones, a pasted code would give a slightly different lap. The fix (comment at lines 709–714) is that the game always drives the canonical plan, which is what a code decodes to:</p>
+<pre><code>encodePlan(t, plan)   // line 744
+  d: handle offset from its track point, rounded to 0.5 m      round((q − base)·2) / 2
+  m: corner ['c', u, v, len] · throttle ['t', u, val] · pass ['p', u, side, late, gap]
+     u (position as a fraction of the lap) to 5 decimals, every value a whole number
+
+decodePlan(t, d, m)   // line 752
+  null if d isn't exactly one finite [x, y] pair per track point (okPts)
+  offsets clamped to ±150 m; ctrl[0] snapped to the start (snapStart)
+  first 80 markers, cleaned and clamped by cleanMarks (line 716)
+
+canonPlan(t, plan) = decodePlan(t, encodePlan(t, plan))      // line 761</code></pre>
+<p><code>recompute()</code> in <code>src/app.html</code> (line 797) sets <code>CP = C.canonPlan(S.track, PL())</code> on every edit, and both the plan preview and the Run lap button (<code>go()</code>, line 1746) drive <code>CP</code>. The test "canonPlan is what a code gives back, and is stable" checks that canonicalising twice changes nothing, and that a code sent through JSON decodes to the same plan. "codes are byte-identical to the old format" pins the encoding to the format older codes use, so old codes keep working.</p>
+<table class="stack">
+<thead><tr><th>Field</th><th>Clamp in <code>cleanMarks</code></th></tr></thead>
+<tbody>
+<tr><td>u (position)</td><td>0 to 1, otherwise the marker is dropped</td></tr>
+<tr><td>Corner target <code>v</code>, km/h</td><td>20–300</td></tr>
+<tr><td>Corner length <code>len</code>, m</td><td>0–250</td></tr>
+<tr><td>Throttle <code>val</code>, %</td><td>10–100</td></tr>
+<tr><td>Pass <code>late</code> / <code>gap</code></td><td>0–30 / 10–50</td></tr>
+</tbody>
+</table>
+
+<h3>Challenge codes wrap the plan with the board it belongs to</h3>
+<p><code>makeCode</code> (<code>src/app.html</code> line 1979) is <code>"RLL1-"</code> followed by base64url of JSON:</p>
+<pre><code>{ n:  name (18 chars max),       tr: track id ('ardena', 'daily', 'random', …),
+  dn: daily number (dailies only), rs: random-track seed (random tracks only),
+  c:  car,  a: downforce,  d, m: the encoded plan }</code></pre>
+<p><code>parseCode</code> (line 1983) refuses codes that don't start with <code>RLL1-</code>, codes for a track, car or downforce setting this version doesn't have, and daily codes from another day. For a random track it checks that <code>rs</code> is an integer from 0 to 2³² − 1 and regenerates the track from it (<code>setRandom</code>, line 700, which calls <code>C.dailyTrack(0, undefined, seed)</code>). This only works because the track generator is deterministic too. Then it calls <code>decodePlan</code>. The code carries no time: the receiver's browser drives the plan and gets the time itself.</p>
+
+<h2 id="score">scorePlan is the official result of a plan</h2>
+<pre><code>scorePlan(t, car, aero, plan)                     // line 763
+  withTrack(t): setCar(car); setAero(aero)
+    ln = buildLine(plan.ctrl)
+    r  = simulate(ln, expand(plan.marks, ln.L), false, { splits: sectorS(ln) })
+  → { time, splits, spins, dnf, limits }          // track, car and downforce put back afterwards</code></pre>
+<p>This is the same path the game's Run lap takes. The test "scorePlan gives the Run lap result and leaves the game state alone" checks that it gives exactly the <code>simulate</code> result and that the previous track, car and downforce are restored. <code>t</code> can be a track id or a track object. The server uses the object form for dailies, and "a daily scores the same from its stored object as from the game track" checks that a track rebuilt from JSON scores the same as the generated one.</p>
+<p><code>limits</code> is <code>ln.offCount &gt; 0</code>: the planned line leaves the track somewhere. Sliding onto the grass during the lap does not set it (see <a href="sliding.html#grass">Sliding: grass and limits</a> and <a href="geometry.html">Track and line</a>).</p>
+
+<h2 id="hash">CORE_HASH ties a lap to the exact core that drove it</h2>
+<p>Both build scripts hash the same file the same way:</p>
+<pre><code>sha256(src/core.js bytes).hex.slice(0, 12)</code></pre>
+<table class="stack">
+<thead><tr><th>Script</th><th>Output</th><th>What it does with the core</th></tr></thead>
+<tbody>
+<tr><td><code>scripts/build.js</code></td><td><code>dist/index.html</code></td><td>Inlines <code>core.js</code> as-is at <code>/*CORE*/</code> and replaces <code>/*COREHASH*/''</code> with the hash. <code>src/app.html</code> line 673 becomes <code>const CORE_HASH = "…"</code>.</td></tr>
+<tr><td><code>scripts/build-functions.js</code></td><td><code>supabase/functions/_shared/core.js</code></td><td>Writes a header comment, the unchanged core, then <code>export { CORE }</code> and <code>export const CORE_HASH = "…"</code>. The file is generated and not committed (<code>_shared/README.txt</code>).</td></tr>
+</tbody>
+</table>
+<p>The hash covers the exact bytes, so editing a comment in <code>core.js</code> changes it as well. The game sends <code>core: CORE_HASH</code> with every submission (line 2142). The first check in <code>submit</code> (<code>index.ts</code> line 68) is:</p>
+<pre><code>if (b.core !== CORE_HASH) → 409 "The game was updated. Reload the page and run your lap again."</code></pre>
+<p>That covers a tab left open across a release: its lap was driven by the old physics, and the server can't re-drive it with the old physics. <code>.github/workflows/supabase.yml</code> rebuilds and redeploys the functions on every push to <code>main</code> that touches <code>src/core.js</code>. The page is deployed by a separate workflow, so the 409 is also what a player sees in the short time while one deploy has finished and the other hasn't. The hash is also stored with each run (<code>runs.core</code>) and each daily (<code>days.core</code>). <code>tools/publish-days.js</code> uses <code>days.core</code> to find open days whose Pro ghosts were made by an older core and need redoing.</p>
+
+<h2 id="server">The submit function re-drives the lap and only stores its own result</h2>
+<p><code>supabase/functions/submit/index.ts</code> is a Supabase Edge Function running on Deno. It imports <code>CORE</code> and <code>CORE_HASH</code> from <code>_shared/core.js</code>. Its checks run in this order:</p>
+<div class="flow">
+<div><b>1. Request</b><span>POST from an allowed origin only, body at most 8192 characters, then a per-network hourly rate limit.</span></div>
+<div><b>2. Version</b><span><code>core</code> must equal the server's <code>CORE_HASH</code>, and <code>fmt</code> must be <code>RLL1</code>. Car and downforce must be known.</span></div>
+<div><b>3. Player</b><span>The player id must be a UUID. Then a per-player hourly limit, and a cleaned, length-limited name that must pass the name filter.</span></div>
+<div><b>4. Board</b><span>A permanent track must exist in <code>CORE.TRACKS</code>. A daily must be open, and its track and Pro line are loaded from the <code>days</code> table.</span></div>
+<div><b>5. Re-score</b><span>Decode the code, which must match the board's car, downforce, track and day. Then <code>decodePlan</code> and <code>scorePlan</code>.</span></div>
+<div><b>6. Verdict</b><span>Refuse a DNF or a track-limits lap. Compare the claim, store the official result if it is the player's best, and return the rank.</span></div>
+</div>
+
+<h3>Re-scoring (lines 93–104)</h3>
+<p>The function decodes the <code>RLL1-</code> code itself and refuses it ("The plan is for a different board") unless <code>c</code> and <code>a</code> match the posted car and downforce, and <code>tr</code> matches the map (for a daily, <code>tr</code> must be <code>'daily'</code> and <code>dn</code> the day number). It then calls the same <code>CORE.decodePlan</code> and <code>CORE.scorePlan</code> the game uses. For a daily the track is <code>{ ...track, pro }</code>, with <code>pro</code> from <code>CORE.dailyDecode</code>. The server never generates the daily itself; the nightly workflow stores each day's track ahead of time (<a href="daily.html">Daily generator</a>).</p>
+<pre><code>r.dnf    → 422 "The lap did not finish"
+r.limits → 422 "Your line leaves the track, so the lap doesn't count (track limits)"
+same = claimed.time === String(r.time)
+    &amp;&amp; JSON(claimed.splits) === JSON(r.splits.map(String))
+    &amp;&amp; claimed.spins === r.spins</code></pre>
+<p>The comparison is on exact strings: <code>String(double)</code> round-trips a double, so equality means the same bits. A mismatch is <b>not</b> rejected. The run is stored with the server's time and <code>status: 'mismatch'</code>, the claim is kept in <code>detail</code> for debugging, and the game shows "The server's time was … s; that one counts." Both <code>ok</code> and <code>mismatch</code> runs appear on the board (the board views filter on <code>status in ('ok','mismatch')</code>). A tampered client can only post a time its plan really drives.</p>
+<p><code>best_run</code> (SQL, migration <code>20261224000000_leaderboard.sql</code> line 100) inserts the run, or overwrites the player's existing row on that board only if it is faster: by <code>time_ms</code>, then by the exact <code>time</code>. The stored <code>code</code> means any run can be re-checked later.</p>
+
+<h3>Day window, names and rate limits</h3>
+<ul>
+<li><b>Dailies</b> accept runs from <code>opens_at</code> until 24 hours later plus one hour of grace for a lap started just before close (line 83). After that the board is final.</li>
+<li><b>Names</b> have invisible and control characters removed, whitespace collapsed, and are cut to 18 characters (empty becomes "Driver"). Then they are checked against a word filter that also catches accents, look-alike digits and spaced-out letters. Anything that slips through can be hidden by hand (<code>runs.hidden</code>).</li>
+<li><b>Rate limits</b> count per network (60 an hour) and per player id (20 an hour). Keys are HMAC-SHA-256 of the IP or player id under a salt that is itself an HMAC of the UTC date with a server secret. So the database never stores raw IPs, and the keys change every day.</li>
+<li>The random-track mode is never offered for posting (<code>lbOffer</code> returns early for <code>random</code>), and there is no board for it.</li>
+</ul>
+
+<h2 id="tests">Determinism is tested by running the same battery everywhere and comparing exact strings</h2>
+<p><code>tests/fingerprint.js</code> exports <code>rllFingerprint(C, D)</code>, a plain function with no imports, so it can be injected into a page. It returns a list of <code>[key, exact string]</code> pairs:</p>
+<ul>
+<li>raw <code>Math</code> probes and <code>DM</code> probes, so a mismatch can be traced to a function;</li>
+<li>for every track × car × downforce: line length, ideal time, and two laps (an auto plan, and the same plan braking 4 m late, which exercises sliding, grass and spins), each with time, splits, spins, slides, slide time, grass time and a speed sum;</li>
+<li>a two-lap race with three AI cars;</li>
+<li>40 daily tracks: generated points, generator tries, whether the stored Pro line still decodes, the ideal time and a lap;</li>
+<li>the leaderboard path: a plan with fractional values, sent through <code>encodePlan</code>/<code>decodePlan</code> and <code>scorePlan</code> on every track and car.</li>
+</ul>
+<p>The reference is Node (V8), where the daily Pro lines were made (<code>tools/fingerprint-page.js</code>, <code>reference()</code>). <code>diff</code> counts game results separately from raw <code>Math</code> probes: engines are allowed to disagree on <code>Math.cos</code>, as long as nothing in a game result changes. Only the game-result count must be zero.</p>
+<table class="stack">
+<thead><tr><th>Where</th><th>Engine</th><th>How</th></tr></thead>
+<tbody>
+<tr><td><code>npm test</code> (ci.yml)</td><td>Node</td><td><code>tests/determinism.test.js</code>: banned-Math scan, 4-ulp accuracy, golden bits. Plus the plan, scoring and limits tests in <code>tests/plan.test.js</code>.</td></tr>
+<tr><td><code>determinism.yml</code>, linux job</td><td>Chromium, Firefox, WebKit</td><td><code>e2e/determinism.spec.js</code> loads a page with the shipped core, <code>daily-pro.js</code> and the fingerprint (<code>pageHTML()</code>), runs it, and expects 0 differences from Node.</td></tr>
+<tr><td><code>determinism.yml</code>, macos job</td><td>Playwright WebKit, real Safari</td><td>The same spec, then <code>tools/safari-fingerprint.js</code> through <code>safaridriver</code>: Apple's JavaScriptCore and system maths library, as on an iPhone.</td></tr>
+<tr><td><code>determinism.yml</code>, deno job</td><td>Deno v2.1.x and latest v2.x</td><td><code>tools/deno-fingerprint.js</code> then <code>tools/fingerprint-compare.js</code>. Deno is the Edge Function runtime, and Supabase ships an older Deno than the latest, so both are tested.</td></tr>
+</tbody>
+</table>
+<p>The workflow runs on pull requests and pushes to <code>main</code> only when <code>tools/ci-changes.js</code> says the physics or the fingerprint changed, on manual dispatch, and every Monday at 09:00 UTC. The weekly run catches a browser or macOS update that changes the maths when no code has changed. Each job uploads its fingerprint JSON as an artifact, so a failure can be diffed line by line.</p>
+<div class="note">If a fingerprint job fails, look at the first differing game key. If a <code>dm</code> probe differs too, a <code>DM</code> function isn't exact on that engine. If only game keys differ, look for an engine-dependent operation the regex scan doesn't catch, then narrow it down with the per-track keys.</div>
+
+<h2 id="choices">Design choices: re-score on the server and share one core file</h2>
+<ul>
+<li><b>Re-score, don't trust.</b> The client's time is only a claim, used to detect mismatches. The board only ever holds the server's <code>scorePlan</code> result, so a modified page can't post a time its plan doesn't produce. The cost is that physics must be bit-identical between browser and Deno, which is what everything above is for. (Design choice.)</li>
+<li><b>One core, byte for byte.</b> Both builds embed the unchanged <code>src/core.js</code>, so there is no second implementation to drift out of step. The hash check makes "same file" something the server enforces, not a convention. (Design choice.)</li>
+<li><b>Exact maths, not tolerances.</b> Comparing times with a tolerance wouldn't help, because a last-bit difference can flip a spin and change the time by seconds. Making the arithmetic identical is the only fix that also keeps challenge codes and dailies exact. (Design choice; the reason is the comment at lines 13–16.)</li>
+<li><b>Quantise at the edge.</b> Rounding happens once, in <code>encodePlan</code>, and the game drives the rounded plan. That makes the code the plan itself, not just an approximation of it.</li>
+<li><b>Refuse old cores, don't translate them.</b> A physics change makes old laps meaningless for the new board, so the server simply asks the player to reload and run the lap again.</li>
+</ul>
+<div class="pager"><a href="pro.html">← Pro line and medals</a><span></span></div>
+</main>
+</body>
+</html>

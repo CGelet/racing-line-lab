@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sliding: Racing Line Lab physics</title>
+<link rel="stylesheet" href="style.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html" aria-current="page">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
+<main>
+<h1>Sliding in Racing Line Lab: grip is a budget, and overspending it now costs speed in proportion</h1>
+<p class="lede">Developer notes on the grip, slide and spin model in <code>src/core.js</code>, as of the Dec 25 2026 physics change (PR #27). Line numbers refer to the current <code>main</code>.</p>
+
+<div class="summary">
+<b>In short</b>
+<ul>
+<li>Each step compares the cornering force the line asks for with the grip available: <code>ov = v²·|k| / grip</code>.</li>
+<li>Up to 3% over (<code>SLIP_OK</code>) the tyres are at peak slip and just scrub. Beyond that the car slides: it drifts wide, ignores the plan's markers, and loses speed in proportion to how far over it is. Past 70% over (<code>SPIN_AT</code>) on tarmac it spins for 2.2 s.</li>
+<li>The proportional "excess" term (<code>8·ex</code>) is new. Before it, slide braking topped out at 25% over, so large overshoots were nearly free and could pay off. Now they don't, and the player's fix is to brake earlier.</li>
+<li>The whole core is deterministic (fixed <code>DT</code>, <code>DM</code> maths), so the leaderboard server re-scores every lap with the same file, checked by <code>CORE_HASH</code>.</li>
+</ul>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#grip">Grip</a><a href="#bands">Bands</a><a href="#slide">Slides</a><a href="#spin">Spins</a><a href="#grass">Grass and limits</a><a href="#trace">Trace colours</a><a href="#history">Why the change</a><a href="#determinism">Determinism</a><a href="#knobs">Tuning knobs</a>
+</nav>
+
+<h2 id="grip">Grip is one friction circle whose radius grows with speed²</h2>
+<p>All three cars share one model (comment at line 70, <code>gripOf</code> at line 351):</p>
+<pre><code>grip(v) = mu · (G + df · v²) · (offTrack ? GRASS.grip : 1)      // m/s², G = 9.81</code></pre>
+<p>Braking, driving and cornering all draw from that one budget. On a normal step the longitudinal force left over after cornering is the rest of the circle (line 440):</p>
+<pre><code>avail = sqrt(grip² − min(grip, v²·|k|)²)</code></pre>
+<p>Downforce is the <code>df · v²</code> term, so a car gains grip as it goes faster. The car's <code>df</code> and <code>drag</code> are multiplied by the downforce setting in <code>applyCar</code> (line 79, factors in <code>AERO</code> at line 76):</p>
+<table class="stack">
+<thead><tr><th>Setting</th><th class="n">df ×</th><th class="n">drag ×</th></tr></thead>
+<tbody><tr><td>low</td><td class="n">0.5</td><td class="n">0.82</td></tr><tr><td>medium</td><td class="n">1</td><td class="n">1</td></tr><tr><td>high</td><td class="n">1.7</td><td class="n">1.25</td></tr></tbody>
+</table>
+
+<h3>The corner limit has a closed form</h3>
+<p>Setting <code>v²k = mu(G + df·v²)</code> and solving for v gives <code>cornerLimit</code> (lines 352–356). Grass factor and AI grip scale <code>gs</code> multiply both terms as <code>f</code>:</p>
+<pre><code>a = |k| − mu·df·f
+vLimit = a &gt; 1e-9 ? min(VTOP, sqrt(mu·G·f / a)) : VTOP          // VTOP = 100 m/s</code></pre>
+<p>When <code>|k| ≤ mu·df</code>, downforce keeps up with speed and the corner is flat out. So each car and setting has a critical radius, <code>1/(mu·df)</code>, above which no corner limits it. Corner limits calculated from the current core (on track / on grass, km/h):</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Car, setting</th><th class="n">R 20 m</th><th class="n">R 40 m</th><th class="n">R 120 m</th><th class="n">R 300 m</th><th class="n">Flat-out radius</th></tr></thead>
+<tbody>
+<tr><td class="name">GT3 low</td><td class="n">57 / 42</td><td class="n">82 / 60</td><td class="n">153 / 108</td><td class="n">297 / 187</td><td class="n">653 m</td></tr>
+<tr><td class="name">GT3 medium</td><td class="n">58 / 43</td><td class="n">85 / 61</td><td class="n">174 / 115</td><td class="n">360 / 230</td><td class="n">327 m</td></tr>
+<tr><td class="name">GT3 high</td><td class="n">60 / 43</td><td class="n">90 / 63</td><td class="n">225 / 126</td><td class="n">360 / 360</td><td class="n">192 m</td></tr>
+<tr><td class="name">Formula medium</td><td class="n">66 / 47</td><td class="n">103 / 70</td><td class="n">360 / 156</td><td class="n">360 / 360</td><td class="n">133 m</td></tr>
+<tr><td class="name">Hot hatch medium</td><td class="n">51 / 37</td><td class="n">72 / 53</td><td class="n">126 / 93</td><td class="n">205 / 149</td><td class="n">3333 m</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref">360 km/h is the <code>VTOP</code> cap, not a real top speed. The hot hatch's tiny <code>df</code> (0.0003) is why its downforce setting barely changes anything.</p>
+<p><code>ideal()</code> (lines 362–382) uses the same <code>gripOf</code> and <code>cornerLimit</code> in a forward pass (accelerate within <code>avail</code>) and a backward pass (brake within <code>avail</code>). That gives the "Ideal" line on the trace and the reference that no clean plan beats (test "no clean plan beats the ideal lap").</p>
+
+<h2 id="bands">The overload ratio sorts every step into one of four regimes</h2>
+<p>In <code>stepCar</code> (line 420), with the path curvature corrected for the car's offset <code>d</code> from the line (<code>keff = k / max(0.35, 1 − k·d)</code>, line 415):</p>
+<pre><code>dem = |v² · keff|          // lateral demand, m/s²
+ov  = dem / grip           // grip already includes grass and race mods (dirty air)</code></pre>
+
+<div class="bar" role="img" aria-label="Overload ratio bands from 0.5 to 2: green below 0.75, yellow to 0.97, orange to 1.03, red slide to 1.7, magenta spin above 1.7">
+<div style="flex:25;background:var(--grn)">spare</div>
+<div style="flex:22;background:var(--yel)">near</div>
+<div style="flex:6;background:var(--org)" title="0.97 to 1.03: at limit and peak-slip scrub"></div>
+<div style="flex:67;background:var(--red);color:#fff">slide</div>
+<div style="flex:30;background:var(--mag)">spin</div>
+</div>
+<div class="axis" aria-hidden="true">
+<span style="left:0%;transform:none">0.5</span><span style="left:16.7%">0.75</span><span style="left:31.3%">0.97</span><span style="left:35.3%">1.03</span><span style="left:80%">1.7</span><span style="left:100%;transform:translateX(-100%)">2.0</span>
+</div>
+<p class="ref">Bar scaled 0.5–2.0 in ov. Below 1 the colours are the speed-trace colours for usage (see <a href="#trace">trace colours</a>). Spin applies on tarmac only.</p>
+
+<div class="keys">
+<div><b><i style="background:var(--grn)"></i>ov ≤ 1: normal</b>Markers apply; brake/drive limited to <code>avail</code>.</div>
+<div><b><i style="background:var(--org)"></i>1 &lt; ov ≤ 1.03: scrub</b>Peak slip, not a slide. No spare longitudinal grip; scrub of up to 0.1·grip.</div>
+<div><b><i style="background:var(--red)"></i>1.03 &lt; ov: slide</b>Drifts wide, markers ignored, decel grows with the excess.</div>
+<div><b><i style="background:var(--mag)"></i>ov &gt; 1.7, on track: spin</b>2.2 s at 1.4·grip decel.</div>
+</div>
+
+<p>The scrub band (lines 438–448): with <code>dem ≥ grip</code>, <code>avail</code> is 0, so the tyres can't brake or drive at all, and the car sheds speed at</p>
+<pre><code>scrub = (ov − 1) / SLIP_OK · 0.1 · grip</code></pre>
+<p>The test "friction circle respected on a clean lap" accepts a peak usage of <code>1 + SLIP_OK</code>, so a line driven exactly at the limit never counts as a slide just from rounding.</p>
+
+<h2 id="slide">A slide pushes the car wide and bleeds speed in proportion to the overload</h2>
+<p>The branch at lines 426–437 runs whenever <code>ov &gt; 1 + SLIP_OK</code> and the car isn't already spinning.</p>
+
+<h3>Lateral drift: wide, from the excess, capped by the car's own speed</h3>
+<pre><code>ex  = dem − grip                                   // excess cornering demand, m/s²
+vd += −sign(keff) · ex · DT                        // sideways velocity, toward the outside
+vd  = clamp(vd, −0.35·v, +0.35·v)                  // slip angle under ~20°
+d   = clamp(d + vd·DT, −14, 14)                    // line 458
+if (k·d &gt; 0.65) { d = 0.65/k; vd = 0 }            // line 459: never cross a tight bend's centre</code></pre>
+<p>Positive <code>d</code> is left of travel. Running to the outside makes <code>1 − k·d</code> bigger, so <code>keff</code> drops: the car follows a wider radius and its demand falls. That relief is physical understeer, and it is also why the speed penalty below is needed. The heading drawn on screen yaws by <code>min(0.9, |vd|·0.08)</code> rad while sliding (line 463).</p>
+
+<h3>Longitudinal penalty: a saturating scrub plus an uncapped excess term</h3>
+<pre><code>aLong = −min(1, (ov − 1) / 0.25) · 0.45 · grip  −  8 · ex       // line 433</code></pre>
+<p>Both terms scale with the local grip (the <code>g</code> variable in <code>stepCar</code>, not 9.81). Since <code>ex = (ov − 1)·grip</code>, the total in multiples of grip is <code>0.45·min(1,(ov−1)/0.25) + 8·(ov−1)</code>. Drag and grass decel come on top (line 460).</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">ov</th><th class="n">Before (scrub only)</th><th class="n">Now (scrub + 8·ex)</th></tr></thead>
+<tbody>
+<tr><td class="name">1.03</td><td class="n">0.05</td><td class="n">0.29</td></tr>
+<tr><td class="name">1.05</td><td class="n">0.09</td><td class="n">0.49</td></tr>
+<tr><td class="name">1.10</td><td class="n">0.18</td><td class="n">0.98</td></tr>
+<tr><td class="name">1.25</td><td class="n">0.45</td><td class="n">2.45</td></tr>
+<tr><td class="name">1.40</td><td class="n">0.45</td><td class="n">3.65</td></tr>
+<tr><td class="name">1.70</td><td class="n">0.45</td><td class="n">6.05</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref">Slide decel in multiples of the current grip.</p>
+<p>The large values don't last: speed falls quickly, <code>v²</code> falls faster, and <code>ov</code> comes back toward 1 within a few steps. The test "steady cornering on a 120 m circle" checks that entering at 145% settles back to within 2% of the limit without spinning. The comment at line 432 explains why the excess term is deliberately uncapped: capping it at the grip would make a slide equivalent to braking at the limit while cornering.</p>
+
+<h3>The plan's markers are ignored while sliding</h3>
+<p>The slide branch never reads <code>c.st</code>, <code>c.target</code> or <code>c.thr</code>, so brake and throttle commands do nothing. Markers passed during a slide are still applied by <code>applyEvent</code> (line 483), so whichever state they set takes effect once the car recovers. A car still in state 1 (braking) carries on braking to its target.</p>
+
+<h3>Counting, then recovery</h3>
+<p>On the first sliding step, <code>slides++</code> and the distance goes into <code>slideAt</code> (line 434). Every sliding step adds <code>DT</code> to <code>slideT</code>. Once <code>ov ≤ 1.03</code> again the normal branch takes over (lines 449–456):</p>
+<pre><code>vd *= exp(−5·DT)                                     // drift dies out, time constant 0.2 s
+rec = min(|d|, 9 · DT · max(0.15, 1 − use))         // back to the line: up to 9 m/s with grip to spare,
+d  −= sign(d) · rec                                  // 1.35 m/s at the limit</code></pre>
+<p>In races <code>dTarget</code> (a pass) takes priority over drifting back.</p>
+
+<h2 id="spin">A spin is a fixed 2.2 s penalty that only happens on tarmac</h2>
+<p>Inside the slide branch, <code>if (ov &gt; SPIN_AT &amp;&amp; !off)</code> sets <code>spin = 2.2</code>, increments <code>spins</code> and records <code>spinAt</code> (line 436). That step has already counted a slide too. While <code>spin &gt; 0</code> (lines 422–425):</p>
+<ul>
+<li>decel <code>1.4 · grip</code>, reported usage 1.5, state 4 (<code>stateOf</code>, line 470)</li>
+<li>visual yaw grows at 7 rad/s (<code>spinYaw</code>); drift decays as <code>exp(−3·DT)</code></li>
+<li>speed floor 0.3 m/s instead of the usual 1 (line 464), and still counted in <code>slideT</code></li>
+</ul>
+<p>Spins are turned off on grass because grass grip is only 55%. Almost any excursion onto grass would otherwise go past 1.7 and spin. The physics tests require 145% of the limit to spin in a 40 m corner but only understeer in a 120 m corner, where downforce has more to give.</p>
+
+<h2 id="grass">Grass costs grip and speed, but only the planned line decides track limits</h2>
+<p>A point is off track when it is more than <code>W/2 + KERB</code> from the centreline (W is the track width, 13–14 m; <code>KERB</code> = 1.5 m, so kerbs count as track). There are two separate checks:</p>
+<table class="stack">
+<thead><tr><th>Check</th><th>Where</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td>The car's actual position, including drift <code>d</code></td><td><code>stepCar</code>, line 418</td><td>Grip × 0.55, extra decel <code>4 + 0.008·v²</code> m/s² (<code>extraA</code>, line 357), adds to <code>grassT</code>, no spins</td></tr>
+<tr><td>The planned line</td><td><code>buildLine</code>, line 343 → <code>offCount</code></td><td><code>limits = ln.offCount &gt; 0</code> in <code>simulate</code> (line 497). The lap doesn't count ("Off track")</td></tr>
+</tbody>
+</table>
+<p>Sliding wide onto the grass during a lap never sets <code>limits</code>: the lost grip and the grass drag already cost time (comment at lines 495–496). At 150 km/h the grass term alone is about 18 m/s², which is roughly 1.8 g.</p>
+
+<h2 id="trace">Trace colours show the state first, then usage</h2>
+<p><code>simulate</code> stores the highest <code>lastUse</code> seen at each sample (line 487). In a normal step <code>use = max(ov, hypot(lat, tyre)/grip)</code>, so it covers braking and acceleration as well as cornering. In a slide it is <code>ov</code>, and in a spin 1.5. <code>useColor</code> in <code>src/app.html</code> (line 1079) picks the colour:</p>
+<table class="stack">
+<thead><tr><th>Colour</th><th>Legend label</th><th>Rule</th></tr></thead>
+<tbody>
+<tr><td><span style="color:var(--mag)">■</span> Magenta</td><td>Spin</td><td>state 4</td></tr>
+<tr><td><span style="color:var(--red)">■</span> Red</td><td>Sliding</td><td>state 3</td></tr>
+<tr><td><span style="color:var(--org)">■</span> Orange</td><td>At limit</td><td>usage ≥ 0.97 (includes the scrub band)</td></tr>
+<tr><td><span style="color:var(--yel)">■</span> Yellow</td><td>Near limit</td><td>0.75 ≤ usage &lt; 0.97</td></tr>
+<tr><td><span style="color:var(--grn)">■</span> Green</td><td>Grip to spare</td><td>usage &lt; 0.75</td></tr>
+</tbody>
+</table>
+<p>The corner editor's messages (<code>updateProj</code>, around line 1393) read the same simulated data. "N km/h over the limit" means the marker's target is above the corner limit. "Braking too late" means a sliding sample (state ≥ 3) appears between the brake point and the end of the hold, which is the common case.</p>
+
+<h2 id="history">Why the excess term was added: over-driving used to pay</h2>
+<p>Before commit <code>5b3f4b5</code> (PR #27, Dec 25 2026) the slide decel was only the scrub term, which reaches its 0.45·grip maximum at 25% over. Going 60% over cost the same as 25% over. Meanwhile running wide opened the radius and relieved the demand, so carrying too much speed into a corner could finish faster than taking it correctly. The fastest laps found by search were full of large slides.</p>
+<p>Measured on the Pro laps and in a fastest-lap search, before → after:</p>
+<div class="cmp">
+<div class="row"><span>Ardena slide time</span><div class="track"><div class="fill" style="width:71%;background:var(--red);opacity:.35"></div></div><span class="v">6.6 s</span></div>
+<div class="row"><span></span><div class="track"><div class="fill" style="width:29%;background:var(--red)"></div></div><span class="v">2.7 s</span></div>
+<div class="row"><span>Kestrel slide time</span><div class="track"><div class="fill" style="width:100%;background:var(--red);opacity:.35"></div></div><span class="v">9.3 s</span></div>
+<div class="row"><span></span><div class="track"><div class="fill" style="width:45%;background:var(--red)"></div></div><span class="v">4.2 s</span></div>
+</div>
+<table class="stack">
+<thead><tr><th>Measure</th><th class="n">Before</th><th class="n">After</th></tr></thead>
+<tbody>
+<tr><td>Pro time, Ardena GT3</td><td class="n">51.10 s</td><td class="n">51.29 s</td></tr>
+<tr><td>Pro time, Kestrel</td><td class="n">44.31 s</td><td class="n">44.56 s</td></tr>
+<tr><td>Share of slide time &gt; 20% over the limit (search)</td><td class="n">~44–52%</td><td class="n">~13–17%</td></tr>
+</tbody>
+</table>
+<p>Other approaches were tried first: grip fading during a slide, extra slide drag, a tighter drift cap (0.1·v), a slower recovery rate, and an excess factor of 3. The excess term with a factor of 8 was chosen: it made big overshoots clearly more expensive than small ones, and Pro times went up by only about 0.2 s.</p>
+<div class="note">Most slides start under braking: the car is still slowing down when the corner tightens past its limit. Brake earlier rather than choose a lower target speed. The in-game "Braking too late" message and its "Find brake point" button do exactly this.</div>
+
+<h2 id="determinism">The same plan must give the same lap on every device and on the server</h2>
+<ul>
+<li><b>Fixed step.</b> <code>DT = 1/120</code> s (line 9). <code>setDT</code> exists only for tests: "lap time converges with a smaller time step" checks that 1/480 s stays within 0.08 s, and that repeat runs are identical.</li>
+<li><b>Exact maths only.</b> Only <code>+ − × ÷</code> and <code>Math.sqrt</code> are correctly rounded in every engine. <code>DM</code> (lines 12–66) provides <code>sin/cos/atan2/acos/exp/cbrt/hypot</code> built from those, and <code>sq</code> replaces <code>**</code>. The comment at lines 13–16 gives the reason: a last-bit difference can push a plan sitting on <code>SPIN_AT</code> into a spin on one browser and not another, and a spin is worth 2+ s. <code>tests/determinism.test.js</code> rejects any banned <code>Math</code> call in the core.</li>
+<li><b>Server re-scoring.</b> <code>scorePlan</code> (line 763) is the official time: decode, canonicalise (<code>canonPlan</code>), <code>buildLine</code>, <code>simulate</code>. <code>scripts/build-functions.js</code> copies <code>core.js</code> into the Supabase functions with <code>CORE_HASH</code>, the first 12 hex digits of its SHA-256. The game sends its hash with every submission, and the server refuses a mismatch. So every edit to a constant here needs the functions redeployed (CI does this on pushes to <code>main</code> that touch the core), and the same plan can give a different time than it did before.</li>
+</ul>
+
+<h2 id="knobs">Tuning knobs and what each one trades</h2>
+<p>Any change here changes lap times and leaderboards. Rerun the physics tests and re-check the Pro laps.</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Constant</th><th>Value</th><th>Where</th><th>Raise it</th><th>Lower it</th></tr></thead>
+<tbody>
+<tr><td class="name"><code>SLIP_OK</code></td><td>0.03</td><td>l. 4</td><td>Wider no-slide margin; more forgiving</td><td>Slides start right at the limit; rounding-sensitive</td></tr>
+<tr><td class="name"><code>SPIN_AT</code></td><td>1.7</td><td>l. 4–5</td><td>Fewer spins; big overshoots become long slides</td><td>Spins sooner; harsher in slow corners</td></tr>
+<tr><td class="name">Excess factor</td><td>8</td><td>l. 433</td><td>Overshoots cost more; slides end sooner</td><td>Back toward "over-driving pays" (3 was too soft)</td></tr>
+<tr><td class="name">Scrub max / ramp</td><td>0.45 / 0.25</td><td>l. 433</td><td>Small slides cost more</td><td>Small slides nearly free</td></tr>
+<tr><td class="name">Drift cap</td><td>0.35·v</td><td>l. 430</td><td>Run wider, more radius relief, more grass</td><td>Stays tighter; demand stays high, so more spins (0.1 tested)</td></tr>
+<tr><td class="name">Recovery rate</td><td>9 m/s, floor 0.15</td><td>l. 454</td><td>Snaps back to the line faster</td><td>Lingers off-line for longer</td></tr>
+<tr><td class="name">Spin length / decel</td><td>2.2 s / 1.4·grip</td><td>l. 424, 436</td><td>Spins cost more time</td><td>Spins cost less</td></tr>
+<tr><td class="name"><code>GRASS.grip</code></td><td>0.55</td><td>l. 6</td><td>Grass excursions cheaper</td><td>Grass punishes harder</td></tr>
+<tr><td class="name"><code>GRASS.decel</code> / <code>drag</code></td><td>4 / 0.008</td><td>l. 6</td><td>Running wide costs more, especially when fast</td><td>Running wide costs less</td></tr>
+<tr><td class="name"><code>KERB</code></td><td>1.5 m</td><td>l. 7</td><td>More usable width for lines and slides</td><td>Tighter track limits</td></tr>
+<tr><td class="name"><code>mu</code>, <code>df</code> per car</td><td>see <code>CARS</code></td><td>l. 72–74</td><td>Higher corner limits; <code>df</code> lowers the flat-out radius</td><td>Slower corners</td></tr>
+<tr><td class="name"><code>DT</code></td><td>1/120 s</td><td>l. 9</td><td colspan="2">Don't change casually: it alters every lap, and its result must match on the server</td></tr>
+</tbody>
+</table>
+</div>
+<div class="pager"><a href="car.html">← Car simulation</a><a href="daily.html">Daily generator →</a></div>
+</main>
+</body>
+</html>
