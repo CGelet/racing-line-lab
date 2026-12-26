@@ -30,6 +30,27 @@ test('loads and draws the circuit', async ({ page }) => {
   expect(await errors()).toEqual([]);
 });
 
+test('every visit opens on the daily, and the other tracks keep their saved lines', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await expect(page.locator('[data-trk=daily]')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, '[data-trk=ardena]');
+  await expect(page.locator('[data-trk=ardena]')).toHaveAttribute('aria-pressed', 'true');
+  // a returning player who last edited Ardena: their line is saved and Ardena was their last track
+  const mine = await page.evaluate(() => {
+    const p = JSON.parse(RLL_TEST.ctrl()); p[3][0] += 2;
+    const s = JSON.parse(localStorage.getItem('racing-line-lab-v1'));
+    s.track = 'ardena'; s.plans.ardena = { ctrl: p, marks: [] };
+    localStorage.setItem('racing-line-lab-v1', JSON.stringify(s));
+    return JSON.stringify(p);
+  });
+  await page.reload();
+  await expect(page.locator('[data-trk=daily]')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, '[data-trk=ardena]');
+  expect(JSON.parse(await page.evaluate(() => RLL_TEST.ctrl()))[3]).toEqual(JSON.parse(mine)[3]);   // the edited node came back
+  expect(await errors()).toEqual([]);
+});
+
 test('time trial lap runs to a result', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(URL);
@@ -128,7 +149,7 @@ test('phone full screen: the map fills the screen with the tools on it, the spee
   const vp = page.viewportSize(), box = await page.locator('#stage').boundingBox();
   expect(Math.round(box.width)).toBe(vp.width); expect(Math.round(box.height)).toBe(vp.height);
   expect(await page.locator('#stage .ctl #go').count()).toBe(1);               // Run lap is on the map
-  await expect(page.locator('#fsName')).toContainText('Ardena');
+  await expect(page.locator('#fsName')).toContainText('Daily');
   await expect(page.locator('#trace')).toBeHidden();
   await press(page, '#fsGr');
   await expect(page.locator('#trace')).toBeVisible();
@@ -261,7 +282,7 @@ test('sectors: three timed sectors on the result that add up to the lap, kept as
   const pb = await page.evaluate(() => RLL_TEST.pbSectors());
   pb.forEach((v, j) => expect(Math.abs(v - parseFloat(secs[j]))).toBeLessThan(0.006));
   const share = await page.evaluate(() => RLL_TEST.share());
-  expect(share).toMatch(/^Racing Line Lab · Ardena Circuit · GT3\n.+ · \d+\.\d\d s\nS1 \S+ \d+\.\d\d {2}S2 \S+ \d+\.\d\d {2}S3 \S+ \d+\.\d\d\n🟩🟨🟧 = gold\/silver\/bronze pace\nhttps?:\/\//u);
+  expect(share).toMatch(/^Racing Line Lab · Daily #\d+ · GT3\n.+ · \d+\.\d\d s\nS1 \S+ \d+\.\d\d {2}S2 \S+ \d+\.\d\d {2}S3 \S+ \d+\.\d\d\n🟩🟨🟧 = gold\/silver\/bronze pace\nhttps?:\/\//u);
   await expect(page.locator('#rShare')).toBeVisible();
   // in-game colours follow your own bests: the first lap has nothing to beat (grey, or purple at gold pace)
   const cols = () => page.locator('#rSec > div').evaluateAll(ds => ds.map(d => d.style.getPropertyValue('--c')));

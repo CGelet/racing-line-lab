@@ -2262,7 +2262,11 @@ window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () =
   markXY: k => { const m = PL().marks[k], i = posAt(m.u * line.L), r = cv.getBoundingClientRect(), [x, y] = w2s(line.x[i], line.y[i]); return { x: r.left + x, y: r.top + y }; } };
 // ---------- boot ----------
 function start(d) {
+  const hot = d && typeof d === 'object' && d.plans;   // a live-reload snapshot keeps its track
   load(d);
+  // Every visit opens on today's daily, so nobody has to look for it. Saved lines, bests and the random seed for the
+  // other tracks are untouched: switching back finds them as they were.
+  if (!hot) S.track = 'daily';
   $('pname').value = S.name;
   C.setCar(S.car); C.setAero(S.aero); S.track = C.setTrack(S.track); trackPro();
   bounds(); buildScene(); cam.cx = BB[0] + BW / 2; cam.cy = BB[1] + BH / 2;
