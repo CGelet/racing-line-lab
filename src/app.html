@@ -114,10 +114,14 @@ claude-share{--claude-radius:10px}
 .lbrow.day:hover{background:var(--hi)}
 .lbempty{padding:22px 12px;text-align:center;color:var(--mute);font-size:14px}
 .lbwatch{position:relative;margin-bottom:10px;border-radius:14px;overflow:hidden;background:linear-gradient(160deg,#1f5530,#173f24)}
-.lbwatch canvas{display:block;width:100%;height:260px}
-.lbwi{display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(10,12,15,.75);font-size:13px}
+.lbwatch canvas{display:block;width:100%;height:320px}
+@media(max-width:600px){.lbwatch canvas{height:260px}}
+.lbwi{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(10,12,15,.85);font-size:13px}
+.lbwn{display:flex;flex-direction:column;min-width:0;flex:1}.lbwn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lbwi span{color:var(--mute);font-variant-numeric:tabular-nums}
-.lbwi button{margin-left:auto;min-height:34px;font-size:13px}
+.lbwi button{min-height:34px;font-size:13px}
+#lbWPlay,#lbWSpd,#lbWCam{min-width:44px;padding:0 10px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.lbwi{flex-wrap:wrap}.lbwn{flex-basis:100%}#lbWClose{margin-left:auto}}
 .lbnote{margin:12px 0 0;color:var(--mute);font-size:12px;line-height:1.45}
 .linkb{min-height:0;padding:0;border:0;background:none;color:var(--acc);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px;display:inline}
 .linkb:active:not(:disabled){transform:none}
@@ -186,7 +190,7 @@ claude-share{--claude-radius:10px}
       <label><span>Downforce</span><select id="lbAero"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
     </div>
     <div class="lbstat" id="lbStat"></div>
-    <div class="lbwatch" id="lbWatch" hidden><canvas id="lbCv"></canvas><div class="lbwi"><b id="lbWName"></b><span id="lbWT"></span><button type="button" id="lbWClose">Back to the board</button></div></div>
+    <div class="lbwatch" id="lbWatch" hidden><canvas id="lbCv" aria-label="Replay of this lap"></canvas><div class="lbwi"><div class="lbwn"><b id="lbWName"></b><span id="lbWT"></span></div><button type="button" id="lbWPlay" aria-label="Pause">❚❚</button><button type="button" id="lbWSpd" aria-label="Playback speed">2×</button><button type="button" id="lbWCam" aria-label="Camera">Whole track</button><button type="button" id="lbWClose">Back to the board</button></div></div>
     <div class="lblist" id="lbList"></div>
     <p class="lbnote">Times are checked by re-running each posted plan. Posting stores your name, plan, time and a random ID from this browser; when a daily closes, the plans of its top 20 can be watched by anyone. Your IP address is never stored. <button type="button" class="linkb" data-feedback>Send feedback</button></p>
   </div>
@@ -1227,8 +1231,8 @@ function drawMarks() {
     ctx.globalAlpha = 1;
   }
 }
-function drawCar(x, y, h, color, ghostCar, braking, big) {
-  const c = ctx, f = Math.max(1, (big ? 22 : 19) / (4.7 * S_()));
+function drawCar(x, y, h, color, ghostCar, braking, big, on, px) {   // on/px: another canvas, car length in pixels
+  const c = on || ctx, f = px ? px / 4.7 : Math.max(1, (big ? 22 : 19) / (4.7 * S_()));
   c.save(); c.translate(x, y); c.rotate(h); c.scale(f, f);
   const body = new Path2D('M-2.3 -0.82 L-2.3 0.82 C-1.4 0.98 0.2 0.98 1.05 0.7 C1.8 0.5 2.3 0.32 2.42 0 C2.3 -0.32 1.8 -0.5 1.05 -0.7 C0.2 -0.98 -1.4 -0.98 -2.3 -0.82 Z');
   if (ghostCar) { c.globalAlpha = 0.45; c.fillStyle = color; c.fill(body); c.globalAlpha = 1; c.restore(); return; }
@@ -2219,12 +2223,19 @@ $('lbMap').addEventListener('change', e => { lbSel.map = e.target.value; $('lbWa
 $('lbCar').addEventListener('change', e => { lbSel.car = e.target.value; $('lbWatch').hidden = true; loadBoard(); });
 $('lbAero').addEventListener('change', e => { lbSel.aero = e.target.value; $('lbWatch').hidden = true; loadBoard(); });
 
-// --- watch a fastest line on a closed daily: re-simulated here from its plan, drawn on a small map ---
-let wAnim = 0;
+// --- watch a fastest line on a closed daily: re-simulated here from its plan and replayed on a small map ---
+// Follow view (default): the camera zooms in on the car, with a small whole-track map in the corner. Whole-track view
+// shows the full circuit. Both draw kerbs, asphalt, the start line, the planned line with its brake and throttle
+// markers, the car, a fading trail coloured by what it's doing (throttle, braking, holding, sliding, spin), and a
+// speed readout.
+let wAnim = 0, wTok = 0, wSpeed = 2, wPaused = false, wFollow = true;   // wTok: only the newest replay keeps animating
+const W_SPEEDS = [1, 2, 4];
 async function watch(rt, day, car, aero) {
   const box = $('lbWatch'); box.hidden = false; $('lbWName').textContent = rt.rank ? `#${rt.rank} ${rt.name}` : rt.name; $('lbWT').textContent = 'Loading…';
+  cancelAnimationFrame(wAnim); clearTimeout(wAnim); const tok = ++wTok;
   try {
     const dt = await LB.dayTrack(day), t = dt.track;
+    if (tok !== wTok) return;
     const o = JSON.parse(b64d(rt.code.slice(5))), plan = C.decodePlan(t, o.d, o.m);
     C.setTrack(t); C.setCar(car); C.setAero(aero);
     const ln = C.buildLine(plan.ctrl), r = C.simulate(ln, C.expand(plan.marks, ln.L), true);
@@ -2232,24 +2243,92 @@ async function watch(rt, day, car, aero) {
     C.setCar(S.car); C.setAero(S.aero); C.setTrack(S.track);
     $('lbWT').textContent = `${r.dnf ? 'DNF' : r.time.toFixed(3) + ' s'} · ${C.CARS[car].name}, ${aero} downforce`;
     const cv2 = $('lbCv'), g = cv2.getContext('2d'), dpr = devicePixelRatio || 1, w = cv2.clientWidth, h = cv2.clientHeight;
-    cv2.width = w * dpr; cv2.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cv2.width = w * dpr; cv2.height = h * dpr;
     const xs = cen.x, ys = cen.y, x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const sc = Math.min((w - 30) / (x1 - x0), (h - 30) / (y1 - y0)), ox = (w - (x1 - x0) * sc) / 2 - x0 * sc, oy = (h - (y1 - y0) * sc) / 2 - y0 * sc;
-    const path = (X, Y) => { g.beginPath(); for (let i = 0; i < X.length; i++) g[i ? 'lineTo' : 'moveTo'](ox + X[i] * sc, oy + Y[i] * sc); g.closePath(); };
-    const F = r.frames, nf = 6, frames = F.length / nf;
-    cancelAnimationFrame(wAnim); const t0 = performance.now();
+    const fit = Math.min((w - 40) / (x1 - x0), (h - 90) / (y1 - y0)), tcx = (x0 + x1) / 2, tcy = (y0 + y1) / 2 - 12 / fit;
+    const zoomS = Math.max(fit * 2.5, Math.min(w, h) / 140);   // follow view: about 140 m across the shorter side
+    const trackPath = new Path2D(), linePath = new Path2D();
+    xs.forEach((x, i) => trackPath[i ? 'lineTo' : 'moveTo'](x, ys[i])); trackPath.closePath();
+    for (let i = 0; i < ln.n; i++) linePath[i ? 'lineTo' : 'moveTo'](ln.x[i], ln.y[i]); linePath.closePath();
+    const marks = plan.marks.map(m => { const i = Math.min(ln.n - 1, Math.round(m.u * ln.L / ln.ds)); return { x: ln.x[i], y: ln.y[i], m }; });
+    const F = r.frames, nf = 6, frames = F.length / nf, carCol = C.CARS[car].color, TRAIL = 150;
+    let clock = 0, last = performance.now(), camX = F[0], camY = F[1];
+    // the world: grass, track, start line, planned line; scale sc px per metre, (cx, cy) at the canvas centre
+    function world(sc, cx, cy) {
+      const T = (x, y) => [w / 2 + (x - cx) * sc, h / 2 + (y - cy) * sc];
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#24623b'); gr.addColorStop(1, '#174528'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (w / 2 - cx * sc), dpr * (h / 2 - cy * sc));
+      g.lineJoin = 'round'; g.lineCap = 'round'; const px = 1 / sc;
+      g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = cen.W + 7 * px; g.stroke(trackPath);
+      g.strokeStyle = '#e9e9e9'; g.lineWidth = cen.W + Math.max(2.4 * px, 1.2); g.stroke(trackPath);
+      g.strokeStyle = '#33373e'; g.lineWidth = cen.W; g.stroke(trackPath);
+      { const a = Math.atan2(ys[1] - ys[0], xs[1] - xs[0]); g.save(); g.translate(xs[0], ys[0]); g.rotate(a);
+        const n = 6, q = cen.W / n; for (let k = 0; k < n; k++) for (let m = 0; m < 2; m++) { g.fillStyle = (k + m) % 2 ? '#111' : '#fff'; g.fillRect(-q + m * q, -cen.W / 2 + k * q, q, q); } g.restore(); }
+      g.setLineDash([4 * px, 5 * px]); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1.4 * px; g.stroke(linePath); g.setLineDash([]);
+      return T;
+    }
+    function trail(fi, sc) {
+      g.lineCap = 'round'; g.lineWidth = Math.max(3.5 / sc, 1.4);
+      for (let j = Math.max(1, fi - TRAIL); j <= fi; j++) {
+        const a = (j - 1) * nf, c = j * nf; g.globalAlpha = 0.15 + 0.85 * (1 - (fi - j) / TRAIL);
+        g.strokeStyle = SCOL[F[c + 4]] || '#fff'; g.beginPath(); g.moveTo(F[a], F[a + 1]); g.lineTo(F[c], F[c + 1]); g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
+    function markers(T, big) {
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `600 ${big ? 12 : 10}px Inter, system-ui, sans-serif`;
+      for (const { x, y, m } of marks) {
+        const [px, py] = T(x, y); if (px < -20 || px > w + 20 || py < -20 || py > h + 20) continue;
+        g.fillStyle = m.type === 'corner' ? '#ff4040' : m.type === 'thr' ? '#3aa0ff' : '#a46bff'; g.strokeStyle = '#111'; g.lineWidth = 1.5;
+        g.beginPath(); g.arc(px, py, big ? 5 : 4, 0, 7); g.fill(); g.stroke();
+        const tx = m.type === 'corner' ? `${Math.round(m.v)}` : m.type === 'thr' ? `${Math.round(m.val)}%` : '';
+        if (tx) { const tw = g.measureText(tx).width + 8, hh = big ? 16 : 13; g.fillStyle = 'rgba(10,12,15,.82)'; g.beginPath(); g.roundRect(px - tw / 2, py - hh - 6, tw, hh, 4); g.fill(); g.fillStyle = '#fff'; g.fillText(tx, px, py - hh / 2 - 6); }
+      }
+    }
+    function minimap(fi) {   // follow view: the whole track small, bottom right, with the car's position
+      const mw = Math.min(130, w * 0.3), ms = Math.min((mw - 16) / (x1 - x0), (mw * 0.8 - 16) / (y1 - y0)), mh = (y1 - y0) * ms + 16, mx = w - mw - 10, my = h - mh - 14;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = 'rgba(10,12,15,.7)'; g.beginPath(); g.roundRect(mx, my, mw, mh, 8); g.fill();
+      const ox = mx + (mw - (x1 - x0) * ms) / 2 - x0 * ms, oy = my + 8 - y0 * ms;
+      g.setTransform(dpr * ms, 0, 0, dpr * ms, dpr * ox, dpr * oy); g.strokeStyle = '#6b7380'; g.lineWidth = 3 / ms; g.stroke(trackPath);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = carCol; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.arc(ox + F[fi * nf] * ms, oy + F[fi * nf + 1] * ms, 4, 0, 7); g.fill(); g.stroke();
+    }
+    const setBtns = () => { $('lbWSpd').textContent = wSpeed + '×'; $('lbWPlay').textContent = wPaused ? '▶' : '❚❚'; $('lbWPlay').setAttribute('aria-label', wPaused ? 'Play' : 'Pause'); $('lbWCam').textContent = wFollow ? 'Whole track' : 'Follow car'; };
+    setBtns();
     const frame = now => {
-      if (box.hidden) return;
-      g.clearRect(0, 0, w, h);
-      path(xs, ys); g.lineJoin = 'round'; g.strokeStyle = '#3a3f47'; g.lineWidth = Math.max(4, cen.W * sc); g.stroke();
-      path(ln.x, ln.y); g.strokeStyle = '#ffd400'; g.lineWidth = 2; g.stroke();
-      const k = Math.min(frames - 1, Math.floor((now - t0) / 1000 * 60 * 2)) * nf;   // 2x speed
-      g.fillStyle = '#ff4040'; g.beginPath(); g.arc(ox + F[k] * sc, oy + F[k + 1] * sc, 5, 0, 7); g.fill();
-      if (k / nf < frames - 1) wAnim = requestAnimationFrame(frame); else setTimeout(() => { if (!box.hidden) watch(rt, day, car, aero); }, 1500);
+      if (box.hidden || tok !== wTok) return;
+      const dtm = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (!wPaused) clock += dtm * wSpeed;   // rAF's first stamp can be earlier than `last`
+      const fi = Math.max(0, Math.min(frames - 1, Math.floor(clock * 60))), k = fi * nf, st = F[k + 4], v = F[k + 3];
+      // camera: in follow view it eases towards a point a little ahead of the car
+      const ax = F[k] + Math.cos(F[k + 2]) * v * 0.6, ay = F[k + 1] + Math.sin(F[k + 2]) * v * 0.6, e = 1 - Math.exp(-dtm * 6);
+      camX += (ax - camX) * (clock < 0.05 ? 1 : e); camY += (ay - camY) * (clock < 0.05 ? 1 : e);
+      const sc = wFollow ? zoomS : fit, T = world(sc, wFollow ? camX : tcx, wFollow ? camY : tcy);
+      trail(fi, sc);
+      markers(T, wFollow);
+      const [cx, cy] = T(F[k], F[k + 1]);
+      drawCar(cx, cy, F[k + 2], carCol, false, st === 1, false, g, wFollow ? Math.max(20, 4.7 * sc) : 16);
+      if (wFollow) minimap(fi);
+      // readout: speed, what the car is doing, lap clock; progress along the bottom
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const tNow = Math.min(fi / 60, r.time || fi / 60), kmh = Math.round(v * 3.6);
+      g.fillStyle = 'rgba(10,12,15,.8)'; g.beginPath(); g.roundRect(10, 10, 176, 40, 10); g.fill();
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = '700 22px Titillium Web, Arial Narrow, sans-serif';
+      g.fillText(kmh, 20, 39); const sw = g.measureText(kmh).width;
+      g.font = '600 11px Inter, system-ui, sans-serif'; g.fillStyle = '#8e97a2'; g.fillText('km/h', 24 + sw, 39);
+      g.fillStyle = SCOL[st] || '#fff'; g.beginPath(); g.arc(108, 30, 4.5, 0, 7); g.fill();
+      g.fillStyle = '#eef1f4'; g.font = '600 12.5px Inter, system-ui, sans-serif'; g.fillText(STATES[st] || '', 117, 34.5);
+      g.textAlign = 'right'; g.fillStyle = 'rgba(10,12,15,.8)'; g.beginPath(); g.roundRect(w - 98, 10, 88, 40, 10); g.fill();
+      g.fillStyle = '#fff'; g.font = '700 18px Titillium Web, Arial Narrow, sans-serif'; g.fillText(tNow.toFixed(2) + ' s', w - 20, 37);
+      g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(0, h - 3, w, 3); g.fillStyle = '#ffd400'; g.fillRect(0, h - 3, w * (fi + 1) / frames, 3);
+      if (fi < frames - 1 || wPaused) wAnim = requestAnimationFrame(frame);
+      else wAnim = setTimeout(() => { if (!box.hidden && tok === wTok) { clock = 0; last = performance.now(); wAnim = requestAnimationFrame(frame); } }, 1500);
     };
     wAnim = requestAnimationFrame(frame);
   } catch (e) { $('lbWT').textContent = 'Could not load that line.'; }
 }
+$('lbWCam').addEventListener('click', () => { wFollow = !wFollow; $('lbWCam').textContent = wFollow ? 'Whole track' : 'Follow car'; });
+$('lbWPlay').addEventListener('click', () => { wPaused = !wPaused; $('lbWPlay').textContent = wPaused ? '▶' : '❚❚'; $('lbWPlay').setAttribute('aria-label', wPaused ? 'Play' : 'Pause'); });
+$('lbWSpd').addEventListener('click', () => { wSpeed = W_SPEEDS[(W_SPEEDS.indexOf(wSpeed) + 1) % W_SPEEDS.length]; $('lbWSpd').textContent = wSpeed + '×'; });
 $('lbWClose').addEventListener('click', () => { $('lbWatch').hidden = true; cancelAnimationFrame(wAnim); });
 
 // --- feedback ---
