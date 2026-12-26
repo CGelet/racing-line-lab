@@ -40,3 +40,13 @@ test('the page loads no third-party resources and ships its fonts', () => {
   assert.ok(!/fonts\.googleapis|fonts\.gstatic/.test(html));
   for (const f of html.matchAll(/url\(fonts\/([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(dist, 'fonts', f[1])), f[1]);
 });
+
+test('link previews: Open Graph tags point at the preview image, which the build ships at 1200x630', () => {
+  const { html } = build({});
+  assert.match(html, /<meta property="og:image" content="https:\/\/playracingline\.com\/og\.png">/);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+  for (const k of ['og:title', 'og:description', 'og:url']) assert.match(html, new RegExp(`<meta property="${k}" content="[^"]+">`), k);
+  const png = fs.readFileSync(path.join(dist, 'og.png'));
+  assert.strictEqual(png.readUInt32BE(16), 1200); assert.strictEqual(png.readUInt32BE(20), 630);
+  assert.ok(png.length < 600 * 1024, 'small enough for chat apps');
+});
