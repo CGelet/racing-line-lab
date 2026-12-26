@@ -73,6 +73,41 @@ test('time trial lap runs to a result', async ({ page }) => {
   expect(await errors()).toEqual([]);
 });
 
+test('line history: laps are kept with their times, saved lines keep their name, and loading one brings it back', async ({ page }) => {
+  const errors = watchErrors(page), phone = test.info().project.name === 'phone';
+  await page.goto(URL);
+  // save the untouched line by name, without running it
+  await press(page, '#linesBtn');
+  await expect(page.locator('#lnList')).toContainText('No lines yet');
+  await page.fill('#lnName', 'plain'); await press(page, '#lnKeep');
+  await expect(page.locator('.lnrow')).toHaveCount(1);
+  await expect(page.locator('.lnrow').first()).toContainText('Not run');
+  await press(page, '#ln [data-close]');
+  // add a corner marker and run that line
+  await press(page, '[data-mode=corner]');
+  const p = await trackPoint(page, 960);
+  phone ? await page.touchscreen.tap(p.x, p.y) : await page.mouse.click(p.x, p.y);
+  await expect.poll(() => page.evaluate(() => RLL_TEST.marks().length)).toBe(1);
+  await page.keyboard.press('Escape');
+  await press(page, '[data-spd="4"]'); await press(page, '#go');
+  await expect(page.locator('#result')).toHaveClass(/on/, { timeout: 45_000 });
+  const shown = (await page.locator('#rT').textContent()).replace(' s', '');
+  await press(page, '#rClose');
+  await press(page, '#linesBtn');
+  await expect(page.locator('.lnrow')).toHaveCount(2);
+  const ran = page.locator('.lnrow.cur');
+  await expect(ran).toContainText('on the map now');
+  if (/^\d/.test(shown)) expect(parseFloat(await ran.locator('.tm').textContent()).toFixed(2)).toBe(shown);
+  // history survives a reload, then load the saved line: the marker goes again
+  await page.reload();
+  await press(page, '#linesBtn');
+  await expect(page.locator('.lnrow')).toHaveCount(2);
+  await press(page, '.lnrow:has-text("plain") [data-a=load]');
+  await expect(page.locator('#ln')).toBeHidden();
+  expect(await page.evaluate(() => RLL_TEST.marks().length)).toBe(0);
+  expect(await errors()).toEqual([]);
+});
+
 test('race mode and pass markers are hidden', async ({ page }) => {
   await page.goto(URL);
   for (const sel of ['[data-gm=race]', '[data-gm=tt]', '[data-mode=pass]']) await expect(page.locator(sel)).toBeHidden();
@@ -164,7 +199,7 @@ test('phone full screen: the map fills the screen with the tools on it, the spee
   expect(await page.locator('#stage .ctl #go').count()).toBe(1);               // Run lap is on the map
   await expect(page.locator('#fsName')).toContainText('Daily');
   await expect(page.locator('#trace')).toBeHidden();
-  await press(page, '#fsGr');
+  await press(page, '#fsMore'); await press(page, '#fsGr');
   await expect(page.locator('#trace')).toBeVisible();
   await press(page, '#fsExit');
   expect(await page.locator('#stage .ctl').count()).toBe(0);
@@ -349,6 +384,27 @@ test('intro: the ? button opens every action in a grid, and it closes with the b
 });
 
 // Leaderboard: hidden without a backend; with the preview backend (the build's RLL_LB_MOCK) a lap can be posted.
+test('full screen: history and the leaderboard open on top of the map, and Esc closes them without leaving full screen', async ({ page }) => {
+  const fs = require('fs'), html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'index.html'), 'utf8');
+  fs.mkdirSync(path.join(__dirname, '..', 'test-results'), { recursive: true });
+  const f = path.join(__dirname, '..', 'test-results', 'lb-fs-' + test.info().project.name + '.html');
+  fs.writeFileSync(f, html.replace('const LB_CFG = null;', 'const LB_CFG = {"mock":true};'));
+  const errors = watchErrors(page);
+  await page.goto('file://' + f);
+  await press(page, '#fsBtn');
+  await expect(page.locator('#stage')).toHaveClass(/fs/);
+  const onTop = id => page.evaluate(id => { const r = document.querySelector(id + ' .mcard').getBoundingClientRect(); return document.getElementById(id.slice(1)).contains(document.elementFromPoint(r.left + r.width / 2, r.top + 30)); }, id);
+  for (const [btn, dlg] of [['#fsHist', '#ln'], ['#fsLb', '#lb']]) {
+    await press(page, '#fsMore'); await press(page, btn);
+    await expect(page.locator(dlg)).toBeVisible();
+    expect(await onTop(dlg)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator(dlg)).toBeHidden();
+    await expect(page.locator('#stage')).toHaveClass(/fs/);
+  }
+  expect(await errors()).toEqual([]);
+});
+
 test('leaderboard and feedback stay hidden without a backend', async ({ page }) => {
   test.skip(test.info().project.name !== 'desktop', 'layout-independent');
   await page.goto(URL);
