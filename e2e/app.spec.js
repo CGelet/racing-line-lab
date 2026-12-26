@@ -51,6 +51,19 @@ test('every visit opens on the daily, and the other tracks keep their saved line
   expect(await errors()).toEqual([]);
 });
 
+test('medal times: the page and tools/medal-refs.js (what the server stores for an open daily) agree exactly', async ({ page }) => {
+  test.skip(test.info().project.name === 'phone', 'same maths on any screen');
+  const C = require('../src/core.js'), D = require('../src/daily-pro.js'), { medalRefs } = require('../tools/medal-refs.js');
+  await page.goto(URL);
+  for (const car of ['gt', 'formula', 'hatch']) {
+    await page.click(`[data-car=${car}]`);
+    const got = await page.evaluate(() => RLL_TEST.medals());
+    const code = D.days[got.day - D.first], t = C.dailyTrack(got.day, C.dailyHint(code)), R = medalRefs(t, C.dailyDecode(t, code))[car];
+    expect(got.times).toEqual([1.04, 1.10, 1.18].map(f => +(R.t * f).toFixed(1)));
+    expect(got.sec).toEqual(R.sec);
+  }
+});
+
 test('time trial lap runs to a result', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(URL);

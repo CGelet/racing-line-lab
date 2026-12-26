@@ -100,7 +100,7 @@ bytes 2..   per handle, per axis: round((pro − pts) · 4), clamped to ±127   
 <p><code>dailyDecode</code> (line 701) returns <code>null</code> if the checksum or the length doesn't match. A line made for an older generator is then ignored and searched again, instead of being applied to the wrong track. <code>dailyHint</code> returns byte 0, so the game can go straight to the right generator candidate (<code>dailyTrack(day, hint)</code>; see <a href="daily.html">The daily track generator</a>). The round trip is accurate to within 0.18 m (test "pro-line encoding round-trips").</p>
 
 <h2 id="medals">Medals are 4%, 10% and 18% above the car's best ideal lap on the pro line</h2>
-<p><code>medals()</code> (app lines 773–787) is cached per track and car (<code>comboKey</code>):</p>
+<p><code>medals()</code> (<code>src/app.html</code>) is cached per track and car (<code>comboKey</code>). For an open server daily it takes the reference time and sectors from the server's <code>medals</code> instead of computing them (see <a href="#reveal">below</a>); otherwise:</p>
 <pre><code>ref = min over aero in {low, medium, high} of ideal(proLine()).time   // this car, standing start
 gold   = round1(ref · 1.04)
 silver = round1(ref · 1.10)
@@ -156,7 +156,7 @@ medal  = first target with lapTime ≤ target</code></pre>
 <pre><code>where now() &gt;= opens_at                                           -- nothing before the day opens
 code = case when now() &gt;= opens_at + interval '24 hours' then code end   -- null while open</code></pre>
 <p>This uses the same 24-hour rule as the <code>routes</code> view, which reveals the top 20 player plans of a closed daily, and <code>closed_days</code>, which serves a closed day's track and pro line so a revealed route can be drawn and re-run. In the game, the Pro row is placed in time order among the players, and it gets <b>Watch</b> and <b>Code</b> buttons only when <code>pro.code</code> is present (app lines 2189–2192).</p>
-<p class="ref">What's held back is the ghost's plan (its markers and its rounded line), not the line itself. <code>today_track</code> sends the encoded pro line to the browser while the day is open, because <code>medals()</code> needs it on the device. The game never draws it.</p>
+<p class="ref">While the day is open nothing near-optimal reaches the browser: neither the ghost's plan nor the pro line itself. <code>today_track</code> returns <code>pro</code> as null until 24 hours after <code>opens_at</code> (migration <code>20261226000000_medal_refs.sql</code>) and sends <code>medals</code> instead: for each car the reference lap time and sector times that <code>medals()</code> would compute, worked out on the server by <code>tools/medal-refs.js</code> when <code>tools/publish-days.js</code> stores the day. An e2e test checks that the page and <code>medal-refs.js</code> give identical medal times.</p>
 
 <h2 id="gap">Known limitation: the Pro is not the fastest possible lap</h2>
 <p>An experimental "fastest lap search" outside this repo found laps about 2.5 s quicker than the Pro ghost on some tracks. Most of the gain came from braking points and line choice, not from sliding. This is a limitation of the reference, not a feature. The code shows where the room is:</p>

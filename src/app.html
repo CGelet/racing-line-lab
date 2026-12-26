@@ -773,7 +773,10 @@ function proLine() { return proCache[S.track] || (proCache[S.track] = C.buildLin
 function medals() {
   const k = comboKey(); if (medalCache[k]) return medalCache[k];
   let best = 1e9, sec = null;
-  for (const a of ['low', 'medium', 'high']) {
+  // an open server daily: the server sends the reference times instead of the pro line (it stays hidden until close)
+  const R = S.track === 'daily' && srvDaily && C.TRACKS.daily.medalRefs && C.TRACKS.daily.medalRefs[S.car];
+  if (R && Number.isFinite(R.t) && Array.isArray(R.sec) && R.sec.length === 3) { best = R.t; sec = R.sec.slice(); }
+  else for (const a of ['low', 'medium', 'high']) {
     C.setAero(a); const pl = proLine(), id = C.ideal(pl);
     if (id.time < best) {   // sector times of that ideal lap, for the sector colours
       best = id.time; const cut = C.sectorS(pl).map(s => Math.round(s / pl.ds)), T = [0]; let t = 0;
@@ -2283,7 +2286,9 @@ $('lbBtn').hidden = $('fbOpen').hidden = !LB_ON;
 // made on the built-in track before the server answered is dropped: it was for a different circuit.
 function applyServerDaily(row) {
   if (!row || row.day !== DAY || !row.track || !Array.isArray(row.track.pts)) return false;
-  const t = row.track; t.pro = C.dailyDecode(t, row.pro) || t.pts.map(p => p.slice());
+  // While the day is open the server sends medal times (row.medals) and no pro line; the pro line comes once it closes.
+  const t = row.track; t.pro = (row.pro && C.dailyDecode(t, row.pro)) || t.pts.map(p => p.slice());
+  if (!row.pro && row.medals && typeof row.medals === 'object') t.medalRefs = row.medals;
   C.TRACKS.daily = t; srvDaily = true;
   const p = srvPlanSaved, k = tKey('daily');
   if (p && !S.plans[k] && okPts(p.ctrl, t.pts.length)) S.plans[k] = { ctrl: p.ctrl, marks: cleanMarks(p.marks), snap: true };
@@ -2291,11 +2296,11 @@ function applyServerDaily(row) {
   if (S.track === 'daily' && !run) switchTrack('daily'); else renderSetup();
   return true;
 }
-if (SRV) fetch(LB_CFG.url + '/rest/v1/today_track?select=day,track,pro&order=day.desc&limit=1', { headers: { apikey: LB_CFG.anon, Authorization: 'Bearer ' + LB_CFG.anon } })
+if (SRV) fetch(LB_CFG.url + '/rest/v1/today_track?select=*&order=day.desc&limit=1', { headers: { apikey: LB_CFG.anon, Authorization: 'Bearer ' + LB_CFG.anon } })
   .then(r => r.ok ? r.json() : []).then(rows => applyServerDaily(rows[0])).catch(() => {});
 
 // Read-only hooks for automated tests (e2e/app.spec.js).
-window.RLL_TEST = { camera: () => ({ ...cam }), running: () => !!run, code: () => makeCode(), share: () => shareText(), sectors: () => C.sectors.slice(), pbSectors: () => S.sec[comboKey()] || null,
+window.RLL_TEST = { camera: () => ({ ...cam }), medals: () => { const M = medals(); return { times: M.map(m => m[0]), sec: M.sec, day: DAY }; }, running: () => !!run, code: () => makeCode(), share: () => shareText(), sectors: () => C.sectors.slice(), pbSectors: () => S.sec[comboKey()] || null,
   marks: () => PL().marks.map(m => ({ type: m.type, u: m.u })), ctrl: () => JSON.stringify(PL().ctrl), ctrlXY: k => { const r = cv.getBoundingClientRect(), [x, y] = w2s(PL().ctrl[k][0], PL().ctrl[k][1]); return { x: r.left + x, y: r.top + y }; }, selected: () => sel && PL().marks.indexOf(sel),
   markXY: k => { const m = PL().marks[k], i = posAt(m.u * line.L), r = cv.getBoundingClientRect(), [x, y] = w2s(line.x[i], line.y[i]); return { x: r.left + x, y: r.top + y }; } };
 // ---------- boot ----------

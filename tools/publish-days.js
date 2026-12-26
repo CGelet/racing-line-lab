@@ -1,12 +1,14 @@
 // Stores today's and tomorrow's server dailies in Supabase (the days table), if missing, with their pro ghosts
-// (tools/pro-ghost.js); adds pro ghosts to any stored day without them; redoes the pro ghosts of today's and later
-// days stored by an older core (a physics change moves their times); then runs the cleanup.
+// (tools/pro-ghost.js) and medal reference times (tools/medal-refs.js); adds ghosts or medals to any stored day
+// without them; redoes both for today's and later days stored by an older core (a physics change moves their times);
+// then runs the cleanup.
 // Run by .github/workflows/supabase.yml after a deploy and by nightly.yml at midnight New York. Needs, from the
 // environment only: SUPABASE_PROJECT_REF, SUPABASE_SERVICE_ROLE_KEY, RLL_DAILY_SECRET. Prints no secret values.
 //   node tools/publish-days.js [--iters 4000] [--ahead 1]
 'use strict';
 const { serverDaily, coreHash } = require('./daily-seed.js');
 const { proGhosts } = require('./pro-ghost.js');
+const { medalRefs } = require('./medal-refs.js');
 const C = require('../src/core.js');
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -26,6 +28,11 @@ function ghostsOf(row) {
   const t = { ...row.track }; t.pro = C.dailyDecode(t, row.pro) || t.pts.map(p => p.slice());
   return proGhosts(t, row.day);
 }
+// the medal reference times of a stored day, from the same decoded pro line the page used to work them out from
+function medalsOf(row) {
+  const pro = C.dailyDecode(row.track, row.pro);
+  return pro ? medalRefs(row.track, pro) : null;
+}
 
 async function call(method, path, body, extra = {}) {
   const r = await fetch(base + path, { method, headers: { ...h, ...extra }, body: body && JSON.stringify(body) });
@@ -39,7 +46,7 @@ async function call(method, path, body, extra = {}) {
   for (let d = today; d <= today + ahead; d++) {
     if (have.has(d)) { console.log(`Daily #${d}: already stored`); continue; }
     const t0 = Date.now(), row = serverDaily(secret, d, iters);
-    row.ghosts = ghostsOf(row);
+    row.ghosts = ghostsOf(row); row.medals = medalsOf(row);
     await call('POST', 'days', row, { Prefer: 'resolution=ignore-duplicates,return=minimal' });
     console.log(`Daily #${d}: stored, opens ${row.opens_at}, ${row.track.pts.length} points, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
@@ -47,13 +54,17 @@ async function call(method, path, body, extra = {}) {
     await call('PATCH', `days?day=eq.${r.day}`, { ghosts: ghostsOf(r) }, { Prefer: 'return=minimal' });
     console.log(`Daily #${r.day}: pro ghosts added`);
   }
+  for (const r of await call('GET', 'days?select=day,track,pro&medals=is.null&order=day')) {
+    await call('PATCH', `days?day=eq.${r.day}`, { medals: medalsOf(r) }, { Prefer: 'return=minimal' });
+    console.log(`Daily #${r.day}: medal times added`);
+  }
   // A closed day keeps its ghosts (its board was run on the old core). Only the ghosts are redone: the pro line is
   // optimised on the ideal lap, which slide physics doesn't touch; a change to the track generator or the ideal lap
   // would need those days stored again instead.
   const core = coreHash();
   for (const r of await call('GET', `days?select=day,track,pro,core&day=gte.${today}&core=neq.${core}&order=day`)) {
-    await call('PATCH', `days?day=eq.${r.day}`, { ghosts: ghostsOf(r), core }, { Prefer: 'return=minimal' });
-    console.log(`Daily #${r.day}: pro ghosts redone for core ${core} (was ${r.core})`);
+    await call('PATCH', `days?day=eq.${r.day}`, { ghosts: ghostsOf(r), medals: medalsOf(r), core }, { Prefer: 'return=minimal' });
+    console.log(`Daily #${r.day}: pro ghosts and medal times redone for core ${core} (was ${r.core})`);
   }
   await call('POST', 'rpc/cleanup', {});
   console.log('cleanup done');
