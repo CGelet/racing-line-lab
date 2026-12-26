@@ -34,6 +34,8 @@ fs.mkdirSync(dist, { recursive: true });
 fs.writeFileSync(path.join(dist, 'index.html'), out);
 // Fonts are served next to the page (src/fonts/README.txt).
 fs.cpSync(path.join(root, 'src', 'fonts'), path.join(dist, 'fonts'), { recursive: true });
+// The link-preview image chat apps show for a pasted link (drawn by tools/og-image.js).
+fs.copyFileSync(path.join(root, 'src', 'og.png'), path.join(dist, 'og.png'));
 
 // Security headers for Cloudflare Pages (dist/_headers; GitHub Pages ignores the file). The Content-Security-Policy
 // allows exactly this build's two inline scripts (by hash, no 'unsafe-inline'), its own fonts, data: icons and, when
