@@ -64,7 +64,7 @@ input[type=text]:focus,textarea:focus{border-color:rgba(255,212,0,.55)}
 .timing{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
 .tm span{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.8px;font-weight:600}
 .tm b{font-family:var(--hd);font-size:26px;line-height:1.05;font-variant-numeric:tabular-nums}
-.tm.pb b{color:var(--pb)}
+.tm.pb b{color:#c493ff}.tm.pb b.none{color:var(--mute)}
 .medal{width:270px}
 .mtrack{position:relative;height:8px;border-radius:4px;background:#2a2f37}
 .mtrack i{position:absolute;top:-3px;width:3px;height:14px;border-radius:2px}
@@ -79,7 +79,7 @@ claude-share{--claude-radius:10px}
 .lbb .sh{display:none}
 @media(max-width:600px){.lbb .lg{display:none}.lbb .sh{display:inline}.lbb{padding:0 10px 0 8px}}
 .helpb{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;font:800 15px Inter,system-ui,sans-serif;color:var(--mute);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);flex:none;align-self:center}
-.intro{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,6,8,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:fadein .25s ease-out}
+.intro{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,6,8,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:fadein .25s ease-out}
 [hidden]{display:none!important}
 .intro[hidden]{display:none}
 .introcard{width:min(940px,100%);max-height:100%;overflow:auto;background:linear-gradient(180deg,rgba(255,212,0,.07),rgba(255,212,0,0) 30%),#111419;border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:22px 20px 18px;box-shadow:0 30px 80px rgba(0,0,0,.6);text-align:center}
@@ -108,7 +108,7 @@ claude-share{--claude-radius:10px}
 .lbrow.me .nm{color:var(--pb);font-weight:600}
 .lbrow.gap{min-height:22px;justify-content:center;color:var(--mute);font-size:12px;display:flex}
 .lbrow.pro{background:rgba(164,107,255,.08)}.lbrow.pro .nm{color:#c9a8ff;font-weight:700}
-.pb{font-size:10px;font-weight:800;letter-spacing:.06em;color:#111;background:#a46bff;border-radius:5px;padding:2px 5px}
+.probd{font-size:10px;font-weight:800;letter-spacing:.06em;color:#111;background:#a46bff;border-radius:5px;padding:2px 5px}
 .pa{display:flex;gap:4px}
 .lbrow.day{grid-template-columns:minmax(0,1fr) auto;cursor:pointer}
 .lbrow.day:hover{background:var(--hi)}
@@ -122,6 +122,25 @@ claude-share{--claude-radius:10px}
 .lbwi button{min-height:34px;font-size:13px}
 #lbWPlay,#lbWSpd,#lbWCam{min-width:44px;padding:0 10px;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.lbwi{flex-wrap:wrap}.lbwn{flex-basis:100%}#lbWClose{margin-left:auto}}
+.lnsub{margin:-6px 0 12px;color:var(--mute);font-size:13px}
+.lnsave{display:flex;gap:8px;margin-bottom:10px}
+.lnsave input{flex:1;min-width:0;min-height:44px;font:500 14px Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--edge);border-radius:12px;padding:0 12px}
+.lnsave button{white-space:nowrap;flex:none;width:auto;padding:0 16px}
+.lnbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.lnbar .seg button{min-height:34px}
+.lnchk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);margin:0}
+.lnlist{max-height:min(52vh,460px);overflow:auto}
+.lnrow{grid-template-columns:22px minmax(0,1fr) auto auto;min-height:52px}
+.lnrow .st{background:none;border:0;padding:0;min-height:0;font-size:17px;line-height:1;color:var(--mute);cursor:pointer}
+.lnrow .st[aria-pressed=true]{color:var(--acc)}
+.lnrow .nm{display:flex;flex-direction:column;gap:1px}
+.lnrow .nm small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.lnrow .nm input{font:600 14px Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--edge);border-radius:8px;padding:4px 8px;min-width:0}
+.lnrow .tm small{display:block;font:500 11px Inter,system-ui,sans-serif;color:var(--mute);text-align:right}
+.lnrow .tm.na{color:var(--mute);font-size:13px;font-weight:600}
+.lnrow.cur{background:rgba(255,212,0,.07)}
+.lnrow.cur .nm b{color:var(--acc)}
+.lnrow .old{opacity:.55}
 .lbnote{margin:12px 0 0;color:var(--mute);font-size:12px;line-height:1.45}
 .linkb{min-height:0;padding:0;border:0;background:none;color:var(--acc);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px;display:inline}
 .linkb:active:not(:disabled){transform:none}
@@ -193,6 +212,16 @@ claude-share{--claude-radius:10px}
     <div class="lbwatch" id="lbWatch" hidden><canvas id="lbCv" aria-label="Replay of this lap"></canvas><div class="lbwi"><div class="lbwn"><b id="lbWName"></b><span id="lbWT"></span></div><button type="button" id="lbWPlay" aria-label="Pause">❚❚</button><button type="button" id="lbWSpd" aria-label="Playback speed">2×</button><button type="button" id="lbWCam" aria-label="Camera">Whole track</button><button type="button" id="lbWClose">Back to the board</button></div></div>
     <div class="lblist" id="lbList"></div>
     <p class="lbnote">Times are checked by re-running each posted plan. Posting stores your name, plan, time and a random ID from this browser; when a daily closes, the plans of its top 20 can be watched by anyone. Your IP address is never stored. <button type="button" class="linkb" data-feedback>Send feedback</button></p>
+  </div>
+</div>
+<div class="intro modal" id="ln" role="dialog" aria-modal="true" aria-labelledby="lnH" hidden>
+  <div class="introcard mcard">
+    <div class="mhead"><h2 id="lnH">Your lines</h2><button type="button" class="mclose" data-close aria-label="Close">×</button></div>
+    <p class="lnsub" id="lnSub"></p>
+    <div class="lnsave"><input type="text" id="lnName" maxlength="30" autocomplete="off" placeholder="Name (optional)"><button type="button" id="lnKeep" class="primary">Save current line</button></div>
+    <div class="lnbar"><div class="seg" role="group" aria-label="Sort" id="lnSort"><button type="button" data-s="fast" aria-pressed="true">Fastest</button><button type="button" data-s="new" aria-pressed="false">Newest</button></div><label class="lnchk"><input type="checkbox" id="lnCar"> This car only</label></div>
+    <div class="lblist lnlist" id="lnList"></div>
+    <p class="lbnote">Every lap you run is added here with its time, car and downforce. Saved lines are kept; others are trimmed after 50 per track. Everything stays in this browser.</p>
   </div>
 </div>
 <div class="intro modal" id="fb" role="dialog" aria-modal="true" aria-labelledby="fbH" hidden>
@@ -277,13 +306,14 @@ html{background:#090b0e}
 .stage.fs{position:fixed;inset:0;z-index:60;border-radius:0;border:0;box-shadow:none;background:#090b0e}
 .stage.fs .fsbar{display:flex;position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));gap:6px;align-items:stretch}
 .stage.fs.running .fsbar,.stage.fs #fsBtn{display:none}
-.fsbar button,.stage.fs .ctl .seg,.fsinfo,.fsgraph{background:rgba(12,14,17,.8);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.3)}
-.fsbar button{width:44px;min-height:44px;padding:0;border-radius:12px}
-.fsbar button[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
+.fsbar>button,.stage.fs .ctl .seg,.fsinfo,.fsgraph{background:rgba(12,14,17,.8);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.fsbar>button{width:44px;min-height:44px;padding:0;border-radius:12px}
+.fsbar{position:absolute}.fsbar .menu{top:calc(100% + 6px)}
+.fsbar>button[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
 .fsinfo{flex:1;min-width:0;border-radius:12px;padding:3px 12px;display:flex;flex-direction:column;justify-content:center}
 .fsinfo b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fsinfo span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
-.stage.fs .zoom{top:calc(60px + env(safe-area-inset-top));bottom:auto;right:8px;flex-direction:row}
+.stage.fs .zoom{top:calc(62px + env(safe-area-inset-top));bottom:auto;right:8px}
 .stage.fs.running .zoom{top:50%;flex-direction:column;transform:translateY(-50%)}
 .stage.fs .ctl{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));margin:0;gap:6px}
 .stage.fs .ctl .tools{display:none}
@@ -299,7 +329,7 @@ html{background:#090b0e}
 .stage.fs .tower{bottom:calc(70px + env(safe-area-inset-bottom))}
 .stage.fs .mmap{top:calc(8px + env(safe-area-inset-top))}
 .stage.fs .hud{top:calc(8px + env(safe-area-inset-top))}
-@media(max-width:899px){.zoom{flex-direction:row;top:auto;bottom:10px}}
+@media(max-width:899px){.zoom{gap:5px}.zoom button{width:40px;min-height:40px}}
 .hud{position:absolute;left:10px;top:10px;display:none;align-items:stretch;background:rgba(10,12,15,.72);border:1px solid rgba(255,255,255,.09);border-radius:14px;overflow:hidden;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .hud.on{display:flex}
 .hud>div{padding:6px 12px;border-left:1px solid rgba(255,255,255,.08)}
@@ -376,13 +406,18 @@ html{background:#090b0e}
       <button type="button" id="zIn" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" id="zOut" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
       <button type="button" id="zFit" aria-label="Show whole track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      <button type="button" id="tags" class="t" aria-pressed="true" aria-label="Show projected speeds on the track">km/h</button>
     </div>
     <div class="fsbar" id="fsbar">
       <button type="button" id="fsExit" aria-label="Exit full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
       <div class="fsinfo"><b id="fsName"></b><span id="fsTimes"></span></div>
       <button type="button" id="fsUndo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-      <button type="button" id="fsGr" aria-label="Speed trace" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v15h18"/><path d="m6 15 4-5 3 3 6-7"/></svg></button>
+      <button type="button" id="fsMore" class="morebtn" aria-label="More" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+      <div class="menu" id="fsMenu" role="menu" hidden>
+        <button type="button" id="fsGr" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v15h18"/><path d="m6 15 4-5 3 3 6-7"/></svg><span>Speed trace</span></button>
+        <button type="button" id="fsHist" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Line history</span></button>
+        <button type="button" id="fsLb" role="menuitem" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0V4zM5 5H3v2a4 4 0 0 0 4 4M19 5h2v2a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4"/></svg><span>Leaderboard</span></button>
+        <button type="button" class="tagsT" role="menuitemcheckbox" aria-checked="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12 12 20l-8-8V4h8z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg><span>Speed labels on the map</span></button>
+      </div>
     </div>
     <div class="sheet" id="sheet"></div>
     <div class="fsgraph" id="fsgraph"><div class="fsgh"><b>Speed trace</b><span id="fsProbe"></span></div></div>
@@ -414,7 +449,19 @@ html{background:#090b0e}
 #go{background:linear-gradient(180deg,#ffe24a,#ffc400);color:#111;border-color:#ffd400;font-size:17px;padding:0 22px;flex:1;min-height:52px;border-radius:14px;box-shadow:0 8px 24px rgba(255,200,0,.25),0 1px 0 rgba(255,255,255,.5) inset;letter-spacing:.2px}
 #go:hover{box-shadow:0 10px 30px rgba(255,200,0,.35),0 1px 0 rgba(255,255,255,.5) inset}
 #go.stop{background:linear-gradient(180deg,#ff5a5a,#e53030);border-color:#ff4040;color:#fff;box-shadow:0 8px 24px rgba(255,64,64,.25)}
-.tools{flex:1}.tools button{flex:1}
+.tools{flex:1}.tools>button{flex:1}
+.more{position:relative;display:flex}
+.morebtn{width:48px;padding:0}
+.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:66;min-width:230px;display:flex;flex-direction:column;gap:2px;padding:6px;background:rgba(14,16,20,.97);border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.menu[hidden]{display:none}
+.menu{min-width:min(280px,calc(100vw - 32px))}.menu button span{white-space:nowrap}.menu button::after{flex:none}
+.menu.up{top:auto;bottom:calc(100% + 6px)}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;background:transparent;border-radius:10px;justify-content:flex-start;text-align:left;font-size:14px;color:var(--ink)}
+.menu button:hover{background:var(--hi)}
+.menu button[hidden]{display:none}
+.menu button[role=menuitemcheckbox]::after{content:'';margin-left:auto;width:34px;height:20px;border-radius:10px;background:#2a2f37;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.menu button[aria-checked=true]::after{background:var(--acc) radial-gradient(circle at 24px 10px,#111 6px,transparent 6.5px)}
+.menu button[aria-checked=false]::after{background:#2a2f37 radial-gradient(circle at 10px 10px,#8e97a2 6px,transparent 6.5px)}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .stat{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0)),var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 13px;box-shadow:var(--sh)}
 .stat span{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.7px;font-weight:600}
@@ -458,8 +505,13 @@ body:not(.no-race) .race-off{display:none}
     </div>
     <div class="rowb tools">
       <button type="button" id="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button>
-      <button type="button" id="clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Markers</button>
-      <button type="button" id="reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Line</button>
+      <button type="button" id="linesBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+      <div class="more"><button type="button" id="toolsMore" class="morebtn" aria-label="More tools" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+        <div class="menu up" id="toolsMenu" role="menu" hidden>
+        <button type="button" id="clear" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Clear all markers</span></button>
+        <button type="button" id="reset" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Reset the line</span></button>
+          <button type="button" class="tagsT" role="menuitemcheckbox" aria-checked="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12 12 20l-8-8V4h8z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg><span>Speed labels on the map</span></button>
+        </div></div>
     </div>
   </div>
   <div class="setup">
@@ -1362,7 +1414,7 @@ function renderInfo() {
     const rk = S.races[k + '|' + S.diff];
     $('best').textContent = rk ? 'P' + rk.pos : '—'; $('last').textContent = run && run.lastRace ? 'P' + run.lastRace : (S.races.lastPos && S.races.lastKey === k + '|' + S.diff ? 'P' + S.races.lastPos : '—');
   } else {
-    $('best').textContent = S.best[k] ? S.best[k].toFixed(2) : '—';
+    $('best').textContent = S.best[k] ? S.best[k].toFixed(2) : '—'; $('best').classList.toggle('none', !S.best[k]);
     $('last').textContent = S.last[k] ? S.last[k].toFixed(2) : '—';
   }
   $('sub').textContent = `${C.trackName} · ${(C.center.L / 1000).toFixed(2)} km · ${C.CAR.name}`;
@@ -1461,7 +1513,7 @@ function setFS(on) {
   document.body.classList.toggle('fs', on); st.classList.toggle('fs', on); st.classList.toggle('graph', on && !!S.fsGraph);
   if (on) { st.appendChild(ctlHome.el); $('fsgraph').appendChild(trHome.el); }   // the same controls, moved onto the map
   else { ctlHome.after.after(ctlHome.el); trHome.after.after(trHome.el); }
-  $('fsGr').setAttribute('aria-pressed', !!S.fsGraph);
+  $('fsGr').setAttribute('aria-pressed', !!S.fsGraph); $('fsGr').setAttribute('aria-checked', !!S.fsGraph);
   resize(); fit(); renderInfo(); renderInsp(); drawTrace();
   // desktop: the browser's own full screen as well (phones keep the in-page one: iPhones only allow it for video)
   if (!mq.matches && document.fullscreenEnabled && !fsLeaving) {   // while leaving, the fullscreenchange handler finishes the job
@@ -1473,7 +1525,7 @@ function setFS(on) {
 $('fsBtn').addEventListener('click', () => setFS(true));
 $('fsExit').addEventListener('click', () => setFS(false));
 $('fsUndo').addEventListener('click', undo);
-$('fsGr').addEventListener('click', () => { S.fsGraph = !S.fsGraph; save(); $('fsGr').setAttribute('aria-pressed', S.fsGraph); $('stage').classList.toggle('graph', S.fsGraph); drawTrace(); });
+$('fsGr').addEventListener('click', () => { S.fsGraph = !S.fsGraph; save(); $('fsGr').setAttribute('aria-pressed', S.fsGraph); $('fsGr').setAttribute('aria-checked', S.fsGraph); $('stage').classList.toggle('graph', S.fsGraph); drawTrace(); });
 // Esc leaves the browser's full screen first: follow it out of the full-screen map. If we asked to leave and the map
 // was opened again meanwhile (Esc then F quickly), go back into the browser's full screen instead.
 document.addEventListener('fullscreenchange', () => {
@@ -1484,7 +1536,7 @@ document.addEventListener('fullscreenchange', () => {
 // F toggles the full-screen map and Esc leaves it (not while typing in a field or with a dialog open)
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
-  const dlg = !$('intro').hidden || !$('lb').hidden || !$('fb').hidden;
+  const dlg = !$('intro').hidden || !$('lb').hidden || !$('fb').hidden || !$('ln').hidden;
   if ((e.key === 'f' || e.key === 'F') && !dlg && !run) { e.preventDefault(); setFS(!FS); }
   else if (e.key === 'Escape' && FS && !dlg) setFS(false);
 });
@@ -1699,7 +1751,16 @@ $('zIn').addEventListener('click', () => { if (run) run.follow = true; zoomAt(vi
 $('zOut').addEventListener('click', () => zoomAt(view.w / 2, view.h / 2, 1 / 1.6));
 $('zFit').addEventListener('click', () => { if (run) { run.follow = true; run.cm = 'overview'; drawSoon(); } else fit(); });
 $('camBtn').addEventListener('click', () => setCamMode(CAMS[(CAMS.indexOf(S.cam) + 1) % CAMS.length]));
-$('tags').addEventListener('click', () => { showTags = !showTags; $('tags').setAttribute('aria-pressed', showTags); draw(); });
+// speed labels on the map: a switch in both ⋯ menus
+document.querySelectorAll('.tagsT').forEach(b => b.addEventListener('click', () => { showTags = !showTags; document.querySelectorAll('.tagsT').forEach(x => x.setAttribute('aria-checked', showTags)); draw(); }));
+// ⋯ menus (tools row and the full-screen bar): a tap opens one; picking an item, tapping elsewhere or Esc closes it
+function closeMenus() { for (const [b, m] of [['toolsMore', 'toolsMenu'], ['fsMore', 'fsMenu']]) { $(m).hidden = true; $(b).setAttribute('aria-expanded', 'false'); } }
+for (const [b, m] of [['toolsMore', 'toolsMenu'], ['fsMore', 'fsMenu']]) {
+  $(b).addEventListener('click', e => { e.stopPropagation(); const open = $(m).hidden; closeMenus(); if (open) { $(m).hidden = false; $(b).setAttribute('aria-expanded', 'true'); } });
+  $(m).addEventListener('click', e => { if (e.target.closest('button')) closeMenus(); });
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.menu, .morebtn')) closeMenus(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && (!$('toolsMenu').hidden || !$('fsMenu').hidden)) { closeMenus(); e.stopImmediatePropagation(); } }, true);
 function traceS(e) { const r = tr.getBoundingClientRect(), pl = 32; return Math.max(0, Math.min(line.L - 1, (e.clientX - r.left - pl) / (r.width - pl - 4) * line.L)); }
 tr.addEventListener('pointerdown', e => { if (run || !line) return; clearTimeout(probeTimer); probe = { s: traceS(e), held: true }; tr.setPointerCapture(e.pointerId); draw(); drawTrace(); });
 tr.addEventListener('pointermove', e => {
@@ -1900,6 +1961,7 @@ function finish() {
   const med = bad ? null : M.find(m => t <= m[0]);
   const isBest = !bad && (!prev || t < prev);
   if (!bad) S.last[k] = t;
+  lhRecord(r);
   if (isBest) { S.best[k] = t; if (!challenge) ghost = { frames: r.frames, color: '#ffffff' }; }
   const sd = bad ? null : secDur(r), pbs = S.sec[k] ? S.sec[k].slice() : null;
   if (sd) S.sec[k] = sd.map((d, j) => pbs ? Math.min(pbs[j], d) : d);
@@ -2193,7 +2255,7 @@ async function loadBoard() {
       `<span>${n.toLocaleString()} driver${n === 1 ? '' : 's'}</span>` + demo;
     // The Pro row: the daily's pro line driven by the game (tools/pro-ghost.js). Its time shows while the daily is
     // open; its line (Watch, Copy code) only once it has closed.
-    const proRow = pro ? `<div class="lbrow pro"><span class="rk"><span class="pb">PRO</span></span><span class="nm">Pro line</span><span class="tm">${(+pro.time).toFixed(3)}</span>${pro.code ? '<span class="pa"><button type="button" class="wb" data-pw>Watch</button><button type="button" class="wb" data-pc>Code</button></span>' : '<span></span>'}</div>` : '';
+    const proRow = pro ? `<div class="lbrow pro"><span class="rk"><span class="probd">PRO</span></span><span class="nm">Pro line</span><span class="tm">${(+pro.time).toFixed(3)}</span>${pro.code ? '<span class="pa"><button type="button" class="wb" data-pw>Watch</button><button type="button" class="wb" data-pc>Code</button></span>' : '<span></span>'}</div>` : '';
     const wirePro = () => { if (!pro || !pro.code) return;
       list.querySelector('[data-pw]').onclick = () => watch({ rank: 0, name: 'Pro line', code: pro.code }, day, car, aero);
       list.querySelector('[data-pc]').onclick = async e => { try { await navigator.clipboard.writeText(pro.code); e.target.textContent = 'Copied'; } catch (_) { prompt('Pro line code', pro.code); } }; };
@@ -2349,16 +2411,117 @@ $('fbSend').addEventListener('click', async () => {
   $('fbSend').disabled = false;
 });
 
+// --- line history: every lap run on a track, with its time, car and downforce; saved (starred) lines are kept ---
+// Stored only in this browser, apart from the main save so editing stays cheap. Each entry holds the plan as its
+// challenge-code strings (d, m), which also identify it: running the same line again updates that entry.
+const LKEY = 'racing-line-lab-lines-v1', LCAP = 50;
+let LH = {}, lnSort = 'fast';
+try { const o = JSON.parse(localStorage.getItem(LKEY) || 'null'); if (o && typeof o === 'object' && o.v === 1 && o.t && typeof o.t === 'object') LH = o.t; } catch (e) {}
+for (const k in LH) {   // drop anything damaged, so a bad entry can't break the list
+  if (!Array.isArray(LH[k])) { delete LH[k]; continue; }
+  LH[k] = LH[k].filter(e => e && typeof e.id === 'string' && typeof e.d === 'string' && typeof e.m === 'string' && C.CARS[e.car] && C.AERO[e.aero] && Number.isFinite(e.ts)
+    && (e.st === null || e.st === 'dnf' || (['ok', 'lim'].includes(e.st) && Number.isFinite(e.t))) && typeof e.name === 'string').map(e => ({ ...e, name: e.name.slice(0, 30), runs: Number.isFinite(e.runs) ? e.runs : 0 }));
+}
+function lhClean() {   // earlier dailies and random tracks are gone, so their lines go too (as with times)
+  for (const k in LH) if (!Array.isArray(LH[k]) || (/^dailys?\d+$/.test(k) && k !== 'daily' + DAY && k !== 'dailys' + DAY) || (/^random\d+$/.test(k) && k !== tKey('random'))) delete LH[k];
+}
+function lhSave() { lhClean(); try { localStorage.setItem(LKEY, JSON.stringify({ v: 1, t: LH })); } catch (e) {} }
+const lhEnc = () => { const c = C.encodePlan(S.track, PL()); return { d: JSON.stringify(c.d), m: JSON.stringify(c.m) }; };   // the plan as strings, which identify it
+const lhList = () => LH[tKey()] || (LH[tKey()] = []);
+function lhTrim(a) {   // keep saved lines and the fastest of each car; drop the oldest of the rest
+  while (a.length > LCAP) {
+    const fastest = new Set(Object.keys(C.CARS).map(c => { const x = a.filter(e => e.car === c && e.st === 'ok' && e.ver === PHYS).sort((p, q) => p.t - q.t)[0]; return x && x.id; }));
+    const drop = a.filter(e => !e.keep && !fastest.has(e.id)).sort((p, q) => p.ts - q.ts)[0];
+    if (!drop) break; a.splice(a.indexOf(drop), 1);
+  }
+}
+function lhFind(c, car, aero) { return lhList().find(e => e.d === c.d && e.m === c.m && e.car === car && e.aero === aero); }
+// a finished time-trial lap: add it, or update the entry for the same line, car and downforce
+function lhRecord(r) {
+  const c = lhEnc(), st = r.dnf ? 'dnf' : r.limits ? 'lim' : 'ok', a = lhList();
+  let e = lhFind(c, S.car, S.aero);
+  if (!e) { e = { id: uid(), d: c.d, m: c.m, car: S.car, aero: S.aero, name: '', keep: false, runs: 0, t: null, st: null, ver: PHYS }; a.push(e); }
+  if (e.ver !== PHYS) { e.t = null; e.st = null; e.ver = PHYS; }   // a time from older physics is replaced
+  e.t = st === 'dnf' || !Number.isFinite(r.time) ? null : r.time; e.st = st; e.runs++; e.ts = Date.now();
+  lhTrim(a); lhSave();
+}
+function lhKeep() {   // save the current line by name (without running it)
+  const c = lhEnc(), name = $('lnName').value.trim().slice(0, 30), a = lhList();
+  let e = lhFind(c, S.car, S.aero);
+  if (!e) { e = { id: uid(), d: c.d, m: c.m, car: S.car, aero: S.aero, name: '', keep: false, runs: 0, t: null, st: null, ver: PHYS, ts: Date.now() }; a.push(e); }
+  e.keep = true; if (name) e.name = name; $('lnName').value = '';
+  lhTrim(a); lhSave(); renderLines();
+}
+const AERO_LBL = { low: 'Low', medium: 'Medium', high: 'High' };
+function lnWhen(ts) {
+  const d = new Date(ts), now = new Date(), hm = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return 'Today ' + hm;
+  if (now - d < 6 * 864e5) return d.toLocaleDateString([], { weekday: 'short' }) + ' ' + hm;
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+function renderLines() {
+  const nm = S.track === 'daily' ? `Daily #${DAY}` : S.track === 'random' ? 'this random track' : C.TRACKS[S.track].name;
+  const cur = lhEnc(), only = $('lnCar').checked;
+  let a = lhList().filter(e => !only || e.car === S.car);
+  const tv = e => e.st === 'ok' && e.ver === PHYS ? e.t : 1e9;
+  a = a.slice().sort((p, q) => (q.keep - p.keep) || (lnSort === 'fast' ? tv(p) - tv(q) || q.ts - p.ts : q.ts - p.ts));
+  const n = lhList().length;
+  $('lnSub').textContent = `${nm} · ${n} line${n === 1 ? '' : 's'}`;
+  $('lnList').innerHTML = a.length ? a.map(e => {
+    const old = e.st && e.ver !== PHYS, isCur = e.d === cur.d && e.m === cur.m;
+    const time = !e.st ? '<span class="tm na">Not run</span>' : e.st === 'dnf' ? '<span class="tm na">DNF</span>' : e.st === 'lim' ? `<span class="tm na">Track limits</span>`
+      : `<span class="tm${old ? ' old' : ''}">${e.t.toFixed(3)}${old ? '<small>older physics</small>' : ''}</span>`;
+    const title = e.name ? esc(e.name) : lnWhen(e.ts);
+    const sub = `${esc(C.CARS[e.car] ? C.CARS[e.car].name : e.car)} · ${AERO_LBL[e.aero] || ''}${e.name ? ' · ' + lnWhen(e.ts) : ''}${e.runs > 1 ? ` · ${e.runs} runs` : ''}${isCur ? ' · on the map now' : ''}`;
+    return `<div class="lbrow lnrow${isCur ? ' cur' : ''}" data-id="${e.id}"><button type="button" class="st" data-a="keep" aria-pressed="${e.keep}" aria-label="${e.keep ? 'Saved: tap to unsave' : 'Save this line'}">${e.keep ? '★' : '☆'}</button>`
+      + `<div class="nm"><b data-a="name" title="Rename">${title}</b><small>${sub}</small></div>${time}`
+      + `<div class="pa"><button type="button" class="wb" data-a="load">Load</button><button type="button" class="wb" data-a="del" aria-label="Delete">×</button></div></div>`;
+  }).join('') : `<div class="lbempty">${only && n ? 'No lines with this car yet.' : 'No lines yet. Run a lap and it appears here, or save the current line by name.'}</div>`;
+}
+function openLines() { if (run) return; lnSort = lnSort || 'fast'; renderLines(); $('ln').hidden = false; $('lnName').focus({ preventScroll: true }); }
+$('linesBtn').addEventListener('click', openLines);
+$('lnKeep').addEventListener('click', lhKeep);
+$('lnName').addEventListener('keydown', e => { if (e.key === 'Enter') lhKeep(); });
+$('lnCar').addEventListener('change', renderLines);
+$('lnSort').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; lnSort = b.dataset.s; $('lnSort').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderLines(); });
+$('lnList').addEventListener('click', e => {
+  const row = e.target.closest('[data-id]'), act = e.target.closest('[data-a]'); if (!row || !act) return;
+  const a = lhList(), en = a.find(x => x.id === row.dataset.id); if (!en) return;
+  const A = act.dataset.a;
+  if (A === 'keep') { en.keep = !en.keep; lhSave(); renderLines(); }
+  else if (A === 'del') { a.splice(a.indexOf(en), 1); lhSave(); renderLines(); }
+  else if (A === 'name') {
+    const b = act, inp = document.createElement('input'); inp.maxLength = 30; inp.value = en.name; inp.placeholder = 'Name this line'; inp.setAttribute('aria-label', 'Line name');
+    b.replaceWith(inp); inp.focus();
+    let done = false; const fin = ok => { if (done) return; done = true; if (ok) { en.name = inp.value.trim().slice(0, 30); if (en.name) en.keep = true; lhSave(); } renderLines(); };
+    inp.addEventListener('keydown', k => { if (k.key === 'Enter') fin(true); else if (k.key === 'Escape') { k.stopPropagation(); fin(false); } });
+    inp.addEventListener('blur', () => fin(true));
+  }
+  else if (A === 'load') {
+    let p; try { p = C.decodePlan(C.TRACKS[S.track], JSON.parse(en.d), JSON.parse(en.m)); } catch (x) { p = null; }
+    if (!p || !okPts(p.ctrl, C.TRACKS[S.track].pts.length)) { $('lnSub').textContent = 'That line could not be loaded on this track.'; return; }
+    pushHist(); S.plans[tKey()] = { ctrl: p.ctrl.map(q => q.slice()), marks: cleanMarks(p.marks) }; sel = null;
+    const setupChanged = en.car !== S.car || en.aero !== S.aero;
+    if (C.CARS[en.car] && en.car !== S.car) { S.car = C.setCar(en.car); ghost = null; if (challenge && challenge.car !== S.car) clearChallenge(); }
+    if (C.AERO[en.aero]) S.aero = C.setAero(en.aero);
+    $('ln').hidden = true; renderSetup(); renderInsp(); recompute();
+    toast(setupChanged ? `Line loaded, with its ${C.CARS[S.car].name} and ${S.aero} downforce` : 'Line loaded');
+  }
+});
+
 // --- wiring ---
-for (const id of ['lb', 'fb']) {
+for (const id of ['lb', 'fb', 'ln']) {
   const el = $(id);
   el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) { el.hidden = true; cancelAnimationFrame(wAnim); } });
 }
-addEventListener('keydown', e => { if (e.key === 'Escape') for (const id of ['lb', 'fb']) if (!$(id).hidden) { $(id).hidden = true; cancelAnimationFrame(wAnim); } });
+// Esc closes an open dialog, and only that: it doesn't also leave full screen (that listener comes next)
+addEventListener('keydown', e => { if (e.key === 'Escape') for (const id of ['lb', 'fb', 'ln']) if (!$(id).hidden) { $(id).hidden = true; cancelAnimationFrame(wAnim); e.stopImmediatePropagation(); } });
 document.addEventListener('click', e => { if (e.target.closest('[data-feedback]')) openFeedback(); });
 $('fbOpen').addEventListener('click', openFeedback);
 $('lbBtn').addEventListener('click', () => openBoard());
-$('lbBtn').hidden = $('fbOpen').hidden = !LB_ON;
+$('lbBtn').hidden = $('fbOpen').hidden = $('fsLb').hidden = !LB_ON;
+$('fsLb').addEventListener('click', () => openBoard());
+$('fsHist').addEventListener('click', openLines);
 
 // --- today's daily from the server ---
 // Replaces the built-in daily with the server's (made from a secret seed, so nobody could solve it in advance). A plan
