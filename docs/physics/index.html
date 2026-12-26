@@ -19,7 +19,7 @@
 <li>The player doesn't drive. They <b>plan</b> a lap: a racing line through fixed handles, plus brake and throttle markers along it. The core then drives that plan in fixed time steps.</li>
 <li>Grip is one budget shared by braking, accelerating and turning. It grows with speed through downforce. Asking for more than exists makes the car slide or spin.</li>
 <li>Everything is deterministic: the same plan gives the same time to the millisecond in every browser and on the server. The leaderboard server re-drives every posted lap with the same core file instead of trusting the time it is sent.</li>
-<li>A new daily circuit is generated every midnight (US Eastern) from a secret seed. The Pro ghost's plan stays hidden until the day closes.</li>
+<li>A new daily circuit is generated every midnight (US Eastern) from a secret seed. The Pro line and the Pro ghost stay hidden until the day closes; the server sends only the medal times.</li>
 </ul>
 </div>
 
@@ -61,7 +61,7 @@
 <tr><td>Over-driving costs in proportion</td><td>A slide's speed loss grows with how far over the limit the car is, so throwing the car in can't beat a clean lap.</td><td><a href="sliding.html">Sliding</a></td></tr>
 <tr><td>Medals from physics, not by hand</td><td>Medal times come from the ideal lap on the Pro line for each track and car (best downforce setting), so every track, including each new daily, gets fair medals automatically.</td><td><a href="pro.html">Pro line and medals</a></td></tr>
 <tr><td>Deterministic core, re-scored by the server</td><td>Client times can't be trusted. The server re-drives the plan with a byte-identical core, checked by its hash, so faked times are rejected.</td><td><a href="determinism.html">Determinism and scoring</a></td></tr>
-<tr><td>Secret-seed dailies, Pro revealed after close</td><td>Nobody can generate or solve tomorrow's circuit in advance, and the Pro ghost's plan isn't handed out while the day is still open.</td><td><a href="daily.html">Daily generator</a></td></tr>
+<tr><td>Secret-seed dailies, Pro revealed after close</td><td>Nobody can generate or solve tomorrow's circuit in advance, and neither the Pro line nor the Pro ghost is handed out while the day is still open.</td><td><a href="daily.html">Daily generator</a></td></tr>
 <tr><td>Race mode hidden, not deleted</td><td>Racing AI drivers is in the code but hidden in the interface while the time trial is the focus.</td><td><a href="car.html">Car simulation</a></td></tr>
 </tbody>
 </table>

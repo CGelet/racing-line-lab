@@ -140,7 +140,7 @@ Submit body: `{ map, car, aero, fmt: "RLL1", code, core, claimed: { time, splits
 3. Run `scorePlan` (prerequisite 3).
 4. **Exact match** of time, every split and spins → `ok`.
 5. Anything different: the server's result is the official one (A stores it as `mismatch`; B removes a claim that's faster than its real result and bars that player id), the claim is kept in `detail`, and a counter is bumped. With deterministic physics (PR #8) an honest player never mismatches, so the nightly job opens a GitHub issue if one appears without an obvious fake.
-6. A DNF, or a time below a sanity floor (the day's pro-line ideal × 0.9) → refused.
+6. A DNF → refused ("The lap did not finish"). There is no lower time floor: the server re-drives the plan itself, so a claimed time that's too fast just gets the server's real time.
 
 ## Anti-cheat and abuse limits
 
