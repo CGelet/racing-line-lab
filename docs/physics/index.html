@@ -8,7 +8,7 @@
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html" aria-current="page">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html" aria-current="page">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a><a href="../changelog.html">Changelog</a></div></nav>
 <main>
 <h1>How the Racing Line Lab simulation works, and why it is built this way</h1>
 <p class="lede">Developer documentation for the game's physics and its design choices. Each page explains one part of <code>src/core.js</code> and the code around it, with the real formulas and constants. Line numbers refer to <code>main</code> at the time of writing.</p>

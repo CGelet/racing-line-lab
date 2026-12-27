@@ -8,7 +8,7 @@
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html" aria-current="page">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html" aria-current="page">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a><a href="../changelog.html">Changelog</a></div></nav>
 <main>
 <h1>Grip and speed: one tyre budget, a handful of car constants, and a closed-form corner limit</h1>
 <p class="lede">How the three cars are defined, how grip, drive and drag turn into a corner speed limit and a top speed, and how <code>ideal()</code> builds the fastest possible speed profile for a line. Code is in <code>src/core.js</code> unless noted; line numbers refer to the current <code>main</code>. What happens once a car goes over the limit is on <a href="sliding.html">Sliding</a>.</p>
