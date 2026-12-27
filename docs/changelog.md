@@ -1,12 +1,162 @@
 # Internal changelog
 
-Every release, with the technical detail and how to undo it. The same content, laid out for reading, is in `docs/changelog.html`. The short, player-facing version is the "What's new" dialog in `src/app.html` (footer link), which says what changed for players but not how the physics works. Releases before Dec 27 2026 will be added later from the git history.
+Every release of Racing Line Lab, newest first, with the technical detail and how to undo it. This file is the source: `docs/changelog.html` is generated from it by `tools/changelog.js` (a test fails if they drift apart). The player-facing log is `docs/updates.md`, published on the site as `/updates.html` and summarised in the in-game "What's new" dialog; it says what changed for players but not how the physics works.
+
+Releases are dated by when they reached `main` (Eastern time). PR numbers are on `CGelet/racing-line-lab`; #10 and #11 were never merged.
+
+## Dec 28 2026: physics version 7, steering back to the line
+
+**At a glance**
+
+- **Shipped:** PR #41 (`claude/physics-7`), released at midnight Eastern on Dec 28, as Daily #6 opened. Daily #5 closed on physics 6 and keeps its final board.
+- **Core hash:** `ce35e493ca79` (was `a6e6bd400f4a`). `PHYS` 6 → 7.
+- **Restore point:** branch `claude/restore-physics-6` at `d9ee7ed`; old board runs in table `runs_physics6`. See [rollback](#v7-rollback).
+- **Effect:** in a search for the fastest lap on Daily #5, removing the slides from the fastest sliding lap now costs 0.01–0.2 s on every car and setting (it cost 0.9–1.6 s on physics 6, and in four of six setups the slides couldn't be removed at all). Clean Pro laps are 0.1–0.6 s slower, braked laps about 0.3 s, no-marker laps 0–2 s.
+
+### Why: the trip back to the line was free
+
+Physics 6 stopped slides from braking the car, but running wide still paid. After a slide two things happened at no cost:
+
+```
+vd *= exp(−2·DT)                                      // the outward drift faded by itself (85% gone in a second)
+rec = min(|d|, 9·DT·max(off ? 0.6 : 0.06, 1 − use))   // and the position was nudged back to the line,
+d  −= sign(d)·rec                                     // up to 9 m/s, with no momentum and no grip used
+```
+
+The inward nudge didn't come out of the car's speed either (drift does, since PR #39). So a car could slide onto a wider, faster arc, have the drift vanish, and float back onto its line while accelerating at full strength. On Daily #5 the player's 34.502 s lap (Formula, high downforce) gained 0.34 s at T4 by barely braking and sliding, and a fastest-lap search found laps sliding for 1–9 s that it couldn't make slide-free without losing about a second. The low-grip cars depended on it most: even the Pro ghost slid for 4.6 s (GT3) and 6.3 s (hatch) per lap on Daily #5, against 1.6 s for the Formula car.
+
+A second flaw showed in the diagnostics dashboard: drift was clamped at 14 m from the line and set to zero there. On a hairpin where the line hugs the inside, 14 m is the outer kerb, so a car arriving at 45 km/h sideways stopped dead (its path turned with a 0.7 m radius), as if it hit an invisible wall.
+
+### How it was chosen: physics lab 2
+
+A second local-only branch, `claude/physics-lab-2` (worktree `.worktrees/physics-lab2`, never pushed), built on physics 6 with each candidate behind a switch in a `PO` options object (all off = physics 6, bit for bit; a guard test checked it). It added a per-step trace and an internal diagnostics dashboard (`lab/diag.src.html`: map with replay, grip wheel, traces of speed, offset, sideways speed and grip use, per-turn tables), kept as a private artifact.
+
+Tests per option: `lab/test.js` (5 tracks × 3 cars, no markers vs the best auto-braked plan; a T4 grid on the player's lap; all the player's codes; a fastest-lap search), `lab/matrix.js` (every car × downforce), and `lab/fair.js`, which settled the key question: search for the fastest lap with slides allowed, then start from that exact lap and search, with sliding penalised at 10 s per second, for the nearest slide-free lap. The gap is what sliding is really worth. Searches from the Pro lap overstated it, because the slide-free search got stuck on a different, slower line. Pro laps were rebuilt for each physics before testing (a Pro lap tuned for physics 6 ran onto the grass on the new physics, which first looked like a problem with the GT3 and hatch).
+
+| Option | Result | Kept? |
+|---|---|---|
+| Flat rejoin penalty (15/30/50% of grip while off the line) | T4 slide gain 0.34 → 0.08–0.14 s; sliding still paid in search | No: a fudge, not physics |
+| Gradual regrip after a slide | No effect at all (the sticky regrip rule already covers it) | No |
+| Physical return, fixed share of spare grip (30–100%) | 30–80% gave the same lap times within 0.06 s; 100% up to 1.3 s slower (nothing left to accelerate) | Replaced by smart return |
+| Smart return with a "back before the next corner" deadline | Up to 1 s slower on the player's runs: mid-corner the next corner is the one it's in, so it fought the slide at the limit | Deadline dropped |
+| **Smart return: free grip only** | Same as the best fixed share, with no number to tune | **Yes** |
+| **Run-off soaks up drift, limit 30 m** | No-snap path (tightest turn 5.7 m, was 0.7 m); softer settings let cars run 20–30 m out and cost new players up to 19 s | **Yes, `RUNOFF` = 10/s** |
+| **Sliding friction against the drift** | Stopped small slides piling up into grass trips in the GT3 and hatch | **Yes** |
+| **Peak band per car** (Formula 3%, GT3 5%, hatch 7%) | Helps the GT3 and hatch on medium and high downforce | **Yes** |
+| **Sliding grip per car** (GT3 85%, hatch 85% or 90%) | Hatch low: sliding worth 0.24 s at 80%, −0.01 s at 85%, 0.42 s at 90% (3 seeds) | **Yes, 85% for both** |
+
+What sliding is worth on Daily #5 (fastest sliding lap minus its nearest slide-free version; noise about ±0.2 s):
+
+| Setup | Physics 6 | Physics 7 |
+|---|---:|---:|
+| Formula high | slides not removable | 0.01 s |
+| Formula medium | slides not removable | 0.13 s |
+| Formula low | – | 0.08 s |
+| GT3 high | 0.88 s | 0.15 s |
+| GT3 medium | slides not removable | 0.09 s |
+| GT3 low | – | 0.18 s |
+| Hatch high | 1.61 s | about 0 (−0.22 s, search noise) |
+| Hatch medium | slides not removable | 0.14 s |
+| Hatch low | – | −0.01 s |
+
+Rejected on design grounds: making the hatch or GT3 a car that rewards drifting. On tarmac, visible sliding is slower in every class; what differs is how forgiving the car is, which the band and sliding grip model.
+
+### What changed in `src/core.js`
+
+```
+// per-car slide character, in CARS
+gt:      slip 0.05, smu 0.85
+formula: slip 0.03, smu 0.80
+hatch:   slip 0.07, smu 0.85
+// SLIP_OK (0.03) and SLIDE_MU (0.8) stay exported as the defaults; stepCar uses CAR.slip and CAR.smu
+
+// new constants
+RUNOFF    = 10      // 1/s: grass and gravel soak up outward drift
+DRIFT_MAX = 30      // m: furthest from the line (was 14)
+
+// slide branch: sliding friction points against the whole slip, sideways drift included
+out = vd·keff < 0 ? |vd| : 0                     // moving outward
+fr  = −aS;  fl = out / hypot(sinA·v, out)
+ex −= fr·fl;   aS = −fr·sqrt(1 − fl²) + (aS + fr)   // part of the scrub holds the car in
+
+// normal branch: back to the line is real motion (replaces the free decay and the position nudge)
+free = max(0, sqrt(g² − cmd²) − dem)             // grip left after cornering and the engine's demand
+cap  = max(off ? 0.3g : 0.1g, min(free, g − dem))
+vt   = −sign(d)·sqrt(2·cap·|d|)                  // bang-bang: arrive on the line with no sideways speed
+aLat = clamp((vt − vd)/DT, −cap, cap);  vd += aLat·DT
+avail = sqrt(g² − min(g, dem + |aLat|)²)         // the return shares the friction circle
+use   = max(use, hypot(dem + |aLat|, tyre)/g)
+passing (dTarget) keeps its old rules: vd decays, d moves at latRate
+
+// after the d update
+d = clamp(d + vd·DT, ±DRIFT_MAX)
+if (off && d·vd > 0) vd *= exp(−RUNOFF·DT)
+if (|d| ≥ DRIFT_MAX && d·vd > 0) vd = 0
+
+// Potential
+ideal(ln, { band })   // corner up to band over the limit, paying the band's scrub; band 0 = unchanged
+potential(ln)         // best of ideal at 0, ¼, ½, ¾ and all of CAR.slip
+```
+
+The core matches the lab's chosen stack bit for bit (72 cases: 4 tracks × 3 cars × 2 downforce settings × 3 plans).
+
+### Measured effect
+
+Versus physics 6, Pro laps rebuilt for each physics, Daily #5:
+
+| Setup | Pro lap | Braked laps (5 tracks) | No-marker laps (5 tracks) |
+|---|---:|---:|---:|
+| Formula low / medium / high | +0.5 / +0.2 / +0.1 s | +0.3 s | +0.0 / +0.8 / +0.4 s |
+| GT3 low / medium / high | +0.5 / +0.4 / +0.2 s | +0.3 s | +1.0 / +0.5 / +2.1 s |
+| Hatch low / medium / high | +0.6 / +0.6 / +0.4 s | +0.3–0.4 s | +2.0 / +2.0 / +1.9 s |
+
+- Braking still beats no markers everywhere it did (Coastline in the Formula car is still the exception).
+- The player's Daily #5 laps: the two clean ones are unchanged (35.832, 35.512 s); the sliding ones are 0.13–0.44 s slower (latest 34.502 → 34.947 s, about 0.2 s of it at T6).
+- A plan driven in the wrong car (Formula braking points in the hatch) can be about 0.5 s *faster* than on physics 6: slides end sooner at 85% grip, so a lap that is already about 10 s off its Potential loses less. It isn't a way to be fast.
+
+### Site, server and data
+
+- **`PHYS` 6 → 7** (`src/app.html`): local bests, last times, races, sector bests and posted times from physics 6 are dropped on load; line-history times are marked "older physics".
+- **Board reset**, migration `20261228000000_physics_v7.sql`: moves permanent-track runs and today's daily into `runs_physics6` (service role only). It uses `day >= greatest(6, current day)`, so even a run that started a few seconds before midnight can't touch Daily #5's board.
+- **Potential** in the game is now `C.potential(line)`. The speed trace's "Ideal" curve and everything else that uses `ideal()` (AI drivers, the line optimiser, the Pro line tools) are unchanged.
+- **Pro ghosts and medals:** `tools/publish-days.js` redoes ghosts and medal times for days stored with a different core hash, as for physics 6. Daily pro lines (`src/daily-pro.js`) are kept.
+- **Submissions:** pages still on the old core get a 409 ("The game was updated. Reload the page and run your lap again.").
+- **Text:** the Physics card's "Slides and spins" now says the car has to steer back to the line and that the hatch and GT3 are more forgiving. "What's new" has a Dec 28 entry.
+- **Update logs:** `docs/updates.md` is the full player-facing log, built into `src/updates.html` and served at `/updates.html` (linked from "What's new"). This changelog was backfilled with every release since Dec 21. Both HTML files are generated by `tools/changelog.js`.
+
+### Release at midnight
+
+The PR carries the `release-at-midnight` label, so `nightly.yml` merges it at 00:00 Eastern if its scheduled run starts in time. GitHub's scheduled runs have started hours late (on Dec 24–25 the run hadn't begun by 00:37), so the merge was also scheduled from the dev session for just after 00:00 if the workflow hadn't merged it by then. Either way the push to `main` triggers Cloudflare Pages and `supabase.yml` (migration, functions, ghosts and medals).
+
+### Tests
+
+- "each car has its own feel at the limit": the band widens Formula → GT3 → hatch, the Formula car loses the most grip in a slide, and no car is a drift car (band ≤ 8%, sliding grip ≤ 90%).
+- "Potential: no clean plan beats it, for every car": 3 tracks × 3 cars, 12 varied auto-braked plans each; Potential is never slower than the 100% ideal.
+- "a big slide runs onto the run-off and the car steers back to its line": Formula braking points in the hatch on Ardena and Kestrel; the lap finishes, reaches the grass, never goes past 31 m from the line, and spends at least a quarter of the lap within 2 m of it.
+- "friction circle respected on a clean lap" now allows the car's own band (`CAR.slip`).
+- `tests/changelog.test.js`: both generated HTML files match their Markdown, and the newest "What's new" entry appears in `docs/updates.md`.
+
+### Files
+
+`src/core.js`, `src/app.html`, `src/updates.html` (new, generated), `scripts/build.js` (copies it to `dist/`), `supabase/migrations/20261228000000_physics_v7.sql`, `tests/physics.test.js`, `tests/changelog.test.js` (new), `tools/changelog.js` (new), `docs/physics/sliding.html`, `limits.html`, `car.html`, `docs/design.md`, `docs/updates.md` (new), and this changelog.
+
+### Rollback
+
+1. Revert the PR #41 merge on `main` through a PR from a `claude/` branch. Cloudflare Pages and `supabase.yml` redeploy, and `publish-days.js` redoes today's ghosts and medals for the old core hash.
+2. Put the old times back, in the Supabase SQL editor (this drops times set on physics 7):
+   ```
+   delete from runs where day is null or day >= 6;
+   insert into runs overriding system value select * from runs_physics6;
+   ```
+3. Players' local bests from physics 6 are gone from any browser that loaded physics 7 and can't be restored.
+
+Branch `claude/restore-physics-6` marks the last physics 6 commit.
 
 ## Dec 27 2026: physics version 6, realistic slides
 
 **At a glance**
 
-- **Shipped:** PR #39 (`claude/realistic-slides`, merge `3c843a0`), released straight away rather than at midnight.
+- **Shipped:** PR #39 (`claude/realistic-slides`, merge `3c843a0`), released straight away rather than at midnight. Followed by PR #40 (`claude/changelog-html`, merge `d9ee7ed`): this changelog as HTML too, linked from the physics docs.
 - **Core hash:** `a6e6bd400f4a` (was the PR #38 core). `PHYS` 5 → 6.
 - **Restore point:** branch `claude/restore-physics-5` at `57d40ed`; old board runs in table `runs_physics5`. See [rollback](#v6-rollback).
 - **Effect:** braking beats a no-marker lap by 4–6 s on average; the hardest braking in the fastest laps found is about 4–6 g (was up to 16 g of slide "braking").
@@ -136,3 +286,173 @@ The `ds` change came out of a test: with the wider drift, a sliding car could co
 
 Branch `claude/restore-physics-5` marks the last old-physics commit for reference and diffs.
 
+## Dec 26 2026: line history, fullscreen fixes and a mobile tidy-up
+
+**At a glance**
+
+- **Shipped:** PR #38 (`claude/line-history`, merge `57d40ed`). No core change.
+
+- **Line history:** every lap run is saved in the browser with its time, car and downforce. Lines can be named and starred, loaded back (undoable), sorted and filtered. Up to 50 per track; starred lines and the fastest per car are kept. Entries carry `ver: PHYS`, and a time from older physics shows as "older physics" and is replaced on the next run.
+- **Full screen:** History and Leaderboard moved into a menu on the top bar; dialogs open above the full-screen map; Esc closes a dialog without leaving full screen.
+- **Header fix:** the Best time showed as a solid purple box because the PRO badge shared its class. Renamed; Best is purple text, grey before a first lap.
+- **Tools row:** Undo, History and a menu (clear markers, reset line, speed labels). Map buttons stack on the right on phones too.
+
+## Dec 25 2026: replays, link previews, medals kept secret, physics docs, security
+
+**At a glance**
+
+- **Shipped:** PRs #27–#37. Physics changed once (PR #27, `PHYS` 4 → 5).
+
+### Slides cost speed (PR #27, `5b3f4b5`, physics version 5)
+
+A car over the grip limit used to keep most of its speed and follow its line, so the fastest searched laps cornered at up to 3.4 × grip. The cornering force the tyres couldn't give (`ex = demand − grip`) now scrubbed 8 × that in speed:
+
+```
+aLong = −min(1, (ov − 1) / 0.25) · 0.45 · grip  −  8 · ex
+```
+
+- Pro ghosts slowed by 0–0.45 s and slid about half as long; careful-plan times, medals and pro lines were unchanged (the line optimiser uses the ideal lap, which doesn't slide).
+- `publish-days.js` started redoing the pro ghosts of today's and later days stored by an older core.
+- `PHYS` 5 dropped local best times; Help explained where slides come from.
+- Tests: the 145% fast-corner case checks it settles to the limit; the race overtake test checks attacks change the result (late dives no longer gained on Kestrel).
+- This term became the "magic brake" fixed by physics 6 (see above).
+
+### Security hardening (PRs #28, #29, #30)
+
+- **Supply chain:** every workflow action pinned to an exact commit (version in a comment); Supabase CLI pinned to 3.8.0; read-only default token permissions for CI, Determinism and Supabase; Dependabot keeps the pins current (PR #29 bumped `supabase/setup-cli` 1.7.3 → 3.2.0).
+- **Headers:** the build writes `dist/_headers` for Cloudflare Pages: a strict Content-Security-Policy (the page's two inline scripts by hash, own fonts, `data:` icons, connections only to the Supabase project), no framing, nosniff, HSTS, Permissions-Policy, COOP. Sent as a header rather than a meta tag so the page still runs where a host adds scripts. `tests/build.test.js` checks it. PR #30 allowed Cloudflare Web Analytics' beacon, which the first policy blocked; Cloudflare's bot-detection inline snippet stays blocked.
+- **Privacy:** Inter and Titillium Web are served from the site (`src/fonts`, OFL), so browsers no longer contact Google Fonts.
+- **Leaderboard:** names with slurs, hate terms or explicit sexual words are refused (folded matching catches look-alike spellings; whole-word matching spares names like Scunthorpe); the player id must be a UUID; rate limit 60/hour per network plus 20/hour per player.
+- Removed `deploy/homelab` (hosting is fully external).
+
+### Link previews (PR #31, `ada9bb6`)
+
+Open Graph and Twitter card tags, with a 1200 × 630 image (`src/og.png`, drawn from Ardena's Pro line by `tools/og-image.js`). The build copies it to `dist/og.png`; a build test checks the tags and the image size.
+
+### Open on today's daily (PR #32, `3e0c81d`)
+
+Every visit starts on the daily (it used to open on the last track played). Saved lines, bests and the random seed for other tracks are kept. A live-reload snapshot keeps its own track.
+
+### Full-screen map on desktop (PR #33, `773625c`)
+
+The full-screen button shows on desktop too, using the browser's real full screen. The corner editor floats bottom-left; F toggles full screen and Esc leaves it (not while typing or with a dialog open). Leaving and quickly re-entering no longer drops out. New desktop browser test.
+
+### How it works tidy-up and Physics card (PR #34, `eef6503`)
+
+Six matching cards in a 3 × 2 grid (two columns on tablets, a collapsed list on phones), each with three short items. A new Physics card explains the grip budget, the limit colours and slides in plain words. Race-mode help stays in the page, hidden.
+
+### Physics documentation (PR #35, `72386ca`)
+
+`docs/physics/`: eight HTML pages on the whole simulation (overview, track and line, grip and speed, car simulation, sliding, daily generator, Pro line and medals, determinism and scoring), with shared styles using the game's fonts so they work offline. Every formula and constant is cited to `src/core.js`.
+
+### Medal times instead of the pro line (PR #36, `b3797b8`)
+
+The server stores per-car medal reference times for each daily (`tools/medal-refs.js`, run by `publish-days.js`), and `today_track` sends those instead of the pro line until the day closes, so the optimal line can't be read from the page during the day. The page uses them for medal targets and sector colours; an e2e test checks the page and the server tool give identical times. A day without medals keeps sending its pro line, so either deploy order is safe. Migration `20261226000000_medal_refs.sql`. Also fixed `docs/leaderboard.md` (it described a time floor the submit function doesn't have) and the generator pass rate in `design.md`.
+
+### Nicer replays (PR #37, `3056123`)
+
+Leaderboard replays default to a follow camera that zooms in on the car sprite (brake lights when braking), with a fading trail coloured by what the car is doing and a small whole-track map. A button switches to the whole-track view with the plan's markers. Both draw track edges, a chequered start line, the planned line, a speed and status readout, the lap clock and progress. Pause and 1×/2×/4× speed; only the newest replay animates; a negative first frame no longer breaks the camera.
+
+## Dec 24 2026: track limits and random tracks
+
+**At a glance**
+
+- **Shipped:** PR #25 (track limits, a core change) and PR #26 (random track, no core change).
+
+### Track limits (PR #25, `fc0930c`)
+
+A search for the physically fastest lap found 3.5 s on Ardena by planning the line across the grass, where the game only lowered grip. The core now flags `limits` (the planned line goes past the kerbs: `buildLine` counts `offCount`) and:
+
+- the game shows "Track limits" instead of a time, with no best, medal, sectors or Post button; the Plan box says "Off track" and the map warning says laps won't count until the line is back on;
+- the lap checker refuses such laps;
+- pro ghosts must be within limits (all 383 stored pro lines were).
+
+A car that only slides wide onto the grass during a lap is still fine: the lost grip already costs time. The core change redeployed the Supabase functions, and older pages had to reload before posting.
+
+### Random track (PR #26, `bec9cff`)
+
+A Random row in the setup panel with the track's seed and a "New track" button. The track comes from `C.dailyTrack` with a random 32-bit seed; its pro line (medal targets) is worked out once per seed on the device and cached. The seed goes into challenge codes (`rs`), so a friend loading the code gets the same circuit. Random tracks have no leaderboard.
+
+## Dec 23 2026: daily tracks, leaderboards, determinism and the midnight release
+
+**At a glance**
+
+- **Shipped:** PRs #4–#9 and #12–#24, the biggest day: the daily track, cross-browser determinism, the leaderboard backend and screens, Pro ghosts, and the midnight release workflow.
+
+### Daily track, sectors and the intro (PR #4, `b2cf9a6`; PR #5, `a722154`)
+
+- **Daily #n** (Daily #1 = Dec 23 2026) is generated from n alone: a seeded star polygon with arc-rounded corners, rejected and retried unless it is 1.25–2.15 km, no corner under 14 m, 55 m clear of itself, with 70 m of straight either side of the start and 6–12 turns, at least two of them slow. Plans, times and race results are kept per day; codes carry the day.
+- **Pro lines** for days 1–380 precomputed by `tools/daily-lines.js` into `src/daily-pro.js` (62 characters a day, checksummed against the track); later days fall back to a short on-device search.
+- **Sectors:** three per lap, boundaries on straight ground near the thirds, interpolated split times from `simulate({ splits })`, a live sector flash, sector cards on the result, personal-best sectors saved, and a Share button (emoji per sector; share sheet on phones, clipboard elsewhere). PR #5: sector colours follow your own bests (green beats your best, yellow doesn't, purple is a new best at gold pace, grey on the first lap); the share card keeps pace against the medal reference so friends' cards compare.
+- **Animated intro:** a grid of every action, on the first visit and from the ? button; respects reduced motion.
+
+### Phone editing and full screen (PR #6; PR #7, `1686289`)
+
+- **Marker editing** (`77dd875`): a marker near the bottom of the map opened the editor over itself, leaving Delete where the marker was. The map can now scroll past its edge while the sheet is open; the sheet is compact (305 → 213 px tall on a 390 px phone); Delete moved beside the title, needs a second tap within 3 s on touch screens, and every delete has an Undo toast. Handles and markers only move after 10 px of travel; 40 px touch hit radius.
+- **Phone full-screen map** (`efd9b47`): a top bar with exit, track/car, last/best/plan, undo and a speed-trace toggle; tools and Run lap float at the bottom. Existing controls are moved, not duplicated.
+- **Pick, then drag** (`d8012e8`): zoomed out, handles sat a finger-width apart and most pans grabbed one (62 of 72 in a test, 0 after). On touch screens the first tap picks a marker or handle and only a picked item drags. Hit zones are fixed screen pixels; a dragged marker slides along its own 60 m of line.
+- **Safari bars** (PR #7): iPhone Safari tinted its bars from the green full-screen background and kept them green after exiting. The stage is now dark, the page declares `theme-color`, and exiting nudges the scroll by 1 px so Safari re-reads it.
+
+### Bit-identical physics in every browser (PR #8, `1cfe491`, `d8b9df5`)
+
+Safari, Firefox and WebKit round `Math.hypot`, trig, `cbrt` and `pow` differently in the last bit, so the same plan gave slightly different numbers (up to 5e-10 s) than Chrome, and a plan on a spin threshold could spin on one device and not another. The core now uses `CORE.DM`, built only from operations JavaScript requires to round identically, and `sq()` instead of `**`; a unit test bans the engine-dependent functions in `src/core.js`. All 1000 daily tracks and 380 stored pro lines were unchanged. `tests/fingerprint.js` runs 887 values (laps on every track, car and setting, a race, 40 dailies, raw maths probes); a Playwright spec and a safaridriver script compare browsers against Node.
+
+### Midnight release and CI (PR #9, `8e8751c`; PR #12, `b02dec1`)
+
+- `nightly.yml` merges PRs labelled `release-at-midnight` whose checks passed, then redeploys Pages (merges by the workflow token don't trigger push workflows). It starts at 23:30 Eastern via two crons, one per daylight-saving offset, and waits for midnight. It also tops up the daily pro lines with a PR when fewer than 45 days are stored ahead.
+- `tools/ci-changes.js` maps changed files to the unit, browser and determinism jobs; skipped jobs count as passed, so a docs-only PR still merges at midnight. The macOS determinism job also runs weekly to catch browser updates.
+
+### How it works, tab icon, footer (PR #13, `b9ccf07`)
+
+How it works became a full-width grid of four cards under the game (folded on phones). A tab icon (the logo simplified for 16 px, plus PNGs for older browsers and iOS home screens) and a footer with a copyright line and an honesty note.
+
+### Shared plan scoring; Deno in the determinism check (PR #14, `c9fbd37`)
+
+Code encoding and decoding, marker cleaning and time-trial scoring moved from the page into the core (`encodePlan`, `decodePlan`, `canonPlan`, `scorePlan`) so the game and the leaderboard server share one implementation. Codes stay byte-identical. The game now drives the plan its code gives back (handles to 0.5 m, markers rounded); before, a 2 cm brake-point rounding could change a near-the-limit lap by over a second. A Deno job (the Supabase Edge runtime) must match Node bit for bit.
+
+### Secret daily seeds (PR #15, `ecbb8f4`)
+
+`dailyTrack` takes an optional 32-bit seed. `tools/daily-seed.js` derives each day's seed as HMAC-SHA256(`RLL_DAILY_SECRET`, day), so a seed brute-forced from a published track reveals nothing about tomorrow's, and prints the `days` row: track, pro line, opening time at 00:00 New York (EST/EDT aware) and the core hash.
+
+### Leaderboard screens and backend (PRs #16–#21)
+
+- **Screens** (PR #16, `92817aa`): boards picked by map, car and downforce; today's board is LIVE with a countdown to midnight in New York, closed dailies are FINAL and their top 20 can be watched, re-simulated from the posted plan. Post to leaderboard when a lap beats your posted best; a feedback form (bug, idea, other; optional plan; honeypot). The build injects the backend from `RLL_SUPABASE_URL` and `RLL_SUPABASE_ANON` (public values) or `RLL_LB_MOCK=1` for a preview, plus the core hash. Without them everything stays hidden.
+- **Backend** (PR #17, `81e0515`): `supabase.yml` deploys the schema, the submit and feedback Edge Functions (with the core, generated by `scripts/build-functions.js`) and their secrets, then stores today's and tomorrow's server dailies with `tools/publish-days.js`. The schema grants the service role exactly what's used. With the backend on, the game takes today's daily from the server (one global track from midnight New York).
+- **Deploy fixes** (PRs #18–#21): `db push --linked`; the IPv4 Supavisor pooler in session mode (GitHub runners have no IPv6 and the database host is IPv6-only); `--yes` for the schema push, secrets and function deploys, which can't prompt without a terminal.
+
+### Separate daily saves; race mode hidden (PR #22, `d636756`)
+
+The server's daily and the built-in offline daily are different circuits with the same number, so their plans, bests, sectors and ghosts live under separate keys (`dailys7` and `daily7`). Race mode is hidden, not removed, behind `RACE_ON = false`; a saved race mode loads as time trial.
+
+### Start screen and UI cleanup (PR #23, `2fe1301`)
+
+A 2 × 4 start screen that never scrolls inside itself (a Leaderboard tile replaces the hidden + Pass tile). "Line potential" became "Potential"; buttons read as buttons; trace labels no longer overlap on narrow screens.
+
+### Pro ghosts (PR #24, `b84957b`)
+
+`tools/pro-ghost.js` turns a daily's pro line into a drivable plan for each car and downforce (corner markers at the braking zones, backed off until clean, then each corner raised while it gets faster). `publish-days.js` stores them in `days.ghosts`. The `pro_board` view shows a Pro row's time while the daily is open and its code only after it closes. Migration `20261224010000_pro_ghosts.sql`. Re-encoding an already decoded plan rounded the start handle twice (0.00004 s); a new test caught it.
+
+## Dec 22 2026: exact curvature and a visual refresh
+
+**At a glance**
+
+- **Shipped:** PR #2 (`143ffc0`, physics version 4) and PR #3 (`2f619c2`).
+
+### Exact curvature (PR #2)
+
+Audit findings: Catmull-Rom is only C1, so curvature jumped at every handle (a straight into a 30 m corner swung between 20 and 95 m radius). The 3-point circle and 7 m average hid the spikes but flattened real corner peaks (apexes up to about 40 km/h too fast, laps 1–2.4 s optimistic), made lap time depend on sample spacing (0.5–0.9 s between 1 m and 0.25 m), and read a line folding back on itself as a 50 m bend. A handle dropped on its neighbour kinked the line in about 45% of cases. Sliding cars could drift sideways at twice their speed and cross the centre of a tight bend. Races compared cars by centreline offset, so a pass could deadlock for a whole race.
+
+- Line and track: closed C2 cubic spline with centripetal knots; curvature exact from derivatives; close handles merged; |k| capped at 1/m.
+- Drift capped at 0.35 × speed; inside offset kept at k·d ≤ 0.65.
+- Races: the car ahead is measured across the follower's own line; passes aim beside it and switch sides when one closes.
+- Pro lines re-optimised; `PHYS` 4 (plans kept, old bests dropped). New `tests/geometry.test.js`.
+
+### Visual refresh (PR #3)
+
+Follow, Chase and Whole-track cameras for runs (Chase falls back to Follow with reduced motion); rotation-aware transforms and cars drawn between recorded frames so they glide when zoomed; a minimap; a live gap to your best or a friend's ghost; a fading trail; modernised styling (glass HUD, segmented controls, gradient Run button). New e2e test for the camera modes.
+
+## Dec 21 2026: initial import
+
+**At a glance**
+
+- **Shipped:** PR #1 (`417d3d8`): the project as uploaded. Physics core, single-file app, Node and Playwright tests, tools, docs, homelab deploy files (removed Dec 25), and the CI and GitHub Pages workflows. On import: 17/17 unit tests and 10 Playwright tests passed (2 skipped by design on the phone viewport).

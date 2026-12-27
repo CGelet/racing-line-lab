@@ -218,6 +218,14 @@ claude-share{--claude-radius:10px}
   <div class="introcard mcard">
     <div class="mhead"><h2 id="wnH">What's new</h2><button type="button" class="mclose" data-close aria-label="Close">×</button></div>
     <div class="wnlist">
+      <section><h3>Dec 28, 2026</h3><ul>
+        <li>After running wide, the car now steers its way back to your line instead of floating back for free.</li>
+        <li>A big slide can carry the car onto the grass, where it slows, instead of stopping at an invisible wall.</li>
+        <li>Each car has its own feel at the limit: the hot hatch and GT3 are more forgiving, the Formula car stays sharp.</li>
+        <li>Potential now accounts for each car's grip at the limit.</li>
+        <li>Leaderboards for the permanent tracks and personal bests start fresh for the new physics. Daily #5 keeps its final board.</li>
+        <li>A page with the full history of updates.</li>
+      </ul></section>
       <section><h3>Dec 27, 2026</h3><ul>
         <li>More realistic sliding: a sliding car grips less and runs wide past the corner. Braking in time is now always faster.</li>
         <li>Spins carry the car on the way it was going.</li>
@@ -227,10 +235,11 @@ claude-share{--claude-radius:10px}
       </ul></section>
       <section><h3>Dec 26, 2026</h3><ul>
         <li>Line history: every lap you run is saved in your browser, with names and favourites.</li>
-        <li>Nicer replays, with a follow camera and playback controls.</li>
-        <li>Full screen and phone layout tidied up.</li>
+        <li>Full screen tidied up: History and Leaderboard in a menu, and dialogs open over the map.</li>
+        <li>Phone layout tidied up, and the Best time in the header is readable again.</li>
       </ul></section>
     </div>
+    <p class="wnall"><a href="updates.html" target="_blank" rel="noopener">All updates</a></p>
   </div>
 </div>
 <div class="intro modal" id="ln" role="dialog" aria-modal="true" aria-labelledby="lnH" hidden>
@@ -569,6 +578,7 @@ aside{display:grid;gap:16px}
 .toast.on{display:flex;animation:tin .2s ease-out}
 .hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:min(calc(100% - 24px),520px);padding:7px 6px 7px 14px;border-radius:14px;background:rgba(10,12,15,.92);border:1px solid #ffd40066;font-size:13.5px;line-height:1.3;z-index:6;animation:tin .2s ease-out}
 .hint[hidden]{display:none}.hint button{flex:none;width:30px;height:30px;border-radius:10px;background:none;border:0;color:var(--mute);font-size:18px}
+.wnall{margin:12px 0 0;font-size:14px}.wnall a{color:var(--acc,#ffd400)}
 .wnlist{overflow:auto;max-height:60vh}.wnlist h3{font-size:14px;margin:14px 0 6px;color:var(--mute)}.wnlist ul{margin:0;padding-left:18px}.wnlist li{margin:4px 0;font-size:14px;line-height:1.4}
 .toast button{min-height:36px;padding:0 14px;color:var(--acc)}
 .hd .kind{width:12px;height:12px;border-radius:50%;flex:none}
@@ -675,7 +685,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
       <ul>
         <li><b>One grip budget</b>Braking, accelerating and turning all share it. Brake hard into a bend and there is less left for turning.</li>
         <li><b>At the limit</b>On the speed trace, green has grip to spare, yellow is close and orange is right at the limit: the fastest way through.</li>
-        <li><b>Slides and spins</b>Ask for more grip than the tyres have and the car slides. A sliding tyre grips less, so the car runs wide past the corner. Far over, it spins and keeps going. Braking in time is always faster.</li>
+        <li><b>Slides and spins</b>Ask for more grip than the tyres have and the car slides. A sliding tyre grips less, so the car runs wide past the corner and has to steer its way back to your line. Far over, it spins and keeps going. The hatch and GT3 are more forgiving than the Formula car. Braking in time is the reliable way to be fast.</li>
       </ul>
     </details>
     <details class="card" open>
@@ -730,7 +740,7 @@ const C = CORE;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'racing-line-lab-v1';
-const PHYS = 6;
+const PHYS = 7;
 const cv = $('cv'), ctx = cv.getContext('2d'), tr = $('trace');
 const COL = { grn: '#2fd07a', yel: '#ffd400', org: '#ff9a1f', red: '#ff4040', mag: '#ff4fd8' };
 const STATES = ['Throttle', 'Braking', 'Holding', 'Sliding', 'Spin'];
@@ -832,7 +842,7 @@ const CAM_LABEL = { follow: 'Follow camera', chase: 'Chase camera (car points up
 const DIFF = { easy: { m: 2, f: [1.0, 0.985, 0.97], label: 'Easy' }, medium: { m: 1, f: [1.0, 0.985, 0.97], label: 'Medium' }, hard: { m: 0, f: [1.01, 0.995, 0.98], label: 'Hard' } };
 
 let S = { ver: PHYS, rseed: 0, track: 'ardena', car: 'gt', aero: 'medium', gm: 'tt', diff: 'medium', laps: 3, plans: {}, best: {}, last: {}, races: {}, sec: {}, name: '', cam: 'follow' };
-let line, ideal, plan, tags = [], LP = null, sel = null, mode = 'line', hist = [], run = null, ghost = null, spd = 2, drag = null, pend = false;
+let line, ideal, pot, plan, tags = [], LP = null, sel = null, mode = 'line', hist = [], run = null, ghost = null, spd = 2, drag = null, pend = false;
 let lastResult = null, showTags = true, probe = null, probeTimer = 0, challenge = null, medalCache = {}, proCache = {};
 let view = { w: 0, h: 0, dpr: 1, sc0: 1 };
 const PL = () => S.plans[tKey()] || (S.plans[tKey()] = { ctrl: C.defaultCtrl(), marks: [] });
@@ -878,7 +888,7 @@ const secDur = r => r.splits && r.splits.length === 2 ? [r.splits[0], r.splits[1
 function recompute() {
   CP = C.canonPlan(S.track, PL());
   line = C.buildLine(CP.ctrl);
-  ideal = C.ideal(line);
+  ideal = C.ideal(line); pot = C.potential(line);
   plan = C.simulate(line, expand(CP.marks, line.L), false);
   buildLinePaths(); findTags();
   renderInfo(); draw(); drawTrace(); updateProj(); save(); updHint();
@@ -1429,7 +1439,7 @@ function drawTrace() {
 function renderInfo() {
   const corners = PL().marks.filter(m => m.type === 'corner').length, passes = PL().marks.filter(m => m.type === 'pass').length;
   $('stats').innerHTML =
-    `<div class="stat"><span>Potential</span><b>${ideal.time.toFixed(1)}<em> s</em></b></div>` +
+    `<div class="stat"><span>Potential</span><b>${pot.time.toFixed(1)}<em> s</em></b></div>` +
     `<div class="stat"><span>Plan</span>${plan.limits ? '<b style="color:var(--red)" title="Part of your line is off the track (past the kerbs), so laps won\'t count. Pull the handles back onto the track.">Off track</b>' : `<b style="color:${plan.spins ? 'var(--mag)' : plan.slides ? 'var(--red)' : 'var(--grn)'}">${plan.spins ? plan.spins + '<em> spin' + (plan.spins > 1 ? 's' : '') + '</em>' : plan.slides ? plan.slides + '<em> slide' + (plan.slides > 1 ? 's' : '') + '</em>' : 'Clean'}</b>`}</div>` +
     `<div class="stat"><span>Markers</span><b>${corners}<em> corner${corners === 1 ? '' : 's'}${passes ? ', ' + passes + ' pass' : ''}</em></b></div>`;
   const w = $('warn'); w.hidden = !line.offCount; if (line.offCount) w.textContent = `Your line leaves the track for ${Math.round(line.offCount * line.ds)} m (marked on the map). Laps won't count until it's back on the track (track limits).`;

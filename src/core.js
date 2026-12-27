@@ -1,9 +1,11 @@
 // Racing Line Lab physics core: tracks, cars, splines, friction-circle model, time trial and race simulation.
 const CORE = (() => {
   const G = 9.81;
-  const SLIP_OK = 0.03;    // up to 3% over the limit = tyres at peak slip, not a slide
-  const SLIDE_MU = 0.8;    // a sliding tyre grips at 80% of its peak
-  const SLIDE_FADE = 0.15; // grip fades from peak to the sliding level between 3% and 18% over the limit
+  const SLIP_OK = 0.03;    // default peak-slip band: up to 3% over the limit = tyres at peak slip, not a slide (per car: CAR.slip)
+  const SLIDE_MU = 0.8;    // default grip a sliding tyre keeps, 80% of its peak (per car: CAR.smu)
+  const SLIDE_FADE = 0.15; // grip fades from peak to the sliding level over the next 15% past the band
+  const RUNOFF = 10;       // how fast grass and gravel soak up a car's outward drift (1/s)
+  const DRIFT_MAX = 30;    // furthest a car can end up from its line, m (well onto the run-off)
   const SPIN_AT = 1.7;     // asking for 70% more grip than exists spins the car
   const GRASS = { grip: 0.55, decel: 4, drag: 0.008 };
   const KERB = 1.5;        // kerb/run-off before grass, m
@@ -71,9 +73,9 @@ const CORE = (() => {
   // ---------- cars ----------
   // grip = mu * (g + df * v²) (downforce); drive = min(aMax, pm / v) (power-limited); drag = drag * v² + roll.
   const CARS = {
-    gt:      { name: 'GT3',       mu: 1.25, pm: 260, aMax: 9.5,  drag: 0.0011,  roll: 0.15, brakeMax: 26,  engBrake: 1.5, df: 0.00245, color: '#ffd400', len: 4.7, wid: 1.95 },
-    formula: { name: 'Formula',   mu: 1.45, pm: 400, aMax: 11.5, drag: 0.0013,  roll: 0.12, brakeMax: 60,  engBrake: 2.5, df: 0.0052,  color: '#ff5a1f', len: 4.9, wid: 1.85 },
-    hatch:   { name: 'Hot hatch', mu: 1.0,  pm: 120, aMax: 6.5,  drag: 0.00085, roll: 0.2,  brakeMax: 10.5, engBrake: 1.2, df: 0.0003,  color: '#3aa0ff', len: 4.1, wid: 1.8 }
+    gt:      { name: 'GT3',       mu: 1.25, pm: 260, aMax: 9.5,  drag: 0.0011,  roll: 0.15, brakeMax: 26,  engBrake: 1.5, df: 0.00245, slip: 0.05, smu: 0.85, color: '#ffd400', len: 4.7, wid: 1.95 },
+    formula: { name: 'Formula',   mu: 1.45, pm: 400, aMax: 11.5, drag: 0.0013,  roll: 0.12, brakeMax: 60,  engBrake: 2.5, df: 0.0052,  slip: 0.03, smu: 0.8,  color: '#ff5a1f', len: 4.9, wid: 1.85 },
+    hatch:   { name: 'Hot hatch', mu: 1.0,  pm: 120, aMax: 6.5,  drag: 0.00085, roll: 0.2,  brakeMax: 10.5, engBrake: 1.2, df: 0.0003,  slip: 0.07, smu: 0.85, color: '#3aa0ff', len: 4.1, wid: 1.8 }
   };
   const AERO = { low: { df: 0.5, drag: 0.82 }, medium: { df: 1, drag: 1 }, high: { df: 1.7, drag: 1.25 } };
   const CAR = {};
@@ -363,24 +365,33 @@ const CORE = (() => {
   // startV: speed at s=0 (0 for a standing start). Returns speeds at every sample and the lap time.
   function ideal(ln, opt = {}) {
     const gs = opt.gs || 1, n = ln.n, ds = ln.ds, v = new Float64Array(n + 1), vmax = new Float64Array(n + 1);
-    for (let i = 0; i <= n; i++) vmax[i] = cornerLimit(ln.k[i % n], ln.off[i % n], gs);
+    // opt.band: corner this far over the limit (within the car's peak band), paying the tyres' scrub as in a lap
+    const band = opt.band || 0, scr = band ? (lat, g) => (lat > g ? (lat / g - 1) / CAR.slip * 0.1 * g : 0) : () => 0;
+    for (let i = 0; i <= n; i++) vmax[i] = cornerLimit(ln.k[i % n], ln.off[i % n], gs * (1 + band));
     v[0] = opt.startV != null ? Math.min(opt.startV, vmax[0]) : 0;
     for (let i = 0; i < n; i++) {
       const ii = i % n, g = gripOf(ln.off[ii], v[i]) * gs, lat = v[i] * v[i] * ln.k[ii];
-      const avail = Math.sqrt(Math.max(0, g * g - lat * lat));
-      const a = Math.min(drive(v[i]), avail) - dragA(v[i]) - extraA(ln.off[ii], v[i]);
+      const avail = Math.sqrt(Math.max(0, g * g - sq(Math.min(g, Math.abs(lat)))));
+      const a = Math.min(drive(v[i]), avail) - dragA(v[i]) - extraA(ln.off[ii], v[i]) - scr(Math.abs(lat), g);
       v[i + 1] = Math.min(vmax[i + 1], Math.sqrt(Math.max(0.25, v[i] * v[i] + 2 * a * ds)));
     }
     if (opt.loop) v[n] = Math.min(v[n], v[0] || v[n]);
     for (let i = n - 1; i >= 0; i--) {
       const ii = i % n, g = gripOf(ln.off[ii], v[i + 1]) * gs, lat = v[i + 1] * v[i + 1] * ln.k[ii];
-      const avail = Math.sqrt(Math.max(0, g * g - lat * lat));
-      const b = Math.min(CAR.brakeMax, avail) + dragA(v[i + 1]) + extraA(ln.off[ii], v[i + 1]);
+      const avail = Math.sqrt(Math.max(0, g * g - sq(Math.min(g, Math.abs(lat)))));
+      const b = Math.min(CAR.brakeMax, avail) + dragA(v[i + 1]) + extraA(ln.off[ii], v[i + 1]) + scr(Math.abs(lat), g);
       if (i > 0 || opt.loop) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * b * ds));
     }
     let t = 0;
     for (let i = 0; i < n; i++) t += 2 * ds / Math.max(0.5, v[i] + v[i + 1]);
     return { v, time: t };
+  }
+  // Potential: the best a perfect driver could do on this line, using up to the car's peak band (cornering a little over
+  // the limit costs scrub, so the best level varies by line: try a few, keep the fastest).
+  function potential(ln) {
+    let best = ideal(ln);
+    for (const f of [0.25, 0.5, 0.75, 1]) { const r = ideal(ln, { band: CAR.slip * f }); if (r.time < best.time) best = r; }
+    return best;
   }
   // Rolling-lap speed profile (what a car can sustain lap after lap), used by AI drivers.
   function loopProfile(ln, gs) {
@@ -425,17 +436,18 @@ const CORE = (() => {
       // Spinning: no grip left to follow the bend, so relative to it the car keeps going the way it was travelling
       // (drifting outward at v²k) while the tyres scrub at sliding grip.
       c.spin -= DT; c.spinYaw += DT * 7;
-      aLong = -SLIDE_MU * g; use = 1.5; c.vd += -Math.sign(keff) * dem * DT; c.vd = Math.max(-v, Math.min(v, c.vd));
+      aLong = -CAR.smu * g; use = 1.5; c.vd += -Math.sign(keff) * dem * DT; c.vd = Math.max(-v, Math.min(v, c.vd));
       c.sliding = true; c.slideT += DT;
       if (c.spin <= 0) { c.sliding = false; c.spinYaw = 0; }
     }
-    // Past its peak a tyre slides, and a sliding tyre grips less: from peak at 3% over the limit down to SLIDE_MU of it
-    // at 18% over. Once sliding, the car only regrips when the bend asks for less than that lower grip, so it slides on
-    // past where it would have turned.
-    const gS = g * (1 - (1 - SLIDE_MU) * Math.min(1, Math.max(0, (ov - 1 - SLIP_OK) / SLIDE_FADE)));
+    // Past its peak a tyre slides, and a sliding tyre grips less. Each car has its own peak band (CAR.slip: Formula 3%,
+    // GT3 5%, hatch 7%: slicks with downforce peak sharply, road tyres gently) and keeps CAR.smu of its grip in a full
+    // slide, reached 15% past the band. Once sliding, the car only regrips when the bend asks for less than that lower
+    // grip, so it slides on past where it would have turned.
+    const SO = CAR.slip, gS = g * (1 - (1 - CAR.smu) * Math.min(1, Math.max(0, (ov - 1 - SO) / SLIDE_FADE)));
     const sticky = c.sliding && !spun && dem > gS;
     if (spun) { /* handled above */ }
-    else if (ov > 1 + SLIP_OK || sticky) {
+    else if (ov > 1 + SO || sticky) {
       // A sliding tyre pushes against its slip: most of its grip still turns the car and the rest slows it, more the
       // further over the limit (slip angle from about 9° to 30°). The plan's brake and throttle still act, sharing that
       // grip: braking slows harder but turns less; throttle pushes the car wider.
@@ -444,7 +456,13 @@ const CORE = (() => {
       if (c.st === 1) { latG = gS * 0.6; aS = -Math.min(CAR.brakeMax, gS * 0.8); if (v <= c.target) c.st = 2; }
       else if (c.st === 0 && c.thr > 0.3) { latG *= 1 - 0.3 * c.thr; aS += Math.min(drive(v) * c.thr, gS * 0.3); }
       // whatever cornering force the tyres can't give pushes the car outward: it runs wide, past the apex
-      const ex = Math.max(0, dem - latG);
+      let ex = Math.max(0, dem - latG);
+      if (c.dTarget == null) {
+        // The tyres' scrubbing force points against the whole slip, sideways drift included: an outward drift takes
+        // part of it (holding the car in) and the car scrubs that much less speed.
+        const out = c.vd * keff < 0 ? Math.abs(c.vd) : 0;
+        if (out > 0) { const fr = -aS, fl = out / DM.hypot(sinA * v, out); ex -= fr * fl; aS = -fr * Math.sqrt(1 - fl * fl) + (aS + fr); }
+      }
       c.vd += -Math.sign(keff) * ex * DT;
       c.vd = Math.max(-0.7 * v, Math.min(0.7 * v, c.vd));   // sideways drift comes from the car's own speed
       aLong = aS; use = ov;
@@ -453,26 +471,44 @@ const CORE = (() => {
       if (ov > SPIN_AT && !off) { c.spin = 2.2; c.spins++; c.spinAt.push(sl); }
     } else {
       c.sliding = false;
-      const scrub = ov > 1 ? (ov - 1) / SLIP_OK * 0.1 * g : 0;   // a few % over: tyres just scrub
-      const avail = Math.sqrt(Math.max(0, g * g - sq(Math.min(g, dem))));
+      const scrub = ov > 1 ? (ov - 1) / SO * 0.1 * g : 0;   // within the band: tyres just scrub
       let cmd;
       if (c.st === 1) { cmd = -CAR.brakeMax; if (v <= c.target) c.st = 2; }
       if (c.st === 2) cmd = Math.max(-CAR.brakeMax, Math.min(drive(v), (c.target - v) * (c.kp || 3) + dragA(v) * dF));
       if (c.st === 0) cmd = drive(v) * c.thr - (1 - c.thr) * CAR.engBrake * Math.min(1, v / 25);
       if (mods && mods.vcap != null && v > mods.vcap) cmd = Math.min(cmd, Math.max(-CAR.brakeMax, (mods.vcap - v) * 4));   // traffic ahead
+      // Back to the line after running wide: the car's sideways speed is real momentum. The tyres stop the outward drift,
+      // steer back and ease off to arrive on the line, as fast as the grip allows (full push, then full sideways braking
+      // timed to arrive with no overshoot). It uses only the grip cornering and the engine leave unused, with a small
+      // minimum so it always comes back (more on the run-off, where the driver just heads back).
+      let aC = 0, aLat = 0;
+      const back = c.dTarget == null && (Math.abs(c.d) > 1e-3 || Math.abs(c.vd) > 1e-3);
+      if (back) {
+        const free = Math.max(0, Math.sqrt(Math.max(0, g * g - cmd * cmd)) - dem);
+        const cap = Math.max(off ? 0.3 * g : 0.1 * g, Math.min(free, Math.max(0, g - dem)));
+        const vt = -Math.sign(c.d) * Math.sqrt(2 * cap * Math.abs(c.d));
+        aLat = Math.max(-cap, Math.min(cap, (vt - c.vd) / DT));
+        aC = Math.abs(aLat);
+      }
+      const avail = Math.sqrt(Math.max(0, g * g - sq(Math.min(g, dem + aC))));
       const tyre = Math.max(-avail, Math.min(avail, cmd));
       aLong = tyre - scrub;
       use = Math.max(ov, DM.hypot(lat, tyre) / g);
-      c.vd *= DM.exp(-2 * DT);   // sideways momentum carries for a moment
+      if (aC) use = Math.max(use, DM.hypot(dem + aC, tyre) / g);
       if (c.dTarget != null) {             // deliberate move across the track (passing)
+        c.vd *= DM.exp(-2 * DT);
         const dd = c.dTarget - c.d, step = c.latRate * DT;
         c.d += Math.abs(dd) < step ? dd : Math.sign(dd) * step;
-      } else {                             // drift back onto the line, faster when grip is spare
-        const rec = Math.min(Math.abs(c.d), 9 * DT * Math.max(off ? 0.6 : 0.06, 1 - use));   // with spare grip; off the track, straight back
-        c.d -= Math.sign(c.d) * Math.max(0, rec);
+      } else if (back) {
+        c.vd += aLat * DT;
+        if (Math.abs(c.d) < 0.02 && Math.abs(c.vd) < 0.05) { c.d = 0; c.vd = 0; }
       }
     }
-    c.d = Math.max(-14, Math.min(14, c.d + c.vd * DT));
+    c.d = Math.max(-DRIFT_MAX, Math.min(DRIFT_MAX, c.d + c.vd * DT));
+    // grass and gravel soak up an outward drift progressively, so a car that runs off slows its sideways run instead of
+    // meeting a wall; the outer limit is a last resort
+    if (off && c.d * c.vd > 0) c.vd *= DM.exp(-RUNOFF * DT);
+    if (Math.abs(c.d) >= DRIFT_MAX && c.d * c.vd > 0) c.vd = 0;
     { const kd = P.k * c.d; if (kd > 0.65) { c.d = 0.65 / P.k; c.vd = 0; } }   // inside a tight bend: stop short of its centre
     const aNet = aLong - dragA(v) * dF - extraA(off, v);
     if (off) c.grassT += DT;
@@ -789,7 +825,7 @@ const CORE = (() => {
     });
   }
 
-  Object.assign(api, { snapStart, onLine, gsForLap, setDT, setCar, setAero, setTrack, topSpeed, cornerLimit, gripOf, buildLine, ideal, loopProfile, simulate, race,
+  Object.assign(api, { snapStart, onLine, gsForLap, setDT, setCar, setAero, setTrack, topSpeed, cornerLimit, gripOf, buildLine, ideal, potential, loopProfile, simulate, race,
     defaultCtrl, nearestOnLine, trackDist, lateral, turnAt, sampleClosed, sectorS, dailyTrack, optimizeLine, dailyEncode, dailyDecode, dailyHint,
     okPts, cleanMarks, expand, passesOf, encodePlan, decodePlan, canonPlan, scorePlan });
   setTrack('ardena');

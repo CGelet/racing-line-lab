@@ -85,7 +85,7 @@ test('lap time converges with a smaller time step and is deterministic', () => {
 test('friction circle respected on a clean lap', () => {
   const ln = C.buildLine(C.defaultCtrl()), r = C.simulate(ln, autoPlan(ln, 10), false);
   let mx = 0; for (let i = 0; i < ln.n; i++) mx = Math.max(mx, r.usage[i]);
-  assert.equal(r.slides, 0); assert.ok(mx <= 1 + C.SLIP_OK + 1e-6, `peak use ${mx}`);
+  assert.equal(r.slides, 0); assert.ok(mx <= 1 + C.CAR.slip + 1e-6, `peak use ${mx}`);
 });
 
 test('car position is continuous (no snapping to 1 m samples)', () => {
@@ -157,4 +157,40 @@ test('a slide never slows the car harder than its tyres could', () => {
 test('high-downforce brakes are limited by tyre grip at speed, as on a real downforce car', () => {
   C.setCar('formula'); C.setAero('high');
   assert.ok(C.CAR.brakeMax >= C.gripOf(0, 200 / 3.6), 'the brakes can use all the grip at 200 km/h');
+});
+
+test('each car has its own feel at the limit: the Formula car peaks sharply, the GT3 and hatch are more forgiving', () => {
+  const { formula: f, gt: g, hatch: h } = C.CARS;
+  assert.ok(f.slip < g.slip && g.slip < h.slip, 'peak band widens from Formula to GT3 to hatch');
+  assert.ok(f.smu < g.smu && g.smu <= h.smu, 'a sliding Formula car loses the most grip');
+  assert.ok(h.slip <= 0.08 && g.smu <= 0.9 && h.smu <= 0.9, 'no car is a drift car: sliding never becomes the fast way round');
+});
+
+test('Potential: no clean plan beats it, for every car (it allows for each car\'s peak band)', () => {
+  for (const t of ['ardena', 'coast', 'kestrel']) for (const car of ['gt', 'formula', 'hatch']) {
+    C.setTrack(t); C.setCar(car); C.setAero('medium');
+    const ln = C.buildLine(C.TRACKS[t].pro), pot = C.potential(ln).time;
+    assert.ok(pot <= C.ideal(ln).time + 1e-9, `${t} ${car}: Potential is at least as fast as the 100% ideal`);
+    let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 12; k++) {
+      const mk = autoPlan(ln, 0).map(m => m.type === 'brake' ? { ...m, s: m.s - rnd() * 15, val: m.val * (0.95 + rnd() * 0.1) } : { ...m, s: m.s + rnd() * 8 });
+      const r = C.simulate(ln, mk, false);
+      if (r.slideT < 0.05 && r.spins === 0) assert.ok(r.time > pot - 0.05, `${t} ${car}: clean lap ${r.time.toFixed(2)} s vs Potential ${pot.toFixed(2)} s`);
+    }
+  }
+});
+
+test('a big slide runs onto the run-off and the car steers back to its line (no invisible wall, no free float)', () => {
+  // Formula braking points in a hot hatch: far too fast into every corner
+  for (const t of ['ardena', 'kestrel']) {
+    C.setTrack(t); C.setCar('formula'); C.setAero('high');
+    const ln = C.buildLine(C.TRACKS[t].pro), mk = autoPlan(ln, 0);
+    C.setCar('hatch'); C.setAero('low');
+    const r = C.simulate(ln, mk, true), F = r.frames;
+    assert.ok(!r.dnf && r.slides > 0 && r.grassT > 0, `${t}: the slides reach the run-off`);
+    let far = 0, on = 0, n = 0;
+    for (let i = 0; i < F.length; i += 6) { const d = C.nearestOnLine(ln, F[i], F[i + 1]).d; far = Math.max(far, d); n++; if (d < 2) on++; }
+    assert.ok(far <= 31, `${t}: never further than the run-off allows (${far.toFixed(1)} m)`);
+    assert.ok(on / n > 0.25, `${t}: between slides it gets back to its line (${(100 * on / n).toFixed(0)}% of the lap within 2 m)`);
+  }
 });
