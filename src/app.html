@@ -214,6 +214,25 @@ claude-share{--claude-radius:10px}
     <p class="lbnote">Times are checked by re-running each posted plan. Posting stores your name, plan, time and a random ID from this browser; when a daily closes, the plans of its top 20 can be watched by anyone. Your IP address is never stored. <button type="button" class="linkb" data-feedback>Send feedback</button></p>
   </div>
 </div>
+<div class="intro modal" id="wn" role="dialog" aria-modal="true" aria-labelledby="wnH" hidden>
+  <div class="introcard mcard">
+    <div class="mhead"><h2 id="wnH">What's new</h2><button type="button" class="mclose" data-close aria-label="Close">×</button></div>
+    <div class="wnlist">
+      <section><h3>Dec 27, 2026</h3><ul>
+        <li>More realistic sliding: a sliding car grips less and runs wide past the corner. Braking in time is now always faster.</li>
+        <li>Spins carry the car on the way it was going.</li>
+        <li>Stronger brakes on the high-downforce cars.</li>
+        <li>A tip for new players on each track.</li>
+        <li>Leaderboards and personal bests start fresh for the new physics.</li>
+      </ul></section>
+      <section><h3>Dec 26, 2026</h3><ul>
+        <li>Line history: every lap you run is saved in your browser, with names and favourites.</li>
+        <li>Nicer replays, with a follow camera and playback controls.</li>
+        <li>Full screen and phone layout tidied up.</li>
+      </ul></section>
+    </div>
+  </div>
+</div>
 <div class="intro modal" id="ln" role="dialog" aria-modal="true" aria-labelledby="lnH" hidden>
   <div class="introcard mcard">
     <div class="mhead"><h2 id="lnH">Your lines</h2><button type="button" class="mclose" data-close aria-label="Close">×</button></div>
@@ -247,7 +266,7 @@ claude-share{--claude-radius:10px}
       <div class="itile" style="--i:0"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M10 58 Q40 58 110 14" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><path d="M10 58 Q60 58 110 14" fill="none" stroke="#2fd07a" stroke-width="2.4" stroke-linecap="round"><animate attributeName="d" dur="3s" repeatCount="indefinite" values="M10 58 Q60 58 110 14;M10 58 Q34 28 110 14;M10 58 Q60 58 110 14" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></path>
 <circle r="4.2" fill="#fff" stroke="#111" stroke-width="1.6" cx="60" cy="47"><animate attributeName="cx" dur="3s" repeatCount="indefinite" values="60;47;60" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/><animate attributeName="cy" dur="3s" repeatCount="indefinite" values="47;32;47" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></circle></svg><b>Shape your line</b><span>Drag the white handles (on a phone, tap one, then drag). Wider corners carry more speed.</span></div>
       <div class="itile" style="--i:1"><svg viewBox="0 0 120 70" aria-hidden="true"><path id="ip2" d="M6 56 H62 Q100 56 100 18 V4" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g transform="translate(46 56)"><circle r="6" fill="#ff4040"/><text y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">B</text></g>
-<g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" rotate="auto" keyPoints="0;.36;.55;.8;1" keyTimes="0;.25;.6;.8;1" calcMode="linear" path="M6 56 H62 Q100 56 100 18 V4"/></g></svg><b>+ Corner: brake</b><span>Tap where to brake and set the corner speed.</span></div>
+<g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" rotate="auto" keyPoints="0;.36;.55;.8;1" keyTimes="0;.25;.6;.8;1" calcMode="linear" path="M6 56 H62 Q100 56 100 18 V4"/></g></svg><b>+ Corner: brake</b><span>Tap where to brake and set the corner speed. Too fast and the car slides wide or spins.</span></div>
       <div class="itile" style="--i:2"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M6 40 H114" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><g transform="translate(30 40)"><circle r="6" fill="#3aa0ff"/><text y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">T</text></g>
 <rect x="22" y="56" width="76" height="6" rx="3" fill="#2a2f37"/><rect x="22" y="56" height="6" rx="3" fill="#3aa0ff" width="76"><animate attributeName="width" dur="3s" repeatCount="indefinite" values="76;76;42;42;76" keyTimes="0;.25;.35;.8;1"/></rect>
 <g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="3s" repeatCount="indefinite" keyPoints="0;.25;.75;1" keyTimes="0;.22;.85;1" calcMode="linear" path="M6 40 H114"/></g></svg><b>+ Throttle</b><span>Ease the power until the next corner marker.</span></div>
@@ -421,6 +440,7 @@ html{background:#090b0e}
     </div>
     <div class="sheet" id="sheet"></div>
     <div class="fsgraph" id="fsgraph"><div class="fsgh"><b>Speed trace</b><span id="fsProbe"></span></div></div>
+    <div class="hint" id="hint" role="status" hidden><span>Tip: add a brake marker before tight corners. Too much speed slides wide or spins.</span><button type="button" id="hintX" aria-label="Dismiss tip">×</button></div>
     <div class="toast" id="toast" role="status"><span></span><button type="button" id="toastUndo">Undo</button></div>
     <div class="secflash" id="secflash" aria-live="polite"><small id="sfL">S1</small><span id="sfT"></span><span class="dl" id="sfD"></span></div>
     <div class="result" id="result" role="dialog" aria-label="Result">
@@ -547,6 +567,9 @@ aside{display:grid;gap:16px}
 .hd .gr{display:none;width:40px;padding:0;justify-content:center}.hd .gr[aria-pressed=true]{color:var(--acc);border-color:rgba(255,212,0,.5)}
 .toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:none;align-items:center;gap:12px;padding:6px 6px 6px 16px;border-radius:14px;background:rgba(10,12,15,.92);border:1px solid var(--edge);font-size:14px;font-weight:600;white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .toast.on{display:flex;animation:tin .2s ease-out}
+.hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:min(calc(100% - 24px),520px);padding:7px 6px 7px 14px;border-radius:14px;background:rgba(10,12,15,.92);border:1px solid #ffd40066;font-size:13.5px;line-height:1.3;z-index:6;animation:tin .2s ease-out}
+.hint[hidden]{display:none}.hint button{flex:none;width:30px;height:30px;border-radius:10px;background:none;border:0;color:var(--mute);font-size:18px}
+.wnlist{overflow:auto;max-height:60vh}.wnlist h3{font-size:14px;margin:14px 0 6px;color:var(--mute)}.wnlist ul{margin:0;padding-left:18px}.wnlist li{margin:4px 0;font-size:14px;line-height:1.4}
 .toast button{min-height:36px;padding:0 14px;color:var(--acc)}
 .hd .kind{width:12px;height:12px;border-radius:50%;flex:none}
 .del{color:var(--red)}
@@ -652,7 +675,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
       <ul>
         <li><b>One grip budget</b>Braking, accelerating and turning all share it. Brake hard into a bend and there is less left for turning.</li>
         <li><b>At the limit</b>On the speed trace, green has grip to spare, yellow is close and orange is right at the limit: the fastest way through.</li>
-        <li><b>Slides and spins</b>Ask for more grip than the tyres have and the car runs wide and loses speed. The further over, the more it costs; far over, it spins.</li>
+        <li><b>Slides and spins</b>Ask for more grip than the tyres have and the car slides. A sliding tyre grips less, so the car runs wide past the corner. Far over, it spins and keeps going. Braking in time is always faster.</li>
       </ul>
     </details>
     <details class="card" open>
@@ -693,7 +716,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
 </section>
 <footer class="foot">
   <p class="honest"><b>The honesty note:</b> yes, this was vibe coded. Yes, you're having fun anyway. Don't complain.</p>
-  <p><button type="button" class="linkb" id="fbOpen" hidden>Send feedback</button> © 2026 Racing Line Lab. All rights reserved.</p>
+  <p><button type="button" class="linkb" id="wnOpen">What's new</button> <button type="button" class="linkb" id="fbOpen" hidden>Send feedback</button> © 2026 Racing Line Lab. All rights reserved.</p>
 </footer>
 </main>
 
@@ -707,7 +730,7 @@ const C = CORE;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'racing-line-lab-v1';
-const PHYS = 5;
+const PHYS = 6;
 const cv = $('cv'), ctx = cv.getContext('2d'), tr = $('trace');
 const COL = { grn: '#2fd07a', yel: '#ffd400', org: '#ff9a1f', red: '#ff4040', mag: '#ff4fd8' };
 const STATES = ['Throttle', 'Braking', 'Holding', 'Sliding', 'Spin'];
@@ -858,7 +881,7 @@ function recompute() {
   ideal = C.ideal(line);
   plan = C.simulate(line, expand(CP.marks, line.L), false);
   buildLinePaths(); findTags();
-  renderInfo(); draw(); drawTrace(); updateProj(); save();
+  renderInfo(); draw(); drawTrace(); updateProj(); save(); updHint();
 }
 function soon() { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; recompute(); }); }
 let drawPend = false;
@@ -895,11 +918,12 @@ function load(d) {
   if (typeof d.name === 'string') S.name = d.name.slice(0, 18);
   if (CAMS.includes(d.cam)) S.cam = d.cam;
   if (d.intro) S.intro = 1;
+  if (d.hinted && typeof d.hinted === 'object') { S.hinted = {}; for (const k in d.hinted) if (k.length < 40) S.hinted[k] = 1; }
   if (d.graph === true) S.graph = true;
   if (d.fsGraph === true) S.fsGraph = true;
   // leaderboard: this browser's random player id and its best posted time per board (map|car|aero)
   if (typeof d.pid === 'string' && /^[0-9a-f-]{36}$/.test(d.pid)) S.pid = d.pid;
-  if (d.posted && typeof d.posted === 'object') { S.posted = {}; for (const k in d.posted) if (Number.isFinite(d.posted[k]) && k.length < 64) S.posted[k] = d.posted[k]; }
+  if (d.ver === PHYS && d.posted && typeof d.posted === 'object') { S.posted = {}; for (const k in d.posted) if (Number.isFinite(d.posted[k]) && k.length < 64) S.posted[k] = d.posted[k]; }
 }
 const uid = () => Math.random().toString(36).slice(2, 9);
 const posAt = s => { const n = line.n; return ((Math.floor(s / line.ds) % n) + n) % n; };
@@ -1536,7 +1560,7 @@ document.addEventListener('fullscreenchange', () => {
 // F toggles the full-screen map and Esc leaves it (not while typing in a field or with a dialog open)
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
-  const dlg = !$('intro').hidden || !$('lb').hidden || !$('fb').hidden || !$('ln').hidden;
+  const dlg = !$('intro').hidden || !$('lb').hidden || !$('fb').hidden || !$('ln').hidden || !$('wn').hidden;
   if ((e.key === 'f' || e.key === 'F') && !dlg && !run) { e.preventDefault(); setFS(!FS); }
   else if (e.key === 'Escape' && FS && !dlg) setFS(false);
 });
@@ -1798,6 +1822,7 @@ function skidsFrom(F, nf) {
   return skids;
 }
 function startRun(r, kind) {
+  $('hint').hidden = true;
   $('result').classList.remove('on');
   sel = null; probe = null; renderInsp();
   const F = kind === 'race' ? r.frames[0] : r.frames, nf = kind === 'race' ? 9 : 6;
@@ -1956,6 +1981,7 @@ function renderTower() {
   }).join('');
 }
 function finish() {
+  hintSeen();
   const r = run.r, t = r.time, prev = run.prevBest, k = comboKey(), M = medals();
   const bad = r.dnf || r.limits;   // did not finish, or the line leaves the track: the lap doesn't count
   const med = bad ? null : M.find(m => t <= m[0]);
@@ -2510,14 +2536,23 @@ $('lnList').addEventListener('click', e => {
 });
 
 // --- wiring ---
-for (const id of ['lb', 'fb', 'ln']) {
+for (const id of ['lb', 'fb', 'ln', 'wn']) {
   const el = $(id);
   el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) { el.hidden = true; cancelAnimationFrame(wAnim); } });
 }
 // Esc closes an open dialog, and only that: it doesn't also leave full screen (that listener comes next)
-addEventListener('keydown', e => { if (e.key === 'Escape') for (const id of ['lb', 'fb', 'ln']) if (!$(id).hidden) { $(id).hidden = true; cancelAnimationFrame(wAnim); e.stopImmediatePropagation(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') for (const id of ['lb', 'fb', 'ln', 'wn']) if (!$(id).hidden) { $(id).hidden = true; cancelAnimationFrame(wAnim); e.stopImmediatePropagation(); } });
 document.addEventListener('click', e => { if (e.target.closest('[data-feedback]')) openFeedback(); });
 $('fbOpen').addEventListener('click', openFeedback);
+$('wnOpen').addEventListener('click', () => { $('wn').hidden = false; $('wn').querySelector('.mclose').focus({ preventScroll: true }); });
+// First time on each track: a one-line tip about braking, until a brake marker is placed, a lap is run, or it's dismissed
+const hintKey = () => S.track === 'daily' ? 'daily' : S.track === 'random' ? 'random' : S.track;
+function hintSeen() { S.hinted = S.hinted || {}; if (!S.hinted[hintKey()]) { S.hinted[hintKey()] = 1; save(); } $('hint').hidden = true; }
+function updHint() {
+  const seen = (S.hinted || {})[hintKey()], marked = PL().marks.some(m => m.type === 'corner' || m.type === 'brake');
+  if (!seen && marked) hintSeen(); else $('hint').hidden = !!seen || !!run || !!navigator.webdriver;
+}
+$('hintX').addEventListener('click', hintSeen);
 $('lbBtn').addEventListener('click', () => openBoard());
 $('lbBtn').hidden = $('fbOpen').hidden = $('fsLb').hidden = !LB_ON;
 $('fsLb').addEventListener('click', () => openBoard());

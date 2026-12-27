@@ -325,7 +325,10 @@ test('desktop full screen: the map fills the window, the corner editor floats on
   const vp = page.viewportSize(), box = await page.locator('#stage').boundingBox();
   expect(Math.round(box.width)).toBe(vp.width); expect(Math.round(box.height)).toBe(vp.height);
   await page.click('[data-mode=corner]');
-  const p = await page.evaluate(() => RLL_TEST.ctrlXY(4)); await page.mouse.click(p.x, p.y);
+  // a point on the line that nothing floats over (which one depends on the day's track)
+  const p = await page.evaluate(() => { const cv = document.querySelector('#stage canvas'), n = JSON.parse(RLL_TEST.ctrl()).length;
+    for (let j = 1; j < n; j++) { const h = RLL_TEST.ctrlXY(j); if (document.elementFromPoint(h.x, h.y) === cv && h.y > 120 && h.y < innerHeight - 120) return h; } });
+  await page.mouse.click(p.x, p.y);
   await expect(page.locator('#sheet')).toContainText('Arrive');
   await page.keyboard.press('Escape');
   await expect(page.locator('body')).not.toHaveClass(/\bfs\b/);
@@ -442,4 +445,27 @@ test('posting a lap and opening the board with the preview backend', async ({ pa
   await page.click('#fbSend');
   await expect(page.locator('#fbMsgOut')).toContainText('sent');
   expect(await errors()).toEqual([]);
+});
+
+test("What's new opens from the footer and closes with Esc", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(URL);
+  await page.click('#wnOpen');
+  await expect(page.locator('#wn')).toBeVisible();
+  await expect(page.locator('#wn')).toContainText('realistic sliding');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#wn')).toBeHidden();
+  expect(await errors()).toEqual([]);
+});
+
+test('new-player tip: shown on a fresh track, gone once a lap is run, and remembered', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+  await page.goto(URL);
+  if (await page.locator('#intro').isVisible()) await page.click('#introGo');
+  await expect(page.locator('#hint')).toBeVisible();
+  await page.locator('#hintX').click();
+  await expect(page.locator('#hint')).toBeHidden();
+  await page.reload();
+  if (await page.locator('#intro').isVisible()) await page.click('#introGo');
+  await expect(page.locator('#hint')).toBeHidden();
 });

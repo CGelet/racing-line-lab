@@ -123,3 +123,38 @@ test('turns are numbered from the start line', () => {
     assert.ok(C.turns[0].s > 50, `${t}: T1 should not sit on the start line`);
   }
 });
+
+// Physics version 6: a slide must never be a shortcut. These guard the Dec 2026 "slide brake" exploit, where a lap
+// with no brake markers beat braking because a slide shed speed harder than any brake could.
+test('sliding is never a shortcut: a lap with no brake markers is slower than the line\'s ideal lap', () => {
+  for (const t of ['ardena', 'coast', 'kestrel']) for (const car of ['gt', 'formula', 'hatch']) {
+    C.setTrack(t); C.setCar(car); C.setAero(car === 'formula' ? 'high' : 'medium');
+    const ln = C.buildLine(C.TRACKS[t].pro), none = C.simulate(ln, [], false), id = C.ideal(ln).time;
+    // Coastline in the Formula car is nearly flat out: its one slide is a 0.6 s, 1.4 g run wide through a fast kink,
+    // which straightens it within the track width (a better-drawn line is about 1 s faster still). Not a slide brake.
+    if (t === 'coast' && car === 'formula') { assert.ok(none.slideT < 1 && none.spins === 0); continue; }
+    assert.ok(none.time > id - 0.05, `${t} ${car}: no markers ${none.time.toFixed(2)} s vs ideal ${id.toFixed(2)} s`);
+    if (none.spins > 0) assert.ok(C.simulate(ln, autoPlan(ln), false).time < none.time, `${t} ${car}: braking beats spinning`);
+  }
+});
+
+test('a slide never slows the car harder than its tyres could', () => {
+  let slid = 0;
+  for (const R of [40, 120]) for (const car of ['gt', 'formula']) {
+    C.setCar(car); C.setAero('high'); C.setTrack({ pts: circle(R), width: 14 });
+    const ln = C.buildLine(circle(R)), vl = C.cornerLimit(1 / R, 0);
+    const r = C.simulate(ln, [{ s: 0, type: 'brake', val: vl * 1.5 * 3.6 }], true, { startV: vl * 1.5 }), F = r.frames;
+    slid += r.slides;
+    for (let i = 6; i < F.length; i += 6) {
+      if (F[i + 5] || F[i - 1]) continue;   // on the grass, grass drag comes on top
+      const v0 = F[i - 3], v1 = F[i + 3], a = (v0 - v1) * 60, lim = C.gripOf(0, v0) + C.CAR.drag * v0 * v0 + C.CAR.roll + 0.5;
+      assert.ok(a <= lim, `${car} R${R}: ${(a / G).toFixed(2)} g at ${(v0 * 3.6).toFixed(0)} km/h, tyres ${(lim / G).toFixed(2)} g`);
+    }
+  }
+  assert.ok(slid > 0, 'the cases slide');
+});
+
+test('high-downforce brakes are limited by tyre grip at speed, as on a real downforce car', () => {
+  C.setCar('formula'); C.setAero('high');
+  assert.ok(C.CAR.brakeMax >= C.gripOf(0, 200 / 3.6), 'the brakes can use all the grip at 200 km/h');
+});

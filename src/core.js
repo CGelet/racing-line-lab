@@ -2,6 +2,8 @@
 const CORE = (() => {
   const G = 9.81;
   const SLIP_OK = 0.03;    // up to 3% over the limit = tyres at peak slip, not a slide
+  const SLIDE_MU = 0.8;    // a sliding tyre grips at 80% of its peak
+  const SLIDE_FADE = 0.15; // grip fades from peak to the sliding level between 3% and 18% over the limit
   const SPIN_AT = 1.7;     // asking for 70% more grip than exists spins the car
   const GRASS = { grip: 0.55, decel: 4, drag: 0.008 };
   const KERB = 1.5;        // kerb/run-off before grass, m
@@ -69,8 +71,8 @@ const CORE = (() => {
   // ---------- cars ----------
   // grip = mu * (g + df * v²) (downforce); drive = min(aMax, pm / v) (power-limited); drag = drag * v² + roll.
   const CARS = {
-    gt:      { name: 'GT3',       mu: 1.25, pm: 260, aMax: 9.5,  drag: 0.0011,  roll: 0.15, brakeMax: 18,  engBrake: 1.5, df: 0.00245, color: '#ffd400', len: 4.7, wid: 1.95 },
-    formula: { name: 'Formula',   mu: 1.45, pm: 400, aMax: 11.5, drag: 0.0013,  roll: 0.12, brakeMax: 30,  engBrake: 2.5, df: 0.0052,  color: '#ff5a1f', len: 4.9, wid: 1.85 },
+    gt:      { name: 'GT3',       mu: 1.25, pm: 260, aMax: 9.5,  drag: 0.0011,  roll: 0.15, brakeMax: 26,  engBrake: 1.5, df: 0.00245, color: '#ffd400', len: 4.7, wid: 1.95 },
+    formula: { name: 'Formula',   mu: 1.45, pm: 400, aMax: 11.5, drag: 0.0013,  roll: 0.12, brakeMax: 60,  engBrake: 2.5, df: 0.0052,  color: '#ff5a1f', len: 4.9, wid: 1.85 },
     hatch:   { name: 'Hot hatch', mu: 1.0,  pm: 120, aMax: 6.5,  drag: 0.00085, roll: 0.2,  brakeMax: 10.5, engBrake: 1.2, df: 0.0003,  color: '#3aa0ff', len: 4.1, wid: 1.8 }
   };
   const AERO = { low: { df: 0.5, drag: 0.82 }, medium: { df: 1, drag: 1 }, high: { df: 1.7, drag: 1.25 } };
@@ -177,7 +179,7 @@ const CORE = (() => {
     return { x, y, k, tx, ty, n, L, ds: step };
   }
 
-  const api = { DM, G, SLIP_OK, SPIN_AT, KERB, GRASS, DS, VTOP, CARS, AERO, TRACKS, CAR };
+  const api = { DM, G, SLIP_OK, SLIDE_MU, SLIDE_FADE, SPIN_AT, KERB, GRASS, DS, VTOP, CARS, AERO, TRACKS, CAR };
   let center = null, W = 14, trackId = null, TRACK = null, curT = null;
 
   // Distance from (px,py) to the centerline; local search near hint index.
@@ -418,19 +420,34 @@ const CORE = (() => {
     const off = r.d > W / 2 + KERB ? 1 : 0; c.off = off;
     const v = c.v, gF = mods ? mods.grip : 1, dF = mods ? mods.drag : 1;
     const g = gripOf(off, v) * gF, lat = v * v * keff, dem = Math.abs(lat), ov = dem / g;
-    let aLong, use;
-    if (c.spin > 0) {
+    let aLong, use; const spun = c.spin > 0;
+    if (spun) {
+      // Spinning: no grip left to follow the bend, so relative to it the car keeps going the way it was travelling
+      // (drifting outward at v²k) while the tyres scrub at sliding grip.
       c.spin -= DT; c.spinYaw += DT * 7;
-      aLong = -1.4 * g; use = 1.5; c.vd *= DM.exp(-3 * DT); c.sliding = true; c.slideT += DT;
+      aLong = -SLIDE_MU * g; use = 1.5; c.vd += -Math.sign(keff) * dem * DT; c.vd = Math.max(-v, Math.min(v, c.vd));
+      c.sliding = true; c.slideT += DT;
       if (c.spin <= 0) { c.sliding = false; c.spinYaw = 0; }
-    } else if (ov > 1 + SLIP_OK) {
-      // Understeer: the car runs wide (which opens the radius) and the scrubbing tyres bleed speed.
-      const ex = dem - g;
+    }
+    // Past its peak a tyre slides, and a sliding tyre grips less: from peak at 3% over the limit down to SLIDE_MU of it
+    // at 18% over. Once sliding, the car only regrips when the bend asks for less than that lower grip, so it slides on
+    // past where it would have turned.
+    const gS = g * (1 - (1 - SLIDE_MU) * Math.min(1, Math.max(0, (ov - 1 - SLIP_OK) / SLIDE_FADE)));
+    const sticky = c.sliding && !spun && dem > gS;
+    if (spun) { /* handled above */ }
+    else if (ov > 1 + SLIP_OK || sticky) {
+      // A sliding tyre pushes against its slip: most of its grip still turns the car and the rest slows it, more the
+      // further over the limit (slip angle from about 9° to 30°). The plan's brake and throttle still act, sharing that
+      // grip: braking slows harder but turns less; throttle pushes the car wider.
+      const sinA = Math.max(0.15, Math.min(0.5, 0.15 + (ov - 1)));
+      let latG = gS * Math.sqrt(1 - sinA * sinA), aS = -gS * sinA;
+      if (c.st === 1) { latG = gS * 0.6; aS = -Math.min(CAR.brakeMax, gS * 0.8); if (v <= c.target) c.st = 2; }
+      else if (c.st === 0 && c.thr > 0.3) { latG *= 1 - 0.3 * c.thr; aS += Math.min(drive(v) * c.thr, gS * 0.3); }
+      // whatever cornering force the tyres can't give pushes the car outward: it runs wide, past the apex
+      const ex = Math.max(0, dem - latG);
       c.vd += -Math.sign(keff) * ex * DT;
-      c.vd = Math.max(-0.35 * v, Math.min(0.35 * v, c.vd));   // sideways drift comes from the car's own speed (slip angle under ~20°)
-      // Cornering force the tyres can't give isn't free: the excess (ex) scrubs speed, so a just-over slide costs little
-      // and a big one a lot. Not capped at the grip on purpose: a cap turns a slide into braking while cornering at the limit.
-      aLong = -Math.min(1, (ov - 1) / 0.25) * 0.45 * g - 8 * ex; use = ov;
+      c.vd = Math.max(-0.7 * v, Math.min(0.7 * v, c.vd));   // sideways drift comes from the car's own speed
+      aLong = aS; use = ov;
       if (!c.sliding) { c.slides++; c.slideAt.push(sl); }
       c.sliding = true; c.slideT += DT;
       if (ov > SPIN_AT && !off) { c.spin = 2.2; c.spins++; c.spinAt.push(sl); }
@@ -446,12 +463,12 @@ const CORE = (() => {
       const tyre = Math.max(-avail, Math.min(avail, cmd));
       aLong = tyre - scrub;
       use = Math.max(ov, DM.hypot(lat, tyre) / g);
-      c.vd *= DM.exp(-5 * DT);
+      c.vd *= DM.exp(-2 * DT);   // sideways momentum carries for a moment
       if (c.dTarget != null) {             // deliberate move across the track (passing)
         const dd = c.dTarget - c.d, step = c.latRate * DT;
         c.d += Math.abs(dd) < step ? dd : Math.sign(dd) * step;
       } else {                             // drift back onto the line, faster when grip is spare
-        const rec = Math.min(Math.abs(c.d), 9 * DT * Math.max(0.15, 1 - use));
+        const rec = Math.min(Math.abs(c.d), 9 * DT * Math.max(off ? 0.6 : 0.06, 1 - use));   // with spare grip; off the track, straight back
         c.d -= Math.sign(c.d) * Math.max(0, rec);
       }
     }
@@ -463,7 +480,8 @@ const CORE = (() => {
     c.h = DM.atan2(P.ty, P.tx) - Math.sign(keff || 1) * (c.spinYaw + Math.min(0.9, Math.abs(c.vd) * 0.08) * (c.sliding ? 1 : 0.4));
     const v2 = Math.max(c.spin > 0 ? 0.3 : 1, v + aNet * DT);
     if (mods && mods.hardCap != null) c.v = Math.min(v2, Math.max(0.3, mods.hardCap)); else c.v = v2;
-    const ds = (v + c.v) * 0.5 * DT / denom;
+    // the car's speed is its whole speed: sideways drift comes out of it, so running wide costs progress along the line
+    const vm = (v + c.v) * 0.5, ds = Math.sqrt(Math.max(0, vm * vm - c.vd * c.vd)) * DT / denom;
     c.s += ds;
     return ds;
   }
