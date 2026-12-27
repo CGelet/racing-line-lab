@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Internal changelog: Racing Line Lab</title>
+<link rel="stylesheet" href="physics/style.css">
+</head>
+<body>
+<nav class="docnav" aria-label="Docs"><div><b>Racing Line Lab</b><a href="changelog.html" aria-current="page">Changelog</a><a href="physics/index.html">Physics docs</a><a href="physics/sliding.html">Sliding</a></div></nav>
+<main>
+<h1>Internal changelog</h1>
+<p class="lede">Every release, with the technical detail and how to undo it. The same content is in <code>docs/changelog.md</code>. The short, player-facing version is the "What's new" dialog in <code>src/app.html</code> (footer link), which says what changed for players but not how the physics works. Releases before Dec 27 2026 will be added later from the git history.</p>
+
+<nav class="scroll" aria-label="Releases"><a href="#v6">Dec 27 2026: physics version 6</a></nav>
+
+<h2 id="v6">Dec 27 2026: physics version 6, realistic slides</h2>
+<div class="summary">
+<b>At a glance</b>
+<ul>
+<li><b>Shipped:</b> PR #39 (<code>claude/realistic-slides</code>, merge <code>3c843a0</code>), released straight away rather than at midnight.</li>
+<li><b>Core hash:</b> <code>a6e6bd400f4a</code> (was the PR #38 core). <code>PHYS</code> 5 → 6.</li>
+<li><b>Restore point:</b> branch <code>claude/restore-physics-5</code> at <code>57d40ed</code>; old board runs in table <code>runs_physics5</code>. See <a href="#v6-rollback">rollback</a>.</li>
+<li><b>Effect:</b> braking beats a no-marker lap by 4–6 s on average; the hardest braking in the fastest laps found is about 4–6 g (was up to 16 g of slide "braking").</li>
+</ul>
+</div>
+
+<h3 id="v6-why">Why: a slide was a magic brake</h3>
+<p>The Dec 25 slide model (PR #27) added an uncapped excess term to the slide deceleration:</p>
+<pre><code>aLong = −min(1, (ov − 1) / 0.25) · 0.45 · grip  −  8 · ex        // ex = dem − grip, uncapped</code></pre>
+<p>The further over the limit, the harder the car slowed: at 145% over, about 4 × grip. A car arriving far too fast shed speed at 11–16 g, far harder than its brakes (Formula 3.06 g), and was back on the line at the corner's limit a few steps later. Recovery onto the line was nearly free (<code>9·DT·max(0.15, 1 − use)</code>) and the drift cap of 0.35·v kept it on the tarmac. So braking late was always faster: on every track and car (12 of 12 boards) a lap with no brake markers beat a braked one, and the fastest-lap search exploited it.</p>
+<p>Reported by a player: their Daily #4 lap with no brake markers (Formula, high downforce, 37.53 s) beat the Pro ghost's 39.16 s. Its one slide, at 595 m, went from 220 to 114 km/h in 0.43 s, a peak of 11.6 g.</p>
+
+<h3 id="v6-lab">How it was chosen: the physics lab</h3>
+<p>A local-only branch, <code>claude/physics-lab</code> (worktree <code>.worktrees/physics-lab</code>, never pushed, because a pushed branch gets a Cloudflare preview wired to the real leaderboard), put each candidate behind a switch in a <code>PO</code> options object, off by default, with a lab panel in the page and a ghost on today's physics. <code>lab/report.js</code> ran every stack on 4 tracks (Ardena, Coastline, Kestrel and the real Daily #4) × 3 cars (GT3 medium, Formula high, hatch medium): 132 cases, with a 30 s fastest-lap search in each. The full table is <code>lab/REPORT.md</code> on that branch.</p>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Stack</th><th class="n">Braking beats no markers</th><th class="n">No markers vs braked (avg)</th><th class="n">Peak decel in search</th><th class="n">Player's Daily #4 line, no markers</th></tr></thead>
+<tbody>
+<tr><td class="name">Old physics</td><td class="n">0/12</td><td class="n">sliding 0.79 s faster</td><td class="n">16.4 g</td><td class="n">37.53 s</td></tr>
+<tr><td class="name">A: decel cap</td><td class="n">4/12</td><td class="n">sliding 0.16 s faster</td><td class="n">6.1 g</td><td class="n">37.26 s</td></tr>
+<tr><td class="name">B: cap + recovery penalty</td><td class="n">12/12</td><td class="n">braking 3.34 s faster</td><td class="n">5.2 g</td><td class="n">41.08 s</td></tr>
+<tr><td class="name">3: two-level grip (80%)</td><td class="n">12/12</td><td class="n">braking 5.65 s faster</td><td class="n">3.7 g</td><td class="n">40.58 s</td></tr>
+<tr><td class="name">3+4: run wide</td><td class="n">12/12</td><td class="n">braking 4.14 s faster</td><td class="n">3.7 g</td><td class="n">39.64 s</td></tr>
+<tr><td class="name">3+4+5: smooth fade (80%)</td><td class="n">11/12</td><td class="n">braking 4.37 s faster</td><td class="n">3.7 g</td><td class="n">39.17 s</td></tr>
+<tr><td class="name">3+4+5+6: markers act in a slide</td><td class="n">11/12</td><td class="n">braking 5.66 s faster</td><td class="n">4.4 g</td><td class="n">39.28 s</td></tr>
+<tr><td class="name"><b>3+4+5+6 + spins keep going (shipped)</b></td><td class="n">11/12</td><td class="n">braking 5.97 s faster</td><td class="n">4.4 g</td><td class="n">39.28 s</td></tr>
+</tbody>
+</table>
+</div>
+<p class="ref">The 11/12 exception is Coastline in the Formula car, which is nearly flat out: its single slide is a 0.6 s, 1.4 g run wide through a fast kink. Sliding grip at 75%, 80% and 85% made almost no difference to fairness, so 80% was picked by feel.</p>
+<p>Rejected: <b>A</b>, because sliding still won on 8 of 12 boards, and <b>B</b>, because it fixed the result with an arbitrary penalty rather than physics. Grip-limited brakes were added after the lab, without a lab pass, with Colton's OK. The shipped core matches the lab stack bit for bit (checked across all tracks and cars, with the lab given the same brake limits), apart from the later <code>ds</code> change below.</p>
+
+<h3 id="v6-core">What changed in <code>src/core.js</code></h3>
+<p>New constants: <code>SLIDE_MU = 0.8</code> and <code>SLIDE_FADE = 0.15</code>, both exported. The full model is in <a href="physics/sliding.html">Sliding</a>.</p>
+<pre><code>// sliding grip: peak at 3% over, 80% of peak by 18% over
+gS     = g · (1 − (1 − SLIDE_MU) · clamp((ov − 1 − SLIP_OK) / SLIDE_FADE, 0, 1))
+sticky = sliding &amp;&amp; !spinning &amp;&amp; dem &gt; gS          // once sliding, regrip only below gS
+
+// slide branch: ov &gt; 1 + SLIP_OK, or sticky
+sinA  = clamp(0.15 + (ov − 1), 0.15, 0.5)            // slip angle about 9° to 30°
+latG  = gS · sqrt(1 − sinA²);  aS = −gS · sinA       // decel never more than half the sliding grip
+brake marker (st 1):  latG = 0.6·gS;  aS = −min(brakeMax, 0.8·gS);  st → 2 once v ≤ target
+throttle (thr &gt; 0.3): latG ×= 1 − 0.3·thr;  aS += min(drive·thr, 0.3·gS)
+ex  = max(0, dem − latG);  vd += −sign(keff)·ex·DT;  vd = clamp(vd, ±0.7·v)
+
+// spin (2.2 s): carries on along its direction of travel
+aLong = −SLIDE_MU · g;  vd += −sign(keff)·dem·DT;  vd = clamp(vd, ±v)
+
+// recovery after a slide
+vd *= exp(−2·DT)                                     // was exp(−5·DT)
+rec = min(|d|, 9·DT·max(off ? 0.6 : 0.06, 1 − use))  // was max(0.15, 1 − use)
+
+// progress along the line: sideways drift comes out of the car's speed
+ds = sqrt(max(0, vm² − vd²)) · DT / denom            // was vm · DT / denom</code></pre>
+<div class="scroll">
+<table>
+<thead><tr><th class="name">Value</th><th class="n">Before</th><th class="n">After</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td class="name">Slide decel</td><td class="n">0.45·grip·min(1,(ov−1)/0.25) + 8·ex, uncapped</td><td class="n">gS·sinA, ≤ 0.5·gS</td><td>A slide can't out-brake the tyres</td></tr>
+<tr><td class="name">Sliding grip</td><td class="n">peak</td><td class="n">80% of peak, faded in</td><td>Kinetic friction is lower than static</td></tr>
+<tr><td class="name">Regrip</td><td class="n">ov ≤ 1.03</td><td class="n">dem ≤ gS (hysteresis)</td><td>Slides on past the turn point</td></tr>
+<tr><td class="name">Drift cap</td><td class="n">0.35·v</td><td class="n">0.7·v (spin: v)</td><td>Room to actually run wide</td></tr>
+<tr><td class="name">Drift decay</td><td class="n">exp(−5·DT)</td><td class="n">exp(−2·DT)</td><td>Sideways momentum carries</td></tr>
+<tr><td class="name">Rejoin floor</td><td class="n">0.15</td><td class="n">0.06 on track, 0.6 off</td><td>No free snap back to the line; never stuck on grass</td></tr>
+<tr><td class="name">Markers in a slide</td><td class="n">ignored</td><td class="n">brake and throttle act</td><td>A player's brake marker shouldn't vanish</td></tr>
+<tr><td class="name">Spin</td><td class="n">−1.4·grip, follows the line</td><td class="n">−0.8·grip, keeps travelling</td><td>No grip to turn with</td></tr>
+<tr><td class="name">Formula <code>brakeMax</code></td><td class="n">30 m/s² (3.06 g)</td><td class="n">60 m/s²</td><td>Grip-limited at speed, about 6 g with high downforce</td></tr>
+<tr><td class="name">GT3 <code>brakeMax</code></td><td class="n">18 m/s²</td><td class="n">26 m/s²</td><td>Same, for its lower downforce</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">Why the brakes: with high downforce the Formula car grips 5.5 g at 200 km/h and 6.5 g at top speed, but its brakes were capped at 3.06 g. It cornered like an F1 car and braked like a junior formula car, and that gap is part of why a slide (which used corner grip) could out-brake the brakes. Real high-downforce cars brake at about the same g they corner. The hatch is unchanged (10.5 m/s²): its brakes were already above its grip.</div>
+<p>The <code>ds</code> change came out of a test: with the wider drift, a sliding car could cover ground faster than its own speed. The existing test "a car pushed wide never drifts sideways faster than a ~20° slip angle allows" failed until progress along the line used <code>sqrt(v² − vd²)</code>.</p>
+
+<h3 id="v6-results">Measured effect</h3>
+<ul>
+<li>Player's Daily #4 line: braked 37.60 s (was 37.53 s), no markers 39.50 s. Braking 1.89 s faster; it used to be slower.</li>
+<li>Player's Daily #5 lap (Formula high, 2 brake markers): 35.83 s with no slides, 0.11 s off the line's ideal (35.72 s). The same line with no markers is 40.41 s (it was 35.03 s on the old physics, faster than braking).</li>
+<li>Fastest laps found by the search barely move between stacks. The Pro ghost is a reference lap, not the best possible lap, and can be beaten.</li>
+</ul>
+
+<h3 id="v6-site">Site, server and data</h3>
+<ul>
+<li><b><code>PHYS</code> 5 → 6</b> (<code>src/app.html</code>): on load, personal bests, last times, races and sector bests from the old physics are dropped (as before), and now so are the "already posted" times (<code>S.posted</code>), which used to load whatever the version.</li>
+<li><b>Board reset</b>, migration <code>20261227000000_physics_v6.sql</code>:
+<pre><code>create table runs_physics5 as
+  select * from runs where day is null or day &gt;= (select max(day) from days where opens_at &lt;= now());
+alter table runs_physics5 enable row level security;
+revoke all on runs_physics5 from public, anon, authenticated;
+grant select, insert, delete on runs_physics5 to service_role;
+delete from runs where id in (select id from runs_physics5);</code></pre>
+Daily #5 and every permanent-track board start fresh. Closed dailies keep their final boards (judged on the physics of their day). There's a window of about a minute between <code>db push</code> and the function deploy in which an old-core submission could still land.</li>
+<li><b>Pro ghosts and medals:</b> <code>tools/publish-days.js</code> (last step of <code>supabase.yml</code>) redoes ghosts and medal times for today's and later days stored with a different core hash. Verified after release: Daily #5 reports core <code>a6e6bd400f4a</code>, with Formula gold reference 36.96 s, GT3 45.47 s, hatch 59.67 s. Stored daily pro lines (<code>src/daily-pro.js</code>) are kept; they're still near-optimal lines, and the Pro ghost re-drives them on the new core.</li>
+<li><b>Submissions:</b> the submit function refuses any lap whose core hash isn't the server's (409, "The game was updated"), so open tabs on the old page must reload.</li>
+<li><b>New-player tip</b> (<code>#hint</code>): the first time on each track (<code>hintKey()</code>: <code>daily</code>, <code>random</code> or the track id), one line about braking before tight corners. It goes once a brake or corner marker exists, a lap is run (<code>hintSeen()</code> in <code>finish()</code>) or it's dismissed. It is stored in <code>S.hinted</code>, hidden while a lap runs, and suppressed under <code>navigator.webdriver</code> so it doesn't cover e2e clicks.</li>
+<li><b>Text:</b> the intro's "+ Corner" tile adds "Too fast and the car slides wide or spins"; the Physics card's "Slides and spins" is rewritten. Both describe behaviour, not maths.</li>
+<li><b>"What's new"</b> (<code>#wn</code>): a modal opened from the footer, with the same close, Esc and backdrop handling as the other dialogs, and counted in the full-screen Esc guard.</li>
+</ul>
+
+<h3 id="v6-tests">Tests</h3>
+<ul>
+<li>New in <code>tests/physics.test.js</code> (all three fail on the old core):
+<ul>
+<li>"sliding is never a shortcut": a no-marker lap is slower than the line's ideal on 3 tracks × 3 cars, and if it spins, the auto-braked plan beats it. Coastline Formula is exempted (slide under 1 s, no spins).</li>
+<li>"a slide never slows the car harder than its tyres could": on 40 m and 120 m circles at 150%, GT3 and Formula, decel ≤ grip + drag on tarmac frames.</li>
+<li>"high-downforce brakes are limited by tyre grip at speed": Formula high <code>brakeMax</code> ≥ grip at 200 km/h.</li>
+</ul></li>
+<li>New e2e tests: "What's new" opens and closes with Esc with no page errors; the tip shows on a fresh track, can be dismissed and stays dismissed after a reload.</li>
+<li>Fixed a day-dependent e2e test: the full-screen corner test clicked control point 4, which Daily #5 puts under the toolbar. It now picks a point where <code>elementFromPoint</code> is the map canvas.</li>
+<li>Totals at release: 64 unit tests and 40 e2e tests passed (10 skipped by design); CI green on PR #39.</li>
+</ul>
+
+<h3 id="v6-files">Files</h3>
+<p><code>src/core.js</code>, <code>src/app.html</code>, <code>supabase/migrations/20261227000000_physics_v6.sql</code>, <code>tests/physics.test.js</code>, <code>e2e/app.spec.js</code>, <code>docs/physics/sliding.html</code> (rewritten for the new model, with a history entry), <code>docs/physics/limits.html</code> and <code>car.html</code> (brake values), <code>docs/design.md</code>, and this changelog.</p>
+
+<h3 id="v6-rollback">Rollback</h3>
+<ol>
+<li>Revert merge <code>3c843a0</code> on <code>main</code> through a PR from a <code>claude/</code> branch. That brings back the old core, <code>PHYS = 5</code> and the old docs. Cloudflare Pages and <code>supabase.yml</code> redeploy, and <code>publish-days.js</code> redoes today's ghosts and medals for the old core hash. The migration file goes away, but its effect stays.</li>
+<li>Put the old times back, in the Supabase SQL editor (this drops any times set on the new physics):
+<pre><code>delete from runs where day is null or day &gt;= 5;
+insert into runs overriding system value select * from runs_physics5;</code></pre></li>
+<li>Players' local bests from the old physics are already gone from any browser that loaded version 6, and can't be restored. Bumping <code>PHYS</code> back to 5 doesn't revive them.</li>
+</ol>
+<p>Branch <code>claude/restore-physics-5</code> marks the last old-physics commit for reference and diffs.</p>
+</main>
+</body>
+</html>

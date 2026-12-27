@@ -8,7 +8,7 @@
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html" aria-current="page">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
+<nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html">Sliding</a><a href="daily.html" aria-current="page">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a><a href="../changelog.html">Changelog</a></div></nav>
 <main>
 <h1>The daily generator: one seed, a star-shaped polygon with rounded corners, and strict checks until a candidate passes</h1>
 <p class="lede">Developer notes on how Racing Line Lab makes a new circuit every day: the generator in <code>src/core.js</code>, the built-in offline daily and the Random mode in <code>src/app.html</code>, and the server daily made by <code>tools/daily-seed.js</code> and <code>tools/publish-days.js</code>. Line numbers refer to the current <code>main</code>.</p>
