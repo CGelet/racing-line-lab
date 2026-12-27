@@ -10,16 +10,19 @@
 <body>
 <nav class="docnav" aria-label="Physics docs"><div><b>Racing Line Lab physics</b><a href="index.html">Overview</a><a href="geometry.html">Track and line</a><a href="limits.html">Grip and speed</a><a href="car.html">Car simulation</a><a href="sliding.html" aria-current="page">Sliding</a><a href="daily.html">Daily generator</a><a href="pro.html">Pro line and medals</a><a href="determinism.html">Determinism and scoring</a></div></nav>
 <main>
-<h1>Sliding in Racing Line Lab: grip is a budget, and overspending it now costs speed in proportion</h1>
-<p class="lede">Developer notes on the grip, slide and spin model in <code>src/core.js</code>, as of the Dec 25 2026 physics change (PR #27). Line numbers refer to the current <code>main</code>.</p>
+<h1>Sliding in Racing Line Lab: a sliding tyre grips less, so an overdriven corner runs wide</h1>
+<p class="lede">Developer notes on the grip, slide and spin model in <code>src/core.js</code>, as of the Dec 27 2026 physics change (physics version 6). Earlier models are described under <a href="#history">history</a>.</p>
 
 <div class="summary">
 <b>In short</b>
 <ul>
 <li>Each step compares the cornering force the line asks for with the grip available: <code>ov = v²·|k| / grip</code>.</li>
-<li>Up to 3% over (<code>SLIP_OK</code>) the tyres are at peak slip and just scrub. Beyond that the car slides: it drifts wide, ignores the plan's markers, and loses speed in proportion to how far over it is. Past 70% over (<code>SPIN_AT</code>) on tarmac it spins for 2.2 s.</li>
-<li>The proportional "excess" term (<code>8·ex</code>) is new. Before it, slide braking topped out at 25% over, so large overshoots were nearly free and could pay off. Now they don't, and the player's fix is to brake earlier.</li>
-<li>The whole core is deterministic (fixed <code>DT</code>, <code>DM</code> maths), so the leaderboard server re-scores every lap with the same file, checked by <code>CORE_HASH</code>.</li>
+<li>Up to 3% over (<code>SLIP_OK</code>) the tyres are at peak slip and just scrub. Past that the car slides, and a <b>sliding tyre grips less</b>: from peak at 3% over down to <code>SLIDE_MU</code> = 80% of peak at 18% over (<code>SLIDE_FADE</code>).</li>
+<li>Whatever cornering force the sliding tyres can't give pushes the car outward, so it <b>runs wide past its turn-in and apex</b>. It regrips only once the bend asks for less than the lower sliding grip, so it keeps sliding past where it would have turned.</li>
+<li>Slide deceleration comes out of that same reduced grip (at most half of it), so it can never exceed what the tyres give. The plan's brake and throttle keep acting, sharing the grip.</li>
+<li>Past 70% over (<code>SPIN_AT</code>) on tarmac the car spins for 2.2 s and carries on the way it was travelling, scrubbing at sliding grip.</li>
+<li>Sideways drift is part of the car's speed, not extra: running wide costs progress along the line.</li>
+<li>The downforce cars' brakes are strong enough that braking at speed is limited by tyre grip (Formula up to about 6 g with high downforce), as in real high-downforce cars.</li>
 </ul>
 </div>
 
@@ -86,54 +89,44 @@ ov  = dem / grip           // grip already includes grass and race mods (dirty a
 <pre><code>scrub = (ov − 1) / SLIP_OK · 0.1 · grip</code></pre>
 <p>The test "friction circle respected on a clean lap" accepts a peak usage of <code>1 + SLIP_OK</code>, so a line driven exactly at the limit never counts as a slide just from rounding.</p>
 
-<h2 id="slide">A slide pushes the car wide and bleeds speed in proportion to the overload</h2>
-<p>The branch at lines 426–437 runs whenever <code>ov &gt; 1 + SLIP_OK</code> and the car isn't already spinning.</p>
+<h2 id="slide">A slide: less grip, running wide, and speed lost from the sliding tyres' own grip</h2>
+<p>The slide branch of <code>stepCar</code> runs when <code>ov &gt; 1 + SLIP_OK</code>, or when the car is already sliding and the bend still asks for more than the sliding grip (it is "sticky").</p>
 
-<h3>Lateral drift: wide, from the excess, capped by the car's own speed</h3>
-<pre><code>ex  = dem − grip                                   // excess cornering demand, m/s²
-vd += −sign(keff) · ex · DT                        // sideways velocity, toward the outside
-vd  = clamp(vd, −0.35·v, +0.35·v)                  // slip angle under ~20°
-d   = clamp(d + vd·DT, −14, 14)                    // line 458
-if (k·d &gt; 0.65) { d = 0.65/k; vd = 0 }            // line 459: never cross a tight bend's centre</code></pre>
-<p>Positive <code>d</code> is left of travel. Running to the outside makes <code>1 − k·d</code> bigger, so <code>keff</code> drops: the car follows a wider radius and its demand falls. That relief is physical understeer, and it is also why the speed penalty below is needed. The heading drawn on screen yaws by <code>min(0.9, |vd|·0.08)</code> rad while sliding (line 463).</p>
+<h3>Sliding grip</h3>
+<pre><code>gS = grip · (1 − (1 − SLIDE_MU) · clamp((ov − 1 − SLIP_OK) / SLIDE_FADE, 0, 1))   // peak → 80% of peak
+sticky = sliding &amp;&amp; !spinning &amp;&amp; dem &gt; gS                                         // regrip only below gS</code></pre>
+<p>The fade keeps small slips cheap (edge-of-grip driving), while a big overshoot drops to the full sliding level. The sticky rule is hysteresis: a tyre past its peak needs the demand to fall below the lower sliding grip before it grips again, so an overdriven car slides on past its turn point instead of snapping back onto the line.</p>
 
-<h3>Longitudinal penalty: a saturating scrub plus an uncapped excess term</h3>
-<pre><code>aLong = −min(1, (ov − 1) / 0.25) · 0.45 · grip  −  8 · ex       // line 433</code></pre>
-<p>Both terms scale with the local grip (the <code>g</code> variable in <code>stepCar</code>, not 9.81). Since <code>ex = (ov − 1)·grip</code>, the total in multiples of grip is <code>0.45·min(1,(ov−1)/0.25) + 8·(ov−1)</code>. Drag and grass decel come on top (line 460).</p>
-<div class="scroll">
-<table>
-<thead><tr><th class="name">ov</th><th class="n">Before (scrub only)</th><th class="n">Now (scrub + 8·ex)</th></tr></thead>
-<tbody>
-<tr><td class="name">1.03</td><td class="n">0.05</td><td class="n">0.29</td></tr>
-<tr><td class="name">1.05</td><td class="n">0.09</td><td class="n">0.49</td></tr>
-<tr><td class="name">1.10</td><td class="n">0.18</td><td class="n">0.98</td></tr>
-<tr><td class="name">1.25</td><td class="n">0.45</td><td class="n">2.45</td></tr>
-<tr><td class="name">1.40</td><td class="n">0.45</td><td class="n">3.65</td></tr>
-<tr><td class="name">1.70</td><td class="n">0.45</td><td class="n">6.05</td></tr>
-</tbody>
-</table>
-</div>
-<p class="ref">Slide decel in multiples of the current grip.</p>
-<p>The large values don't last: speed falls quickly, <code>v²</code> falls faster, and <code>ov</code> comes back toward 1 within a few steps. The test "steady cornering on a 120 m circle" checks that entering at 145% settles back to within 2% of the limit without spinning. The comment at line 432 explains why the excess term is deliberately uncapped: capping it at the grip would make a slide equivalent to braking at the limit while cornering.</p>
+<h3>Where the sliding tyre's force goes</h3>
+<pre><code>sinA  = clamp(0.15 + (ov − 1), 0.15, 0.5)          // slip angle about 9° at the limit up to 30°
+latG  = gS · sqrt(1 − sinA²)                        // still turning the car
+aLong = −gS · sinA                                  // slowing it
+braking marker active:   latG = 0.6·gS,  aLong = −min(brakeMax, 0.8·gS)   // slows harder, turns less
+throttle (&gt; 30%):        latG ×= 1 − 0.3·thr,  aLong += min(drive·thr, 0.3·gS)   // pushes it wider
+ex    = max(0, dem − latG)                          // cornering force the tyres can't give
+vd   += −sign(keff) · ex · DT                       // so the car drifts outward
+vd    = clamp(vd, −0.7·v, +0.7·v)</code></pre>
+<p>A sliding tyre pushes against its direction of slip. Most of its force still turns the car, and the share that slows it grows with the slip angle. Deceleration is therefore bounded by half the sliding grip, and it is never larger than the tyres could give. Running outward lowers <code>keff = k / (1 − k·d)</code>, so the demand eases as the car runs wide, and the wider arc costs distance and often kerb or grass.</p>
 
-<h3>The plan's markers are ignored while sliding</h3>
-<p>The slide branch never reads <code>c.st</code>, <code>c.target</code> or <code>c.thr</code>, so brake and throttle commands do nothing. Markers passed during a slide are still applied by <code>applyEvent</code> (line 483), so whichever state they set takes effect once the car recovers. A car still in state 1 (braking) carries on braking to its target.</p>
+<h3>Sideways speed is part of the car's speed</h3>
+<pre><code>ds = sqrt(max(0, v² − vd²)) · DT / (1 − k·d)        // progress along the line</code></pre>
+<p>The car's speed <code>v</code> is its whole speed, so sideways drift comes out of it. Without this, wide drift would let a sliding car cover ground faster than its own speed (a test checks it never does).</p>
 
 <h3>Counting, then recovery</h3>
-<p>On the first sliding step, <code>slides++</code> and the distance goes into <code>slideAt</code> (line 434). Every sliding step adds <code>DT</code> to <code>slideT</code>. Once <code>ov ≤ 1.03</code> again the normal branch takes over (lines 449–456):</p>
-<pre><code>vd *= exp(−5·DT)                                     // drift dies out, time constant 0.2 s
-rec = min(|d|, 9 · DT · max(0.15, 1 − use))         // back to the line: up to 9 m/s with grip to spare,
-d  −= sign(d) · rec                                  // 1.35 m/s at the limit</code></pre>
+<p>On the first sliding step, <code>slides++</code> and the distance goes into <code>slideAt</code>. Every sliding step adds <code>DT</code> to <code>slideT</code>. Once the car regrips, the normal branch takes over:</p>
+<pre><code>vd *= exp(−2·DT)                                     // sideways momentum carries for a moment
+rec = min(|d|, 9 · DT · max(off ? 0.6 : 0.06, 1 − use))   // back to the line with spare grip; off the track,
+d  −= sign(d) · rec                                       // the driver heads straight back</code></pre>
 <p>In races <code>dTarget</code> (a pass) takes priority over drifting back.</p>
 
-<h2 id="spin">A spin is a fixed 2.2 s penalty that only happens on tarmac</h2>
-<p>Inside the slide branch, <code>if (ov &gt; SPIN_AT &amp;&amp; !off)</code> sets <code>spin = 2.2</code>, increments <code>spins</code> and records <code>spinAt</code> (line 436). That step has already counted a slide too. While <code>spin &gt; 0</code> (lines 422–425):</p>
+<h2 id="spin">A spin keeps going the way the car was travelling</h2>
+<p>Inside the slide branch, <code>if (ov &gt; SPIN_AT &amp;&amp; !off)</code> sets <code>spin = 2.2</code>, increments <code>spins</code> and records <code>spinAt</code>. While <code>spin &gt; 0</code>:</p>
 <ul>
-<li>decel <code>1.4 · grip</code>, reported usage 1.5, state 4 (<code>stateOf</code>, line 470)</li>
-<li>visual yaw grows at 7 rad/s (<code>spinYaw</code>); drift decays as <code>exp(−3·DT)</code></li>
-<li>speed floor 0.3 m/s instead of the usual 1 (line 464), and still counted in <code>slideT</code></li>
+<li>no grip is left to follow the bend, so relative to it the car drifts outward at <code>v²·k</code> (<code>vd</code> up to the full speed): it carries on along its direction of travel, usually off the outside of the corner</li>
+<li>it slows at <code>SLIDE_MU · grip</code>, reported usage 1.5, state 4 (<code>stateOf</code>)</li>
+<li>visual yaw grows at 7 rad/s (<code>spinYaw</code>); speed floor 0.3 m/s; still counted in <code>slideT</code></li>
 </ul>
-<p>Spins are turned off on grass because grass grip is only 55%. Almost any excursion onto grass would otherwise go past 1.7 and spin. The physics tests require 145% of the limit to spin in a 40 m corner but only understeer in a 120 m corner, where downforce has more to give.</p>
+<p>Spins are turned off on grass because grass grip is only 55%; almost any excursion onto grass would otherwise go past 1.7 and spin.</p>
 
 <h2 id="grass">Grass costs grip and speed, but only the planned line decides track limits</h2>
 <p>A point is off track when it is more than <code>W/2 + KERB</code> from the centreline (W is the track width, 13–14 m; <code>KERB</code> = 1.5 m, so kerbs count as track). There are two separate checks:</p>
@@ -160,7 +153,9 @@ d  −= sign(d) · rec                                  // 1.35 m/s at the limit
 </table>
 <p>The corner editor's messages (<code>updateProj</code>, around line 1393) read the same simulated data. "N km/h over the limit" means the marker's target is above the corner limit. "Braking too late" means a sliding sample (state ≥ 3) appears between the brake point and the end of the hold, which is the common case.</p>
 
-<h2 id="history">Why the excess term was added: over-driving used to pay</h2>
+<h2 id="history">History: how over-driving was made not to pay</h2>
+<p><b>Dec 27 2026 (physics version 6).</b> The Dec 25 excess term (<code>aLong = −… − 8·ex</code>, uncapped) turned a slide into a magic brake: the further over the limit, the harder it slowed, stopping exactly at the corner's limit. A fastest-lap search found plans that braked late and let a slide shed up to 11–16 g, and on every track and car a lap with no brake markers beat braking. The replacement model (two-level grip, real running wide, a smooth fade, markers acting during slides, spins that keep going, drift taken out of the speed, grip-limited brakes) was chosen in a physics lab comparing each option on 4 tracks × 3 cars: braking beats no-marker laps by about 4–6 s on average, and the hardest braking in the fastest laps found is about 4–6 g, within what the cars allow.</p>
+<h3>Dec 25 2026: why the excess term was added</h3>
 <p>Before commit <code>5b3f4b5</code> (PR #27, Dec 25 2026) the slide decel was only the scrub term, which reaches its 0.45·grip maximum at 25% over. Going 60% over cost the same as 25% over. Meanwhile running wide opened the radius and relieved the demand, so carrying too much speed into a corner could finish faster than taking it correctly. The fastest laps found by search were full of large slides.</p>
 <p>Measured on the Pro laps and in a fastest-lap search, before → after:</p>
 <div class="cmp">
