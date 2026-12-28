@@ -469,3 +469,34 @@ test('new-player tip: shown on a fresh track, gone once a lap is run, and rememb
   if (await page.locator('#intro').isVisible()) await page.click('#introGo');
   await expect(page.locator('#hint')).toBeHidden();
 });
+
+test('legend colours open an animated explanation, and the light-blue tip shows once', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+  await page.goto(URL);
+  if (await page.locator('#intro').isVisible()) await press(page, '#introGo');
+  // the default plan has no brake markers, so it slides and spins and shows light blue: its tip follows the braking tip
+  if (await page.locator('#hint').isVisible()) await press(page, '#hintX');
+  {
+    await expect(page.locator('#hintRj')).toBeVisible();
+    await press(page, '#hintRjGo');
+    await expect(page.locator('#cl')).toBeVisible();
+    await expect(page.locator('#clT')).toHaveText('Back to line');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#cl')).toBeHidden();
+    await expect(page.locator('#hintRj')).toBeHidden();
+  }
+  await page.locator('.legend:not(.cltabs) [data-cl="spin"]').first().click();
+  await expect(page.locator('#cl')).toBeVisible();
+  await expect(page.locator('#clT')).toHaveText('Spin');
+  await expect(page.locator('#clFig svg')).toHaveCount(1);
+  for (const [k, t] of [['atlim', 'At limit'], ['ideal', 'Ideal'], ['limit', 'Corner limit']]) {
+    await page.locator(`#clTabs [data-cl="${k}"]`).click();
+    await expect(page.locator('#clT')).toHaveText(t);
+    await expect(page.locator(`#clTabs [data-cl="${k}"]`)).toHaveAttribute('aria-pressed', 'true');
+  }
+  await page.locator('#cl .mclose').click();
+  await expect(page.locator('#cl')).toBeHidden();
+  await page.reload();
+  if (await page.locator('#intro').isVisible()) await press(page, '#introGo');
+  await expect(page.locator('#hintRj')).toBeHidden();
+});

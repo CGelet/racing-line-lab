@@ -219,6 +219,8 @@ claude-share{--claude-radius:10px}
     <div class="mhead"><h2 id="wnH">What's new</h2><button type="button" class="mclose" data-close aria-label="Close">×</button></div>
     <div class="wnlist">
       <section><h3>Dec 28, 2026</h3><ul>
+        <li>Tap a colour under the speed trace to see a short animation of what it means.</li>
+        <li>Light blue is now called "Back to line", and dragging across the trace names it, along with slides and spins.</li>
         <li>After running wide, the car now steers its way back to your line instead of floating back for free.</li>
         <li>A big slide can carry the car onto the grass, where it slows, instead of stopping at an invisible wall.</li>
         <li>Each car has its own feel at the limit: the hot hatch and GT3 are more forgiving, the Formula car stays sharp.</li>
@@ -242,6 +244,14 @@ claude-share{--claude-radius:10px}
       </ul></section>
     </div>
     <p class="wnall"><a href="updates.html">All updates</a></p>
+  </div>
+</div>
+<div class="intro modal" id="cl" role="dialog" aria-modal="true" aria-labelledby="clH" hidden>
+  <div class="introcard mcard">
+    <div class="mhead"><h2 id="clH">What the colours mean</h2><button type="button" class="mclose" data-close aria-label="Close">×</button></div>
+    <div class="cltabs legend" id="clTabs" role="group" aria-label="Colours"></div>
+    <div class="itile clfig" id="clFig"></div>
+    <b id="clT"></b><p id="clX"></p>
   </div>
 </div>
 <div class="intro modal" id="ln" role="dialog" aria-modal="true" aria-labelledby="lnH" hidden>
@@ -451,6 +461,7 @@ html{background:#090b0e}
     </div>
     <div class="sheet" id="sheet"></div>
     <div class="fsgraph" id="fsgraph"><div class="fsgh"><b>Speed trace</b><span id="fsProbe"></span></div></div>
+    <div class="hint" id="hintRj" role="status" hidden><span>Light blue on your line: the car is getting back to it after a spin or a trip onto the grass.</span><button type="button" class="hgo" id="hintRjGo">Show me</button><button type="button" id="hintRjX" aria-label="Dismiss tip">×</button></div>
     <div class="hint" id="hint" role="status" hidden><span>Tip: add a brake marker before tight corners. Too much speed slides wide or spins.</span><button type="button" id="hintX" aria-label="Dismiss tip">×</button></div>
     <div class="toast" id="toast" role="status"><span></span><button type="button" id="toastUndo">Undo</button></div>
     <div class="secflash" id="secflash" aria-live="polite"><small id="sfL">S1</small><span id="sfT"></span><span class="dl" id="sfD"></span></div>
@@ -617,8 +628,18 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
 .sheet .row{grid-template-columns:6.6em 40px minmax(0,1fr) 40px;margin-top:2px}.sheet .row output{font-size:17px;white-space:nowrap}
 .sheet .row button{min-height:38px}.sheet input[type=range]{height:34px}
 #trace{display:block;width:100%;height:150px;touch-action:pan-y;cursor:crosshair}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-top:8px}
-.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.legend button{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 10px 4px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--ink);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:border-color .15s,background .15s}
+.legend button:hover{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.09)}
+.legend button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.legend i{display:inline-block;flex:none;width:16px;height:5px;border-radius:3px}
+.cltabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.cltabs button[aria-pressed=true]{border-color:var(--acc);background:rgba(255,212,0,.12)}
+.clfig{animation:none;padding:8px}
+.clfig svg{margin-bottom:0}
+#clT{display:block;font-size:17px;margin:12px 0 2px}
+#clX{margin:0 0 4px;color:var(--mute);font-size:14px;line-height:1.5}
+.hint .hgo{width:auto;padding:0 10px;color:var(--acc);font-size:13.5px;font-weight:600}
 .friends label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 .friends textarea{height:64px;resize:vertical;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
 .friends .rowb{margin-top:8px}
@@ -649,16 +670,16 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
     <div class="hd"><h2>Speed trace</h2><span id="probeTxt" class="tip" style="margin:0"></span></div>
     <canvas id="trace" aria-label="Projected speed around the lap against the corner speed limit"></canvas>
     <div class="legend">
-      <span><i style="background:repeating-linear-gradient(90deg,#ddd 0 3px,transparent 3px 5px)"></i>Corner limit</span>
-      <span><i style="background:#5d6570"></i>Ideal</span>
-      <span><i style="background:var(--grn)"></i>Grip to spare</span>
-      <span><i style="background:var(--acc)"></i>Near limit</span>
-      <span><i style="background:var(--org)"></i>At limit</span>
-      <span><i style="background:var(--red)"></i>Sliding</span>
-      <span><i style="background:var(--mag)"></i>Spin</span>
-      <span><i style="background:#38c9e8"></i>Rejoining</span>
+      <button type="button" data-cl="limit"><i style="background:repeating-linear-gradient(90deg,#ddd 0 3px,transparent 3px 5px)"></i>Corner limit</button>
+      <button type="button" data-cl="ideal"><i style="background:#8a929c"></i>Ideal</button>
+      <button type="button" data-cl="spare"><i style="background:var(--grn)"></i>Grip to spare</button>
+      <button type="button" data-cl="near"><i style="background:var(--acc)"></i>Near limit</button>
+      <button type="button" data-cl="atlim"><i style="background:var(--org)"></i>At limit</button>
+      <button type="button" data-cl="slide"><i style="background:var(--red)"></i>Sliding</button>
+      <button type="button" data-cl="spin"><i style="background:var(--mag)"></i>Spin</button>
+      <button type="button" data-cl="back"><i style="background:#38c9e8"></i>Back to line</button>
     </div>
-    <p class="tip">Drag across the trace to read the speed anywhere on the lap.</p>
+    <p class="tip">Tap a colour to see what it means. Drag across the trace to read the speed anywhere on the lap.</p>
   </div>
   <div class="card friends">
     <h2>Play with friends</h2>
@@ -687,7 +708,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
       <summary><span class="hic" style="--c:#ff4040">◎</span>Physics</summary>
       <ul>
         <li><b>One grip budget</b>Braking, accelerating and turning all share it. Brake hard into a bend and there is less left for turning.</li>
-        <li><b>At the limit</b>On the speed trace, green has grip to spare, yellow is close and orange is right at the limit: the fastest way through. Light blue is rejoining after a spin or a trip onto the grass.</li>
+        <li><b>At the limit</b>On the speed trace, green has grip to spare, yellow is close and orange is right at the limit: the fastest way through. Light blue is back to line: finding the way back after a spin or a trip onto the grass. Tap a colour under the speed trace to see each one.</li>
         <li><b>Slides and spins</b>Ask for more grip than the tyres have and the car slides. A sliding tyre grips less, so the car runs wide past the corner and has to steer its way back to your line. Far over, it spins and keeps going. The hatch and GT3 are more forgiving than the Formula car. Braking in time is the reliable way to be fast.</li>
       </ul>
     </details>
@@ -1191,6 +1212,8 @@ function drawWorld(c) {
 }
 
 // ---------- line, markers, cars ----------
+// The probe readouts name the states that aren't about grip use, so a colour on the line is never a mystery
+function stateName(i) { return plan.state[i] === 4 ? 'Spin' : plan.state[i] === 3 ? 'Sliding' : plan.rejoin[i] ? 'Back to line' : ''; }
 function useColor(u, st, rj) {
   if (st === 4) return COL.mag; if (st === 3) return COL.red; if (rj) return COL.rej;
   return u < 0.75 ? COL.grn : u < 0.97 ? COL.yel : COL.org;
@@ -1293,7 +1316,8 @@ function drawProbe() {
   const i = posAt(probe.s), x = wx(line.x[i]), y = wy(line.y[i]), v = kmh(plan.speed[i]), lim = limitAt(i) * 3.6;
   ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
   ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = useColor(plan.usage[i], plan.state[i], plan.rejoin[i]); ctx.fill();
-  pill(x, y - 22, `${v} km/h${lim < 400 ? ' · limit ' + Math.round(lim) : ''}`, 'rgba(10,12,15,.92)', '#fff', 12);
+  const st = stateName(i);
+  pill(x, y - 22, `${v} km/h${lim < 400 ? ' · limit ' + Math.round(lim) : ''}${st ? ' · ' + st : ''}`, 'rgba(10,12,15,.92)', '#fff', 12);
 }
 const MCOL = { corner: '#ff4040', thr: '#3aa0ff', pass: '#a46bff' }, MLET = { corner: 'B', thr: 'T', pass: 'P' };
 function drawMarks() {
@@ -1433,7 +1457,7 @@ function plot(canvas, s0, s1, o) {
 function drawTrace() {
   if (!line) return;
   plot(tr, 0, line.L, {});
-  if (probe && !run) { const i = posAt(probe.s), lim = limitAt(i) * 3.6; $('probeTxt').textContent = `${Math.round(probe.s)} m · ${kmh(plan.speed[i])} km/h${lim < 400 ? ' · limit ' + Math.round(lim) : ''}`; }
+  if (probe && !run) { const i = posAt(probe.s), lim = limitAt(i) * 3.6, st = stateName(i); $('probeTxt').textContent = `${Math.round(probe.s)} m · ${kmh(plan.speed[i])} km/h${lim < 400 ? ' · limit ' + Math.round(lim) : ''}${st ? ' · ' + st : ''}`; }
   else $('probeTxt').textContent = '';
   $('fsProbe').textContent = $('probeTxt').textContent;
 }
@@ -1573,7 +1597,7 @@ document.addEventListener('fullscreenchange', () => {
 // F toggles the full-screen map and Esc leaves it (not while typing in a field or with a dialog open)
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
-  const dlg = !$('intro').hidden || !$('lb').hidden || !$('fb').hidden || !$('ln').hidden || !$('wn').hidden;
+  const dlg = !$('intro').hidden || !$('lb').hidden || !$('fb').hidden || !$('ln').hidden || !$('wn').hidden || !$('cl').hidden;
   if ((e.key === 'f' || e.key === 'F') && !dlg && !run) { e.preventDefault(); setFS(!FS); }
   else if (e.key === 'Escape' && FS && !dlg) setFS(false);
 });
@@ -1835,7 +1859,7 @@ function skidsFrom(F, nf) {
   return skids;
 }
 function startRun(r, kind) {
-  $('hint').hidden = true;
+  $('hint').hidden = true; $('hintRj').hidden = true;
   $('result').classList.remove('on');
   sel = null; probe = null; renderInsp();
   const F = kind === 'race' ? r.frames[0] : r.frames, nf = kind === 'race' ? 9 : 6;
@@ -2549,23 +2573,73 @@ $('lnList').addEventListener('click', e => {
 });
 
 // --- wiring ---
-for (const id of ['lb', 'fb', 'ln', 'wn']) {
+for (const id of ['lb', 'fb', 'ln', 'wn', 'cl']) {
   const el = $(id);
   el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) { el.hidden = true; cancelAnimationFrame(wAnim); } });
 }
 // Esc closes an open dialog, and only that: it doesn't also leave full screen (that listener comes next)
-addEventListener('keydown', e => { if (e.key === 'Escape') for (const id of ['lb', 'fb', 'ln', 'wn']) if (!$(id).hidden) { $(id).hidden = true; cancelAnimationFrame(wAnim); e.stopImmediatePropagation(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') for (const id of ['lb', 'fb', 'ln', 'wn', 'cl']) if (!$(id).hidden) { $(id).hidden = true; cancelAnimationFrame(wAnim); e.stopImmediatePropagation(); } });
 document.addEventListener('click', e => { if (e.target.closest('[data-feedback]')) openFeedback(); });
 $('fbOpen').addEventListener('click', openFeedback);
 $('wnOpen').addEventListener('click', () => { $('wn').hidden = false; $('wn').querySelector('.mclose').focus({ preventScroll: true }); });
+// --- What the colours mean: tap a legend colour for a short animation of it, drawn like the intro tiles ---
+const CL_ROAD = '<path d="M6 60 H50 Q96 60 96 14 V-4" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/><path d="M6 60 H50 Q96 60 96 14 V-4" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-dasharray="3 3"/>';
+const CL_CAR = (path, extra = '') => `<g><animateMotion dur="4s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear" path="${path}"/><g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/>${extra}</g></g>`;
+// grip circle, top left: the dot is what the tyres are asked for, the ring is all they have
+function clCircle(f, col, out) {
+  const cx = 28, cy = 26, r = 14, x = cx - f * r;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(0,0,0,.3)" stroke="${out ? col : '#e9edf2'}" stroke-opacity="${out ? 1 : .55}" stroke-width="1.4">${out ? '<animate attributeName="stroke-opacity" dur="4s" repeatCount="indefinite" values=".55;.55;1;1;.55" keyTimes="0;.3;.38;.7;.8"/>' : ''}</circle>` +
+    `<path d="M${cx - r} ${cy} H${cx + r} M${cx} ${cy - r} V${cy + r}" stroke="#e9edf2" stroke-opacity=".18" stroke-width=".8"/>` +
+    `<circle r="3.4" cy="${cy}" fill="${col}" stroke="#111" stroke-width="1"><animate attributeName="cx" dur="4s" repeatCount="indefinite" values="${cx};${cx};${x};${x};${cx};${cx}" keyTimes="0;.28;.38;.66;.76;1"/></circle>` +
+    `<text x="${cx}" y="${cy + r + 9}" text-anchor="middle" font-size="6" fill="#c9d1d9">grip</text>`;
+}
+const clGrip = (col, f, mid) => `<svg viewBox="0 0 120 70" aria-hidden="true">${CL_ROAD}<g fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M6 60 H44" stroke="#2fd07a"/><path d="M44 60 H50 Q96 60 96 14" stroke="${mid}"/><path d="M96 14 V-4" stroke="#2fd07a"/></g>${clCircle(f, col)}${CL_CAR('M6 60 H50 Q96 60 96 14 V-4')}</svg>`;
+// speed-trace style panel: dashed corner limit, the grey ideal and your coloured speed
+const CL_LIM = '<path d="M10 18 H44 Q56 54 68 18 H110" fill="none" stroke="#ddd" stroke-width="1.3" stroke-dasharray="3 2"/>';
+const CL_YOU = 'M10 22 H32 L48 31 Q56 41 64 31 L78 22 H110';
+const CL_IDEAL = 'M10 22 H38 L48 28 Q56 44 64 28 L74 22 H110';
+const clPanel = inner => `<svg viewBox="0 0 120 70" aria-hidden="true" style="background:#12161c"><defs><linearGradient id="clG" gradientUnits="userSpaceOnUse" x1="10" x2="110"><stop offset=".3" stop-color="#2fd07a"/><stop offset=".3" stop-color="#ffd400"/><stop offset=".4" stop-color="#ffd400"/><stop offset=".4" stop-color="#ff9a1f"/><stop offset=".55" stop-color="#ff9a1f"/><stop offset=".55" stop-color="#2fd07a"/></linearGradient></defs>${inner}</svg>`;
+const clDot = path => `<circle r="2.6" fill="#fff"><animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear" path="${path}"/></circle>`;
+const CLS = {
+  limit: ['Corner limit', 'The fastest the car can go at each point on your line. Where your speed meets it, the car is using all its grip.',
+    () => clPanel(CL_LIM + `<path d="${CL_YOU}" fill="none" stroke="url(#clG)" stroke-width="2.2" stroke-linecap="round"/><circle cx="56" cy="36" r="4" fill="none" stroke="#fff" stroke-width="1.2"><animate attributeName="r" dur="2s" repeatCount="indefinite" values="3;6;3"/><animate attributeName="stroke-opacity" dur="2s" repeatCount="indefinite" values="1;.2;1"/></circle><text x="110" y="14" text-anchor="end" font-size="5.5" fill="#c9d1d9">corner limit</text><text x="110" y="30" text-anchor="end" font-size="5.5" fill="#c9d1d9">your speed</text>` + clDot(CL_YOU))],
+  ideal: ['Ideal', 'The quickest your line allows, braking at the last moment. The gap between it and your speed is time your markers can still find.',
+    () => clPanel(CL_LIM + `<path d="M32 22 H38 L48 28 Q56 44 64 28 L74 22 H78 L64 31 Q56 41 48 31 Z" fill="#ffd400" opacity=".15"><animate attributeName="opacity" dur="2s" repeatCount="indefinite" values=".08;.35;.08"/></path><path d="${CL_IDEAL}" fill="none" stroke="#8a929c" stroke-width="2.2" stroke-linecap="round"/><path d="${CL_YOU}" fill="none" stroke="url(#clG)" stroke-width="2.2" stroke-linecap="round"/><text x="22" y="52" font-size="5.5" fill="#8a929c">ideal</text><path d="M30 50 L40 26" stroke="#8a929c" stroke-width=".6"/><text x="110" y="30" text-anchor="end" font-size="5.5" fill="#c9d1d9">your speed</text><text x="56" y="51" text-anchor="middle" font-size="5.5" fill="#ffd400">time to find</text>` + clDot(CL_YOU))],
+  spare: ['Grip to spare', 'The tyres have grip left over. Normal on a straight; in a corner it means you could carry more speed.', () => clGrip('#2fd07a', .4, '#2fd07a')],
+  near: ['Near limit', 'Using most of the grip (75 to 97%). Close to as fast as the corner allows.', () => clGrip('#ffd400', .82, '#ffd400')],
+  atlim: ['At limit', 'Using all the grip the tyres have: the fastest way through a corner. Any faster and the car slides.', () => clGrip('#ff9a1f', 1, '#ff9a1f')],
+  slide: ['Sliding', 'Asking for more grip than the tyres have. The car runs wide and scrubs speed. Brake a little earlier or set a lower corner speed.',
+    () => `<svg viewBox="0 0 120 70" aria-hidden="true">${CL_ROAD}<g fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M6 60 H48" stroke="#2fd07a" opacity=".4"/><path d="M48 60 Q76 60 92 54" stroke="#ff4040"/><path d="M92 54 Q108 42 104 26 Q102 18 97 14" stroke="#38c9e8" opacity=".4"/><path d="M97 14 V-4" stroke="#2fd07a" opacity=".4"/></g>${clCircle(1.45, '#ff4040', true)}${CL_CAR('M6 60 H48 Q76 60 92 54 Q108 42 104 26 Q102 18 97 14 V-4')}</svg>`],
+  spin: ['Spin', 'Far too fast: the car spins, slides straight on and loses seconds. Brake earlier for that corner.',
+    () => `<svg viewBox="0 0 120 70" aria-hidden="true">${CL_ROAD}<g fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M6 60 H44" stroke="#2fd07a" opacity=".4"/><path d="M44 60 H54" stroke="#ff4040" opacity=".4"/><path d="M54 60 L96 64" stroke="#ff4fd8"/><path d="M96 64 Q112 58 107 36 Q104 22 97 14" stroke="#38c9e8" opacity=".4"/><path d="M97 14 V-4" stroke="#2fd07a" opacity=".4"/></g><g><animateMotion dur="4s" repeatCount="indefinite" rotate="auto" keyPoints="0;.32;.58;1;1" keyTimes="0;.22;.5;.85;1" calcMode="linear" path="M6 60 H44 H54 L96 64 Q112 58 107 36 Q104 22 97 14 V-4"/><g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateTransform attributeName="transform" type="rotate" dur="4s" repeatCount="indefinite" values="0;0;720;720" keyTimes="0;.22;.5;1" calcMode="spline" keySplines="0 0 1 1;.2 .6 .4 1;0 0 1 1"/></g></g></svg>`],
+  back: ['Back to line', 'After a spin or a trip onto the grass, the car steers back to your line using the grip it has spare. It costs time; a slower entry avoids it.',
+    () => `<svg viewBox="0 0 120 70" aria-hidden="true">${CL_ROAD}<g fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M6 60 H48" stroke="#2fd07a" opacity=".4"/><path d="M48 60 Q76 60 92 54" stroke="#ff4040" opacity=".4"/><path d="M92 54 Q108 42 104 26 Q102 18 97 14" stroke="#38c9e8"/><path d="M97 14 V-4" stroke="#2fd07a" opacity=".4"/></g>${CL_CAR('M6 60 H48 Q76 60 92 54 Q108 42 104 26 Q102 18 97 14 V-4')}</svg>`],
+};
+const CL_SW = { limit: 'repeating-linear-gradient(90deg,#ddd 0 3px,transparent 3px 5px)', ideal: '#8a929c', spare: 'var(--grn)', near: 'var(--acc)', atlim: 'var(--org)', slide: 'var(--red)', spin: 'var(--mag)', back: '#38c9e8' };
+$('clTabs').innerHTML = Object.keys(CLS).map(k => `<button type="button" data-cl="${k}" aria-pressed="false"><i style="background:${CL_SW[k]}"></i>${CLS[k][0]}</button>`).join('');
+function showColour(k) {
+  const [t, x, svg] = CLS[k];
+  $('clFig').innerHTML = svg(); $('clT').textContent = t; $('clX').textContent = x;
+  for (const b of $('clTabs').children) b.setAttribute('aria-pressed', String(b.dataset.cl === k));
+}
+function openColours(k) { showColour(CLS[k] ? k : 'atlim'); $('cl').hidden = false; $('cl').querySelector(`[data-cl="${CLS[k] ? k : 'atlim'}"]`).focus({ preventScroll: true }); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-cl]'); if (!b) return; if (b.closest('#clTabs')) showColour(b.dataset.cl); else openColours(b.dataset.cl); });
 // First time on each track: a one-line tip about braking, until a brake marker is placed, a lap is run, or it's dismissed
 const hintKey = () => S.track === 'daily' ? 'daily' : S.track === 'random' ? 'random' : S.track;
 function hintSeen() { S.hinted = S.hinted || {}; if (!S.hinted[hintKey()]) { S.hinted[hintKey()] = 1; save(); } $('hint').hidden = true; }
 function updHint() {
   const seen = (S.hinted || {})[hintKey()], marked = PL().marks.some(m => m.type === 'corner' || m.type === 'brake');
   if (!seen && marked) hintSeen(); else $('hint').hidden = !!seen || !!run || !!navigator.webdriver;
+  updHintRj();
 }
-$('hintX').addEventListener('click', hintSeen);
+// once per device: the first plan that shows light blue explains it (only when the braking tip isn't showing)
+function updHintRj() {
+  $('hintRj').hidden = !$('hint').hidden || !!(S.hinted || {})['~rejoin'] || !!run || !!navigator.webdriver || !(plan && plan.rejoin && plan.rejoin.some(Boolean));
+}
+function hintRjSeen() { S.hinted = S.hinted || {}; S.hinted['~rejoin'] = 1; save(); $('hintRj').hidden = true; }
+$('hintRjX').addEventListener('click', hintRjSeen);
+$('hintRjGo').addEventListener('click', () => { hintRjSeen(); openColours('back'); });
+$('hintX').addEventListener('click', () => { hintSeen(); updHintRj(); });
 $('lbBtn').addEventListener('click', () => openBoard());
 $('lbBtn').hidden = $('fbOpen').hidden = $('fsLb').hidden = !LB_ON;
 $('fsLb').addEventListener('click', () => openBoard());
