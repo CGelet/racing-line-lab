@@ -3,7 +3,8 @@
 //   docs/updates.md   -> src/updates.html      player-facing, served on the site at /updates.html
 // Run: node tools/changelog.js        (tests/changelog.test.js fails if either HTML file is out of date)
 // The Markdown is a small subset: # / ## / ### headings, paragraphs, - and 1. lists (with code blocks indented
-// under an item), | tables |, > notes, ``` code blocks, **bold**, *italic*, `code` and [links](url).
+// under an item), | tables |, > notes, ``` code blocks, **bold**, *italic*, `code`, [links](url), and figures:
+// a paragraph that is only ![alt](img/name.svg "caption") inlines docs/img/name.svg (drawn by tools/figures.js).
 // A "**At a glance**" paragraph followed by a list becomes a summary box. Release headings get short ids:
 // "physics version N" -> vN, otherwise the date (dec-26-2026); ### headings get <release id>-<first word>.
 const fs = require('fs');
@@ -95,6 +96,12 @@ function convert(md) {
     }
     const p = []; while (i < lines.length && !isBlockStart(lines[i])) p.push(lines[i++].trim());
     const text = p.join(' ');
+    // ![alt](img/file.svg "caption") on its own: the SVG is inlined (pages stay self-contained), with the caption below
+    const fig = /^!\[([^\]]*)\]\(([^)\s]+\.svg)(?: "([^"]*)")?\)$/.exec(text);
+    if (fig) {
+      const svg = fs.readFileSync(path.join(root, 'docs', fig[2]), 'utf8').replace(/<\?xml[^>]*>\s*/, '').trim();
+      body += `<figure class="fig">${svg}${fig[3] ? `<figcaption>${inline(fig[3])}</figcaption>` : ''}</figure>\n`; continue;
+    }
     if (/^\*\*At a glance\*\*$/.test(text) && i < lines.length) {
       while (lines[i].trim() === '') i++;
       body += `<div class="summary">\n<b>At a glance</b>\n${list()}\n</div>\n`; continue;
@@ -113,6 +120,7 @@ function internal(md) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(d.title)}: Racing Line Lab</title>
 <link rel="stylesheet" href="physics/style.css">
+<style>.fig{margin:24px 0;--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--track:var(--mute)}.fig svg{display:block;width:100%;height:auto}.fig figcaption{color:var(--mute);font-size:14px;margin-top:6px;max-width:70ch}</style>
 </head>
 <body>
 <!-- Generated from docs/changelog.md by tools/changelog.js. Edit the Markdown, then run: node tools/changelog.js -->
@@ -160,6 +168,7 @@ li{margin:4px 0}
 p{margin:6px 0}
 code{font:14px ui-monospace,monospace;background:#0e1118;padding:1px 4px;border-radius:4px}
 footer{color:var(--mute);font-size:13px;margin-top:26px}
+.fig{margin:12px 0 6px}.fig svg{display:block;width:100%;max-width:480px;height:auto;border-radius:12px;margin:0 auto}.fig figcaption{color:var(--mute);font-size:14px;margin-top:6px}
 </style>
 </head>
 <body>

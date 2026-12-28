@@ -27,6 +27,8 @@ The inward nudge didn't come out of the car's speed either (drift does, since PR
 
 A second flaw showed in the diagnostics dashboard: drift was clamped at 14 m from the line and set to zero there. On a hairpin where the line hugs the inside, 14 m is the outer kerb, so a car arriving at 45 km/h sideways stopped dead (its path turned with a 0.7 m radius), as if it hit an invisible wall.
 
+![](img/v7-return.svg "After a slide that stays on the track. Physics 6 (orange) let the drift fade and nudged the car back at no cost; physics 7 (blue) keeps the sideways speed, so the car runs wider and steers back with the grip it has spare.")
+
 ### How it was chosen: physics lab 2
 
 A second local-only branch, `claude/physics-lab-2` (worktree `.worktrees/physics-lab2`, never pushed), built on physics 6 with each candidate behind a switch in a `PO` options object (all off = physics 6, bit for bit; a guard test checked it). It added a per-step trace and an internal diagnostics dashboard (`lab/diag.src.html`: map with replay, grip wheel, traces of speed, offset, sideways speed and grip use, per-turn tables), kept as a private artifact.
@@ -60,6 +62,8 @@ What sliding is worth on Daily #5 (fastest sliding lap minus its nearest slide-f
 | Hatch low | – | −0.01 s |
 
 Rejected on design grounds: making the hatch or GT3 a car that rewards drifting. On tarmac, visible sliding is slower in every class; what differs is how forgiving the car is, which the band and sliding grip model.
+
+![](img/v7-grip.svg "Each car's peak band and sliding grip. Within the band the tyres only scrub; past it grip falls over the next 15% to the car's sliding level.")
 
 ### What changed in `src/core.js`
 
@@ -103,6 +107,8 @@ The core matched the lab's chosen stack bit for bit (72 cases: 4 tracks × 3 car
 ### Spins, the car's drawn heading and the rejoin colour (from the test build)
 
 Colton tested a build with a GT3 spin at T1 of Daily #5 and spotted three things:
+
+![](img/v7-spin-path.svg "The same spin on both physics versions (the car is drawn from the replay frames). Physics 6 stopped at the 14 m limit and floated back; physics 7 carries straight on and steers back. (The first physics 7 build, not shown, stopped about 11 m out and slid round the bend.)")
 
 - **The spinning car followed the bend.** It drifted out to about 11 m, then the run-off damping stopped its outward motion while its forward motion carried on, so it slid round the corner parallel to the line. Now the run-off damping doesn't apply during a spin, and the spin's scrub slows the whole motion, sideways part included, so the car carries straight on. In the test spin it ends about 30 m out (the run-off limit) instead of 11 m, and the spin costs 5.8 s instead of 3.1 s.
 - **The car looked like it crabbed sideways back to the line.** The drawn heading was the line's direction minus a slide yaw based on `|vd|`, signed by the bend, not by which way the car was moving. Coming back it pointed up to 43° away from where it was going. It now points along its actual travel (sideways movement included); a sliding car points into the bend by its slip angle; a spinning car turns round. At the end of a spin the heading snapped from about 145° to straight; the spin now does two turns that slow to a stop, ending pointing forward. Drawing only: `c.h` feeds nothing else.

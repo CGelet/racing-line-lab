@@ -10,6 +10,8 @@ What's changed in Racing Line Lab, newest first. The latest changes also show in
 - Potential now accounts for each car's grip at the limit.
 - A spinning car slides straight on instead of following the bend, and the car points where it's going as it rejoins.
 - On the plan, light blue shows where the car is rejoining after a spin or a trip onto the grass.
+
+![](img/updates-spin.svg "A spin from above: the slide in red, the spin in pink, straight on onto the grass, then light blue back to your line.")
 - Leaderboards for the permanent tracks and personal bests start fresh for the new physics. Daily #5 keeps its final board.
 - A page with the full history of updates.
 
