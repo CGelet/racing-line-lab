@@ -8,7 +8,7 @@ Releases are dated by when they reached `main` (Eastern time). PR numbers are on
 
 **At a glance**
 
-- **Shipped:** PR #41 (`claude/physics-7`), merged on Dec 28 after Colton's review, once Daily #6 had opened. Daily #5 closed on physics 6 and keeps its final board.
+- **Shipped:** PR #41 (`claude/physics-7`), released at midnight Eastern on Dec 28 after Colton's review, as Daily #6 opened. Daily #5 closed on physics 6 and keeps its final board.
 - **Core hash:** `75a3d869c7b1` (was `a6e6bd400f4a`). `PHYS` 6 → 7.
 - **Restore point:** branch `claude/restore-physics-6` at `d9ee7ed`; old board runs in table `runs_physics6`. See [rollback](#v7-rollback).
 - **Effect:** in a search for the fastest lap on Daily #5, removing the slides from the fastest sliding lap now costs 0.01–0.2 s on every car and setting (it cost 0.9–1.6 s on physics 6, and in four of six setups the slides couldn't be removed at all). Clean Pro laps are 0.1–0.6 s slower, braked laps about 0.3 s. A spin now carries the car straight on and costs about 2.5 s more than before, so laps that spin (most no-marker laps) are much slower.
@@ -160,7 +160,7 @@ Versus physics 6, Pro laps rebuilt for each physics, Daily #5:
 
 ### Release
 
-Planned for midnight Eastern, but the spin and drawing fixes went in late in the evening, so the PR waited for Colton's review instead of carrying the `release-at-midnight` label. The migration only touches day 6 onward, so merging after midnight is safe. The push to `main` triggers Cloudflare Pages and `supabase.yml` (migration, functions, ghosts and medals). For future midnight releases, GitHub's scheduled runs have started hours late (on Dec 24–25 the run hadn't begun by 00:37).
+Released at midnight Eastern. After Colton reviewed the PR (including the late spin, drawing and colour fixes) it got the `release-at-midnight` label, so `nightly.yml` merges it at 00:00 if its scheduled run starts in time; the dev session also checked just after 00:00 and merged it if the workflow hadn't. The migration only touches day 6 onward, so either way Daily #5 is safe. The push to `main` triggers Cloudflare Pages and `supabase.yml` (migration, functions, ghosts and medals). For future midnight releases, GitHub's scheduled runs have started hours late (on Dec 24–25 the run hadn't begun by 00:37).
 
 ### Tests
 

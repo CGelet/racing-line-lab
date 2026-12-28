@@ -1,7 +1,7 @@
 -- Physics version 7 (Dec 28 2026): after running wide the car steers back to its line using spare grip (no free
 -- float back), big slides carry onto the run-off, sliding friction holds the drift in, and each car has its own peak
 -- band and sliding grip. Times on physics 6 aren't comparable, so the permanent-track boards and today's daily board
--- start fresh. Released after Daily #6 opened, so Daily #5 closed on the physics it was run on and keeps its final board.
+-- start fresh. Released at midnight as Daily #6 opened, so Daily #5 closed on the physics it was run on and keeps its final board.
 -- Nothing is lost: the moved runs are kept in runs_physics6, which only the service role can read, so they can be
 -- put back if this change is rolled back:
 --   delete from runs where day is null or day >= 6;   -- the physics 7 runs
