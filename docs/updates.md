@@ -9,7 +9,7 @@ When the physics changes enough that old times can't be compared, the version go
 | Version | What changed |
 |---|---|
 | 7 | Getting back to your line after running wide takes grip. Big slides can reach the grass. Each car has its own feel at the limit. Spins slide straight on. |
-| 6 | Slides grip less and can't out-brake the brakes, so braking in time is faster. Stronger brakes on the high-downforce cars. |
+| 6 | Slides grip less and can't out-brake the brakes, so braking in time is faster. A sliding car runs wide past the corner. Stronger brakes on the high-downforce cars. |
 | 5 | Going over the grip limit started to cost speed. |
 | 4 | More accurate corner shapes and speeds. |
 | 3 | The first release. |
