@@ -4,6 +4,23 @@ Every release of Racing Line Lab, newest first, with the technical detail and ho
 
 Releases are dated by when they reached `main` (Eastern time). PR numbers are on `CGelet/racing-line-lab`; #10 and #11 were never merged.
 
+## Physics versions
+
+`PHYS` in `src/app.html` goes up when lap times stop being comparable; each bump drops local best times and, from physics 6, resets the boards. Times are when the PR merged to `main` (Eastern); the site (and, from Dec 23, the Supabase functions) picked it up a minute or two later. The core hash is the first 12 hex digits of the SHA-256 of `src/core.js` at that merge; the server has refused runs from a different core since the leaderboard opened on Dec 23. Daily #N opens at midnight Eastern on Dec 22+N.
+
+| Version | Released (ET) | PR, merge | Core hash | Daily when it landed | What was new |
+|---|---|---|---|---|---|
+| 1–2 | before Dec 21 | none | none | none | Before the repo existed. The import carried a save migration from version 2, nothing else is recorded. |
+| 3 | Dec 21, 11:45 pm | #1, `e8cf21d` | `f8d4cffb01dd` | none (no dailies yet) | The imported friction-circle model: Catmull-Rom line, curvature from 3-point circles averaged over 7 m, over-limit cars kept their speed. |
+| 4 | Dec 22, 7:47 pm | #2, `c097f33` | `d71b2e68a873` | none | Exact curvature: C2 spline, curvature from derivatives, drift capped at 0.35·v. Laps 1–2.4 s slower (apexes were too fast). |
+| 5 | Dec 25, 12:38 am | #27, `aea7a86` | `e2190af00ede` | 38 minutes into Daily #3 | **First slide cost:** over-limit cornering scrubbed speed (`8·ex`, uncapped). It overshot: the further over the limit, the harder it slowed (up to 16 g), so a slide became a magic brake. The car stayed on its line: on Daily #6 even 6–9 s of sliding never took it more than 1.4 m wide. |
+| 6 | Dec 27, 1:06 am | #39, `3c843a0` (docs: #40, `d9ee7ed`, 1:21 am) | `a6e6bd400f4a` | 66 minutes into Daily #5 (its board was reset) | **First real slide penalty, and the first running wide:** slide decel capped at half the sliding grip, sliding grip falls to 80%, regrip hysteresis, drift cap 0.35·v → 0.7·v and slower drift decay (a slide now carries the car wide, up to the 14 m limit and onto the grass), spins keep travelling, grip-limited brakes (Formula 60, GT3 26 m/s²). Running wide still paid: the drift faded and the car was nudged back to the line for free. |
+| 7 | Dec 28, 12:01 am | #41, `255e0dc` | `75a3d869c7b1` | with Daily #6 | **The return costs grip:** steering back to the line uses spare grip (no free nudge), run-off up to 30 m with grass damping, per-car slide character (`slip`/`smu`), potential with per-car slide bands, spins slide straight on, heading follows travel, light-blue rejoin colour. |
+
+Core changes without a version bump: bit-identical maths in every browser (PR #8, Dec 23, 8:32 pm, `d2c40f1bfaa2`; no lap changed), shared plan scoring (PR #14, 9:01 pm, `b03c13901435`; the game drives the rounded plan its code gives back), secret daily seeds (PR #15, 9:04 pm, `64f0abc57c25`) and track limits (PR #25, Dec 24, 12:31 am, `d1e1a671176a`; a lap planned across the grass doesn't count). Each changed the core hash, so the Supabase functions were redeployed and old pages had to reload before posting.
+
+**Which version punished sliding?** Physics 5 was the first to make a slide cost speed, but its cost grew with the overload, so it rewarded overcooking corners. Physics 6 is the one that made sliding slower than braking. Physics 7 took away the free trip back to the line, which was what still made running wide pay for the GT3 and the hatch. On the Daily #6 fastest-lap search, a sliding lap beat the best slide-free one by 1.6 s (GT3) and 1.85 s (hatch) on physics 6 and by nothing on physics 7. The Formula car's 0.4 s from a brief overload in a kink was the same on both.
+
 ## Dec 28 2026: physics version 7, steering back to the line
 
 **At a glance**
@@ -160,7 +177,7 @@ Versus physics 6, Pro laps rebuilt for each physics, Daily #5:
 
 ### Release
 
-Released at midnight Eastern. After Colton reviewed the PR (including the late spin, drawing and colour fixes) it got the `release-at-midnight` label, so `nightly.yml` merges it at 00:00 if its scheduled run starts in time; the dev session also checked just after 00:00 and merged it if the workflow hadn't. The migration only touches day 6 onward, so either way Daily #5 is safe. The push to `main` triggers Cloudflare Pages and `supabase.yml` (migration, functions, ghosts and medals). For future midnight releases, GitHub's scheduled runs have started hours late (on Dec 24–25 the run hadn't begun by 00:37).
+Released at midnight Eastern. After Colton reviewed the PR (including the late spin, drawing and colour fixes) it got the `release-at-midnight` label. The scheduled `nightly.yml` run hadn't started by midnight, so the dev session checked that all 10 checks had passed and merged it at 00:01:25 ET. The migration only touches day 6 onward, so Daily #5 was safe either way. The nightly's first run that night started at 07:03 ET; it was the summer-time trigger, which skips in winter, so it did nothing. The push to `main` triggers Cloudflare Pages and `supabase.yml` (migration, functions, ghosts and medals). For future midnight releases, GitHub's scheduled runs have started hours late (on Dec 24–25 the run hadn't begun by 00:37).
 
 ### Tests
 
