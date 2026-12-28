@@ -85,7 +85,7 @@ test('lap time converges with a smaller time step and is deterministic', () => {
 test('friction circle respected on a clean lap', () => {
   const ln = C.buildLine(C.defaultCtrl()), r = C.simulate(ln, autoPlan(ln, 10), false);
   let mx = 0; for (let i = 0; i < ln.n; i++) mx = Math.max(mx, r.usage[i]);
-  assert.equal(r.slides, 0); assert.ok(mx <= 1 + C.SLIP_OK + 1e-6, `peak use ${mx}`);
+  assert.equal(r.slides, 0); assert.ok(mx <= 1 + C.CAR.slip + 1e-6, `peak use ${mx}`);
 });
 
 test('car position is continuous (no snapping to 1 m samples)', () => {
@@ -157,4 +157,67 @@ test('a slide never slows the car harder than its tyres could', () => {
 test('high-downforce brakes are limited by tyre grip at speed, as on a real downforce car', () => {
   C.setCar('formula'); C.setAero('high');
   assert.ok(C.CAR.brakeMax >= C.gripOf(0, 200 / 3.6), 'the brakes can use all the grip at 200 km/h');
+});
+
+test('each car has its own feel at the limit: the Formula car peaks sharply, the GT3 and hatch are more forgiving', () => {
+  const { formula: f, gt: g, hatch: h } = C.CARS;
+  assert.ok(f.slip < g.slip && g.slip < h.slip, 'peak band widens from Formula to GT3 to hatch');
+  assert.ok(f.smu < g.smu && g.smu <= h.smu, 'a sliding Formula car loses the most grip');
+  assert.ok(h.slip <= 0.08 && g.smu <= 0.9 && h.smu <= 0.9, 'no car is a drift car: sliding never becomes the fast way round');
+});
+
+test('Potential: no clean plan beats it, for every car (it allows for each car\'s peak band)', () => {
+  for (const t of ['ardena', 'coast', 'kestrel']) for (const car of ['gt', 'formula', 'hatch']) {
+    C.setTrack(t); C.setCar(car); C.setAero('medium');
+    const ln = C.buildLine(C.TRACKS[t].pro), pot = C.potential(ln).time;
+    assert.ok(pot <= C.ideal(ln).time + 1e-9, `${t} ${car}: Potential is at least as fast as the 100% ideal`);
+    let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 12; k++) {
+      const mk = autoPlan(ln, 0).map(m => m.type === 'brake' ? { ...m, s: m.s - rnd() * 15, val: m.val * (0.95 + rnd() * 0.1) } : { ...m, s: m.s + rnd() * 8 });
+      const r = C.simulate(ln, mk, false);
+      if (r.slideT < 0.05 && r.spins === 0) assert.ok(r.time > pot - 0.05, `${t} ${car}: clean lap ${r.time.toFixed(2)} s vs Potential ${pot.toFixed(2)} s`);
+    }
+  }
+});
+
+test('a big slide runs onto the run-off and the car steers back to its line (no invisible wall, no free float)', () => {
+  // Formula braking points in a hot hatch: far too fast into every corner
+  for (const t of ['ardena', 'kestrel']) {
+    C.setTrack(t); C.setCar('formula'); C.setAero('high');
+    const ln = C.buildLine(C.TRACKS[t].pro), mk = autoPlan(ln, 0);
+    C.setCar('hatch'); C.setAero('low');
+    const r = C.simulate(ln, mk, true), F = r.frames;
+    assert.ok(!r.dnf && r.slides > 0 && r.grassT > 0, `${t}: the slides reach the run-off`);
+    let far = 0, on = 0, n = 0;
+    for (let i = 0; i < F.length; i += 6) { const d = C.nearestOnLine(ln, F[i], F[i + 1]).d; far = Math.max(far, d); n++; if (d < 2) on++; }
+    assert.ok(far <= 31, `${t}: never further than the run-off allows (${far.toFixed(1)} m)`);
+    assert.ok(on / n > 0.25, `${t}: between slides it gets back to its line (${(100 * on / n).toFixed(0)}% of the lap within 2 m)`);
+  }
+});
+
+test('a spin carries straight on, the car points where it travels, and the plan marks the rejoin', () => {
+  C.setTrack(C.dailyTrack(5)); C.setCar('gt'); C.setAero('medium');
+  const ln = C.buildLine(C.defaultCtrl()), mk = autoPlan(ln), b = mk.findIndex(m => m.type === 'brake');
+  const r = C.simulate(ln, mk.map((m, i) => i === b ? { ...m, s: m.s + 25, val: m.val * 1.1 } : m), true), F = r.frames, nf = 6;
+  assert.equal(r.spins, 1, 'braking 25 m late into turn 1 spins the car');
+  const wrap = a => { a = ((a * 180 / Math.PI) % 360 + 540) % 360 - 180; return Math.abs(a); };
+  let far = 0, worst = 0, spinEnd = 0, prevSt = 0;
+  for (let k = 1; k < F.length / nf; k++) {
+    const x = F[k * nf], y = F[k * nf + 1], st = F[k * nf + 4];
+    const dl = C.nearestOnLine(ln, x, y).d; far = Math.max(far, dl);
+    const tr = Math.atan2(y - F[(k - 1) * nf + 1], x - F[(k - 1) * nf]), dh = wrap(F[k * nf + 2] - tr);
+    // (frames are every other step, so the frame that reaches the 30 m edge of the run-off mixes moving and stopped)
+    if (st < 3 && dl < 29 && Math.hypot(x - F[(k - 1) * nf], y - F[(k - 1) * nf + 1]) > 0.05) worst = Math.max(worst, dh);
+    if (prevSt === 4 && st !== 4) spinEnd = wrap(F[k * nf + 2] - F[(k - 1) * nf + 2]);
+    prevSt = st;
+  }
+  assert.ok(far > 20, `a spinning car slides straight on rather than round the bend (${far.toFixed(1)} m out)`);
+  assert.ok(worst < 3, `off the slide the car points the way it travels (worst ${worst.toFixed(1)}°)`);
+  assert.ok(spinEnd < 10, `the spin ends without snapping round (${spinEnd.toFixed(1)}°)`);
+  assert.ok(r.rejoin.some(x => x), 'the plan marks the stretch back to the line as rejoining');
+  for (const t of ['ardena', 'kestrel']) for (const car of ['formula', 'gt', 'hatch']) {
+    C.setTrack(t); C.setCar(car); C.setAero('medium');
+    const l = C.buildLine(C.defaultCtrl()), q = C.simulate(l, autoPlan(l).map(m => m.type === 'brake' ? { ...m, val: m.val * 1.05 } : m), false);
+    if (q.grassT === 0) assert.ok(!q.rejoin.some(x => x), `${t} ${car}: a slide that stays on the track is not rejoining`);
+  }
 });

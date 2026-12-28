@@ -19,15 +19,17 @@ Why not Catmull-Rom (used up to PHYS 3): it's only C1, so curvature jumps at eve
 **Longitudinal.** Drive is power-limited: `min(aMax, pm / v)`. Drag is `drag v² + roll`. Brakes up to `brakeMax`, limited by the grip left after cornering: `sqrt(grip² - (v² k)²)`. Part throttle `t` gives `t × drive − (1 − t) × engBrake × min(1, v/25)` (engine braking grows with revs).
 
 **Over the limit** (ratio = demand / grip):
-- up to 1.03: tyres scrub a little, no slide;
-- above: a slide. A sliding tyre grips less (fading from peak to 80% of peak by 18% over), and whatever cornering force it can't give pushes the car outward, so it runs wide past its turn point. It only regrips once the bend asks for less than the sliding grip. The slide slows the car out of that reduced grip (never more than the tyres give), brake and throttle markers still act (braking slows harder but turns less; throttle pushes wider), and sideways drift comes out of the car's speed;
-- above 1.7 (not on grass): spin for 2.2 s; the car keeps going the way it was travelling, usually off the outside of the corner.
+- up to the car's peak band (Formula 1.03, GT3 1.05, hot hatch 1.07): tyres scrub a little, no slide. Slicks with downforce peak sharply, road tyres gently;
+- above: a slide. A sliding tyre grips less (fading over the next 15% from peak to the car's sliding grip: Formula 80%, GT3 and hatch 85%), and whatever cornering force it can't give pushes the car outward, so it runs wide past its turn point. It only regrips once the bend asks for less than the sliding grip. The slide slows the car out of that reduced grip (never more than the tyres give), brake and throttle markers still act (braking slows harder but turns less; throttle pushes wider), and sideways drift comes out of the car's speed. The sliding tyres' friction also pushes against an outward drift, holding the car in;
+- above 1.7 (not on grass): spin for 2.2 s; the car keeps going the way it was travelling, usually off the outside of the corner. It slides straight on (the grass slows the whole motion, not just the outward part) until it stops spinning, then steers back; the plan shows that stretch as rejoining (light blue).
+
+**Back to the line.** After running wide the car's sideways speed is real momentum. The tyres stop the outward drift and steer it back, arriving on the line with no overshoot, using only the grip that cornering and the engine leave unused (at least 0.1 g, 0.3 g on grass). Nothing floats it back for free, so a wide arc costs grip and time. A slide can carry up to 30 m from the line; grass and gravel soak up the outward drift, so the car slows its sideways run instead of meeting a wall.
 
 **Brakes** on the downforce cars are strong enough that braking at speed is limited by tyre grip, as in real high-downforce cars (Formula up to about 6 g with high downforce).
 
 **Offset paths.** A car at offset `d` from its line follows curvature `k / (1 − k d)` and covers `(1 − k d)` metres of path per metre of line. This is what makes running wide self-correcting and the inside line tighter but shorter. On the inside of a bend `k d` is held at or below 0.65, so a car never crosses the bend's centre (the offset path would fold and the car would jump).
 
-**Ideal lap.** A forward pass (accelerate as hard as grip allows) and a backward pass (brake as late as grip allows), capped by the corner limit at each metre. No plan that stays within the grip limits beats it (a test checks this).
+**Ideal lap.** A forward pass (accelerate as hard as grip allows) and a backward pass (brake as late as grip allows), capped by the corner limit at each metre. The game's Potential also tries cornering into the car's peak band (paying the scrub) and keeps the fastest; no clean plan beats Potential (a test checks this).
 
 **Cars** (`CARS` in core.js): GT3, Formula and Hot hatch differ in mu, power, drag, brakes and downforce. Downforce settings multiply df and drag: Low (×0.5, ×0.82), Medium (×1, ×1), High (×1.7, ×1.25).
 

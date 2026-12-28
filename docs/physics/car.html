@@ -96,7 +96,7 @@ throttle : st = 0; thr    = val / 100</code></pre>
 <li><b>What am I really turning?</b> <code>denom = max(0.35, 1 − k·d)</code>, <code>keff = k / denom</code> (line 415). Offset to the inside of a bend tightens the radius, to the outside opens it.</li>
 <li><b>Am I on grass?</b> <code>trackDist</code> from the car's actual point to the centreline; off when it exceeds <code>W/2 + KERB</code> (line 418).</li>
 <li><b>How much grip?</b> <code>g = gripOf(off, v) · mods.grip</code>, lateral demand <code>lat = v²·keff</code>, overload <code>ov = |lat| / g</code> (line 420). The grip model is on <a href="limits.html">Grip and speed</a>.</li>
-<li><b>Branch:</b> spinning if <code>spin &gt; 0</code>; else sliding if <code>ov &gt; 1 + SLIP_OK</code>; else normal driving. Each branch sets <code>aLong</code> (tyre force along the path) and <code>use</code>.</li>
+<li><b>Branch:</b> spinning if <code>spin &gt; 0</code>; else sliding if <code>ov &gt; 1 + CAR.slip</code> (the car's peak band: Formula 3%, GT3 5%, hatch 7%); else normal driving. Each branch sets <code>aLong</code> (tyre force along the path) and <code>use</code>.</li>
 <li><b>Move sideways</b> by <code>vd·DT</code>, clamp <code>d</code> to ±14 m and stop short of a tight bend's centre (lines 458–459).</li>
 <li><b>Integrate</b> speed with drag and grass decel, then advance <code>s</code> (lines 460–467).</li>
 </ol>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70" width="240" height="140" role="img" aria-label="Your plan's line in colour: green, then red for a slide, pink for a spin, and light blue while rejoining" font-family="Inter, system-ui, sans-serif">
+<defs><linearGradient id="ugc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f5530"/><stop offset="1" stop-color="#173f24"/></linearGradient></defs><rect width="120" height="70" rx="10" fill="url(#ugc)"/>
+<path d="M4 44 Q30 44 44 30 T84 18 T116 30" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/>
+<g fill="none" stroke-width="3" stroke-linecap="round">
+<path d="M4 44 Q16 44 26 40" stroke="#2fd07a"/>
+<path d="M26 40 Q34 37 40 33" stroke="#ff4040"/>
+<path d="M40 33 Q48 24 60 20" stroke="#ff4fd8"/>
+<path d="M60 20 Q72 16 88 19" stroke="#38c9e8"><animate attributeName="stroke-width" dur="2s" repeatCount="indefinite" values="3;4.6;3"/></path>
+<path d="M88 19 Q104 22 116 30" stroke="#2fd07a"/>
+</g>
+<g font-size="8" font-weight="700" fill="#eef1f4">
+<g transform="translate(14 58)"><circle r="3" fill="#ff4040"/><text x="5" y="3">Slide</text></g>
+<g transform="translate(46 58)"><circle r="3" fill="#ff4fd8"/><text x="5" y="3">Spin</text></g>
+<g transform="translate(74 58)"><circle r="3" fill="#38c9e8"/><text x="5" y="3">Rejoining</text></g>
+</g>
+</svg>

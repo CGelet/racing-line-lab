@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70" width="240" height="140" role="img" aria-label="A car spins at a corner and slides straight on onto the grass, then rejoins the track">
+<defs><linearGradient id="ugb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f5530"/><stop offset="1" stop-color="#173f24"/></linearGradient></defs><rect width="120" height="70" rx="10" fill="url(#ugb)"/>
+<path d="M6 60 H50 Q96 60 96 14 V-4" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/>
+<path d="M6 60 H50 Q96 60 96 14 V-4" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1" stroke-dasharray="3 3"/>
+<g fill="none" stroke-width="2.4" stroke-linecap="round">
+<path d="M6 60 H44" stroke="#2fd07a"/>
+<path d="M44 60 H54" stroke="#ff4040"/>
+<path d="M54 60 L96 64" stroke="#ff4fd8"/>
+<path d="M96 64 Q112 58 107 36 Q104 22 97 14" stroke="#38c9e8"/>
+<path d="M97 14 V-4" stroke="#2fd07a"/>
+</g>
+<g><animateMotion dur="4s" repeatCount="indefinite" rotate="auto" keyPoints="0;.32;.58;1;1" keyTimes="0;.22;.5;.85;1" calcMode="linear" path="M6 60 H44 H54 L96 64 Q112 58 107 36 Q104 22 97 14 V-4"/>
+<g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateTransform attributeName="transform" type="rotate" dur="4s" repeatCount="indefinite" values="0;0;720;720" keyTimes="0;.22;.5;1" calcMode="spline" keySplines="0 0 1 1;.2 .6 .4 1;0 0 1 1"/></g></g>
+</svg>

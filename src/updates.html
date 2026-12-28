@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Updates: Racing Line Lab</title>
+<meta name="description" content="What's changed in Racing Line Lab, release by release.">
+<meta name="theme-color" content="#0b0d12">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23ffd400'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter-latin.woff2) format('woff2');font-weight:400 600;font-display:swap}
+@font-face{font-family:'Titillium Web';src:url(fonts/titillium-700-latin.woff2) format('woff2');font-weight:700;font-display:swap}
+:root{color-scheme:dark;--bg:#0b0d12;--card:#141821;--line:#262c38;--txt:#e8ebf1;--mute:#9aa3b2;--acc:#ffd400}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#1a2030 0,transparent 60%),var(--bg);color:var(--txt);font:16px/1.6 Inter,system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 18px 60px}
+a{color:var(--acc)}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.top a{color:var(--mute);text-decoration:none;font-size:14px}
+.top a:hover{color:var(--txt)}
+h1{font:700 34px/1.15 'Titillium Web',Inter,sans-serif;margin:0 0 6px}
+.lede{color:var(--mute);margin:0 0 26px}
+h2{font:700 20px/1.3 'Titillium Web',Inter,sans-serif;margin:0 0 8px;color:var(--acc)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 14px}
+ul{margin:0;padding-left:20px}
+li{margin:4px 0}
+p{margin:6px 0}
+code{font:14px ui-monospace,monospace;background:#0e1118;padding:1px 4px;border-radius:4px}
+footer{color:var(--mute);font-size:13px;margin-top:26px}
+.fig{margin:12px 0 6px}.fig svg{display:block;width:100%;height:auto;border-radius:10px}.fig figcaption{color:var(--mute);font-size:13px;line-height:1.35;margin-top:8px}.fig figcaption b{display:block;color:var(--txt);font-size:15px;margin-bottom:2px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 6px}.tiles .fig{margin:0;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:10px 10px 12px}
+@media(max-width:600px){.tiles{grid-template-columns:1fr}.tiles .fig{display:grid;grid-template-columns:44% 1fr;gap:12px;align-items:center}.tiles figcaption{margin:0}}
+</style>
+</head>
+<body>
+<!-- Generated from docs/updates.md by tools/changelog.js. Edit the Markdown, then run: node tools/changelog.js -->
+<main>
+<div class="top"><a href="./">← Back to the game</a></div>
+<h1>Updates</h1>
+<p class="lede">What's changed in Racing Line Lab, newest first. The latest changes also show in the game under "What's new".</p>
+<section>
+<h2 id="dec-28-2026">Dec 28, 2026</h2>
+<ul>
+<li>After running wide, the car now steers its way back to your line instead of floating back for free.</li>
+<li>A big slide can carry the car onto the grass, where it slows, instead of stopping at an invisible wall.</li>
+<li>Each car has its own feel at the limit: the hot hatch and GT3 are more forgiving, the Formula car stays sharp.</li>
+<li>Potential now accounts for each car's grip at the limit.</li>
+<li>A spinning car slides straight on instead of following the bend, and the car points where it's going as it rejoins.</li>
+<li>On the plan, light blue shows where the car is rejoining after a spin or a trip onto the grass.</li>
+</ul>
+<div class="tiles">
+<figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70" width="240" height="140" role="img" aria-label="A car runs wide off a corner onto the grass, then steers its way back to the line">
+<defs><linearGradient id="uga" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f5530"/><stop offset="1" stop-color="#173f24"/></linearGradient></defs><rect width="120" height="70" rx="10" fill="url(#uga)"/>
+<path d="M6 60 H50 Q96 60 96 14 V-4" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/>
+<path d="M6 60 H50 Q96 60 96 14 V-4" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1" stroke-dasharray="3 3"/>
+<g fill="none" stroke-width="2.4" stroke-linecap="round">
+<path d="M6 60 H48" stroke="#2fd07a"/>
+<path d="M48 60 Q76 60 92 54" stroke="#ff4040"/>
+<path d="M92 54 Q108 42 104 26 Q102 18 97 14" stroke="#38c9e8"/>
+<path d="M97 14 V-4" stroke="#2fd07a"/>
+</g>
+<g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateMotion dur="4s" repeatCount="indefinite" rotate="auto" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear" path="M6 60 H48 Q76 60 92 54 Q108 42 104 26 Q102 18 97 14 V-4"/></g>
+</svg><figcaption><b>Back to your line</b> Run wide and the car steers its way back. The grass slows it instead of a wall.</figcaption></figure>
+<figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70" width="240" height="140" role="img" aria-label="A car spins at a corner and slides straight on onto the grass, then rejoins the track">
+<defs><linearGradient id="ugb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f5530"/><stop offset="1" stop-color="#173f24"/></linearGradient></defs><rect width="120" height="70" rx="10" fill="url(#ugb)"/>
+<path d="M6 60 H50 Q96 60 96 14 V-4" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/>
+<path d="M6 60 H50 Q96 60 96 14 V-4" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1" stroke-dasharray="3 3"/>
+<g fill="none" stroke-width="2.4" stroke-linecap="round">
+<path d="M6 60 H44" stroke="#2fd07a"/>
+<path d="M44 60 H54" stroke="#ff4040"/>
+<path d="M54 60 L96 64" stroke="#ff4fd8"/>
+<path d="M96 64 Q112 58 107 36 Q104 22 97 14" stroke="#38c9e8"/>
+<path d="M97 14 V-4" stroke="#2fd07a"/>
+</g>
+<g><animateMotion dur="4s" repeatCount="indefinite" rotate="auto" keyPoints="0;.32;.58;1;1" keyTimes="0;.22;.5;.85;1" calcMode="linear" path="M6 60 H44 H54 L96 64 Q112 58 107 36 Q104 22 97 14 V-4"/>
+<g><rect x="-6" y="-3" width="12" height="6" rx="2.2" fill="#ffd400"/><animateTransform attributeName="transform" type="rotate" dur="4s" repeatCount="indefinite" values="0;0;720;720" keyTimes="0;.22;.5;1" calcMode="spline" keySplines="0 0 1 1;.2 .6 .4 1;0 0 1 1"/></g></g>
+</svg><figcaption><b>Spins carry on</b> A spinning car slides straight on, then rejoins.</figcaption></figure>
+<figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70" width="240" height="140" role="img" aria-label="Your plan's line in colour: green, then red for a slide, pink for a spin, and light blue while rejoining" font-family="Inter, system-ui, sans-serif">
+<defs><linearGradient id="ugc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f5530"/><stop offset="1" stop-color="#173f24"/></linearGradient></defs><rect width="120" height="70" rx="10" fill="url(#ugc)"/>
+<path d="M4 44 Q30 44 44 30 T84 18 T116 30" fill="none" stroke="#3a3f47" stroke-width="11" stroke-linecap="round"/>
+<g fill="none" stroke-width="3" stroke-linecap="round">
+<path d="M4 44 Q16 44 26 40" stroke="#2fd07a"/>
+<path d="M26 40 Q34 37 40 33" stroke="#ff4040"/>
+<path d="M40 33 Q48 24 60 20" stroke="#ff4fd8"/>
+<path d="M60 20 Q72 16 88 19" stroke="#38c9e8"><animate attributeName="stroke-width" dur="2s" repeatCount="indefinite" values="3;4.6;3"/></path>
+<path d="M88 19 Q104 22 116 30" stroke="#2fd07a"/>
+</g>
+<g font-size="8" font-weight="700" fill="#eef1f4">
+<g transform="translate(14 58)"><circle r="3" fill="#ff4040"/><text x="5" y="3">Slide</text></g>
+<g transform="translate(46 58)"><circle r="3" fill="#ff4fd8"/><text x="5" y="3">Spin</text></g>
+<g transform="translate(74 58)"><circle r="3" fill="#38c9e8"/><text x="5" y="3">Rejoining</text></g>
+</g>
+</svg><figcaption><b>Light blue: rejoining</b> Your plan shows where the car is finding its way back.</figcaption></figure>
+</div>
+<ul>
+<li>Leaderboards for the permanent tracks and personal bests start fresh for the new physics. Daily #5 keeps its final board.</li>
+<li>A page with the full history of updates.</li>
+</ul>
+</section>
+<section>
+<h2 id="dec-27-2026">Dec 27, 2026</h2>
+<ul>
+<li>More realistic sliding: a sliding car grips less and runs wide past the corner. Braking in time is now always faster.</li>
+<li>Spins carry the car on the way it was going.</li>
+<li>Stronger brakes on the high-downforce cars.</li>
+<li>A tip for new players on each track.</li>
+<li>A "What's new" list in the footer.</li>
+<li>Leaderboards and personal bests start fresh for the new physics.</li>
+</ul>
+</section>
+<section>
+<h2 id="dec-26-2026">Dec 26, 2026</h2>
+<ul>
+<li>Line history: every lap you run is saved in your browser, with names and favourites.</li>
+<li>Full screen tidied up: History and Leaderboard in a menu, and dialogs open over the map.</li>
+<li>Phone layout tidied up, and the Best time in the header is readable again.</li>
+</ul>
+</section>
+<section>
+<h2 id="dec-25-2026">Dec 25, 2026</h2>
+<ul>
+<li>Nicer leaderboard replays, with a follow camera and playback controls.</li>
+<li>Full-screen map on desktop (press F).</li>
+<li>The game opens on today's daily.</li>
+<li>A Physics card in How it works.</li>
+<li>Medal times stay hidden behind the daily until it closes, so the best line can't be copied.</li>
+<li>Link previews when you share the game in a chat.</li>
+<li>Slides cost speed.</li>
+<li>Fonts now load from the site itself, and leaderboard names are checked for offensive words.</li>
+</ul>
+</section>
+<section>
+<h2 id="dec-24-2026">Dec 24, 2026</h2>
+<ul>
+<li>Track limits: a lap whose line leaves the track doesn't count.</li>
+<li>Random tracks: roll a new circuit any time, and share it with a code.</li>
+</ul>
+</section>
+<section>
+<h2 id="dec-23-2026">Dec 23, 2026</h2>
+<ul>
+<li>A new daily track every day at midnight Eastern, the same for everyone.</li>
+<li>Leaderboards for the daily and every track, with replays of the top laps.</li>
+<li>A Pro reference lap on every daily board.</li>
+<li>Three sectors per lap, with a share card.</li>
+<li>Easier editing on phones, and a full-screen map.</li>
+<li>Every device now gets exactly the same lap time for the same plan.</li>
+<li>A feedback form in the footer.</li>
+</ul>
+</section>
+<section>
+<h2 id="dec-22-2026">Dec 22, 2026</h2>
+<ul>
+<li>More accurate corners: the line's curve is now exact, so corner speeds are right.</li>
+<li>New cameras that follow the car, a minimap and a live gap to your best lap.</li>
+</ul>
+</section>
+<section>
+<h2 id="dec-21-2026">Dec 21, 2026</h2>
+<ul>
+<li>Racing Line Lab goes live.</li>
+</ul>
+</section>
+<footer>Racing Line Lab · <a href="./">playracingline.com</a></footer>
+</main>
+</body>
+</html>

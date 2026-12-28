@@ -14,7 +14,8 @@ const EVERYTHING = [/^\.github\/workflows\//, /^tools\/ci-changes\.js$/, /^packa
 
 const GROUPS = {
   // npm test: node --test tests/*.test.js, which loads src/core.js, src/daily-pro.js and tests/helpers.js
-  unit: [/^src\/core\.js$/, /^src\/daily-pro\.js$/, /^src\/fonts\//, /^src\/og\.png$/, /^scripts\/build\.js$/, /^tests\//, /^tools\//],   // tests/build.test.js: fonts, headers
+  unit: [/^src\/core\.js$/, /^src\/daily-pro\.js$/, /^src\/fonts\//, /^src\/og\.png$/, /^scripts\/build\.js$/, /^tests\//, /^tools\//,
+    /^docs\/(changelog|updates)\.(md|html)$/, /^src\/updates\.html$/],   // tests/build.test.js: fonts, headers; tests/changelog.test.js: update logs
   // npm run build + Playwright on the built page
   browser: [/^src\//, /^e2e\//, /^scripts\//, /^playwright\.config\.js$/],
   // the same plan must give bit-identical results in every engine (Linux browsers + macOS Safari)

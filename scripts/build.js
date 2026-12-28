@@ -36,6 +36,8 @@ fs.writeFileSync(path.join(dist, 'index.html'), out);
 fs.cpSync(path.join(root, 'src', 'fonts'), path.join(dist, 'fonts'), { recursive: true });
 // The link-preview image chat apps show for a pasted link (drawn by tools/og-image.js).
 fs.copyFileSync(path.join(root, 'src', 'og.png'), path.join(dist, 'og.png'));
+// The player-facing update log (generated from docs/updates.md by tools/changelog.js), at /updates.html.
+fs.copyFileSync(path.join(root, 'src', 'updates.html'), path.join(dist, 'updates.html'));
 
 // Security headers for Cloudflare Pages (dist/_headers; GitHub Pages ignores the file). The Content-Security-Policy
 // allows exactly this build's two inline scripts (by hash, no 'unsafe-inline'), its own fonts, data: icons and, when
