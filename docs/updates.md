@@ -4,15 +4,15 @@ What's changed in Racing Line Lab, newest first. The latest changes also show in
 
 ## Physics versions
 
-When the physics changes enough that old times can't be compared, the version goes up and best times start fresh. Times are Eastern.
+When the physics changes enough that old times can't be compared, the version goes up and best times start fresh.
 
-| Version | Released | What changed |
-|---|---|---|
-| 7 | Dec 28, 12:01 am | Getting back to your line after running wide takes grip. Big slides can reach the grass. Each car has its own feel at the limit. Spins slide straight on. |
-| 6 | Dec 27, 1:06 am | Slides grip less and can't out-brake the brakes, so braking in time is faster. Stronger brakes on the high-downforce cars. |
-| 5 | Dec 25, 12:38 am | Going over the grip limit started to cost speed. |
-| 4 | Dec 22, 7:47 pm | More accurate corner shapes and speeds. |
-| 3 | Dec 21, 11:45 pm | The first release. |
+| Version | What changed |
+|---|---|
+| 7 | Getting back to your line after running wide takes grip. Big slides can reach the grass. Each car has its own feel at the limit. Spins slide straight on. |
+| 6 | Slides grip less and can't out-brake the brakes, so braking in time is faster. Stronger brakes on the high-downforce cars. |
+| 5 | Going over the grip limit started to cost speed. |
+| 4 | More accurate corner shapes and speeds. |
+| 3 | The first release. |
 
 ## Dec 28, 2026
 
