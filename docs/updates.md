@@ -8,6 +8,9 @@ What's changed in Racing Line Lab, newest first. The latest changes also show in
 - A big slide can carry the car onto the grass, where it slows, instead of stopping at an invisible wall.
 - Each car has its own feel at the limit: the hot hatch and GT3 are more forgiving, the Formula car stays sharp.
 - Potential now accounts for each car's grip at the limit.
+- A spinning car now slides straight on instead of following the bend.
+- The car points where it's going as it heads back to your line, and a spin no longer snaps round at the end.
+- On the plan, grey-blue shows where the car is rejoining after a spin or a trip onto the grass.
 - Leaderboards for the permanent tracks and personal bests start fresh for the new physics. Daily #5 keeps its final board.
 - A page with the full history of updates.
 

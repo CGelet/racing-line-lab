@@ -149,8 +149,9 @@ vd  += aLat · DT                                     // d follows vd</code></pr
 <p>Inside the slide branch, <code>if (ov &gt; SPIN_AT &amp;&amp; !off)</code> sets <code>spin = 2.2</code>, increments <code>spins</code> and records <code>spinAt</code>. While <code>spin &gt; 0</code>:</p>
 <ul>
 <li>no grip is left to follow the bend, so relative to it the car drifts outward at <code>v²·k</code> (<code>vd</code> up to the full speed): it carries on along its direction of travel, usually off the outside of the corner</li>
+<li>the run-off damping doesn't apply while spinning; instead the scrub slows the whole motion (<code>vd *= v_new / v</code>), so the car slides straight on, up to <code>DRIFT_MAX</code>, rather than following the bend at a fixed offset (physics 7)</li>
 <li>it slows at <code>CAR.smu · grip</code>, reported usage 1.5, state 4 (<code>stateOf</code>)</li>
-<li>visual yaw grows at 7 rad/s (<code>spinYaw</code>); speed floor 0.3 m/s; still counted in <code>slideT</code></li>
+<li>drawn yaw: two turns that slow to a stop, <code>spinYaw = 4π·(1 − f²)</code> with <code>f = spin/2.2</code>, so the car ends pointing forward; speed floor 0.3 m/s; still counted in <code>slideT</code></li>
 </ul>
 <p>Spins are turned off on grass because grass grip is only 55%; almost any excursion onto grass would otherwise go past 1.7 and spin.</p>
 
@@ -163,7 +164,7 @@ vd  += aLat · DT                                     // d follows vd</code></pr
 <tr><td>The planned line</td><td><code>buildLine</code>, line 343 → <code>offCount</code></td><td><code>limits = ln.offCount &gt; 0</code> in <code>simulate</code> (line 497). The lap doesn't count ("Off track")</td></tr>
 </tbody>
 </table>
-<p>A slide can carry the car up to <code>DRIFT_MAX</code> = 30 m from its line. Off the track the run-off soaks up the outward drift (<code>vd *= exp(−RUNOFF·DT)</code> while moving outward, <code>RUNOFF</code> = 10/s), so the car slows its sideways run over a few metres and then steers back. Before physics 7 the drift stopped dead at 14 m, which looked like hitting an invisible wall (the car's path turned with a 0.7 m radius).</p>
+<p>A slide can carry the car up to <code>DRIFT_MAX</code> = 30 m from its line. Off the track the run-off soaks up the outward drift of a sliding car (<code>vd *= exp(−RUNOFF·DT)</code> while moving outward, <code>RUNOFF</code> = 10/s; not while spinning), so the car slows its sideways run over a few metres and then steers back. Before physics 7 the drift stopped dead at 14 m, which looked like hitting an invisible wall (the car's path turned with a 0.7 m radius).</p>
 <p>Sliding wide onto the grass during a lap never sets <code>limits</code>: the lost grip and the grass drag already cost time (comment at lines 495–496). At 150 km/h the grass term alone is about 18 m/s², which is roughly 1.8 g.</p>
 
 <h2 id="trace">Trace colours show the state first, then usage</h2>
@@ -173,6 +174,7 @@ vd  += aLat · DT                                     // d follows vd</code></pr
 <tbody>
 <tr><td><span style="color:var(--mag)">■</span> Magenta</td><td>Spin</td><td>state 4</td></tr>
 <tr><td><span style="color:var(--red)">■</span> Red</td><td>Sliding</td><td>state 3</td></tr>
+<tr><td><span style="color:#7f93a8">■</span> Grey-blue</td><td>Rejoining</td><td><code>rejoin[i]</code>: after a spin or leaving the track, until back within 0.3 m of the line (not while sliding or spinning)</td></tr>
 <tr><td><span style="color:var(--org)">■</span> Orange</td><td>At limit</td><td>usage ≥ 0.97 (includes the scrub band)</td></tr>
 <tr><td><span style="color:var(--yel)">■</span> Yellow</td><td>Near limit</td><td>0.75 ≤ usage &lt; 0.97</td></tr>
 <tr><td><span style="color:var(--grn)">■</span> Green</td><td>Grip to spare</td><td>usage &lt; 0.75</td></tr>

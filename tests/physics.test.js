@@ -194,3 +194,30 @@ test('a big slide runs onto the run-off and the car steers back to its line (no 
     assert.ok(on / n > 0.25, `${t}: between slides it gets back to its line (${(100 * on / n).toFixed(0)}% of the lap within 2 m)`);
   }
 });
+
+test('a spin carries straight on, the car points where it travels, and the plan marks the rejoin', () => {
+  C.setTrack(C.dailyTrack(5)); C.setCar('gt'); C.setAero('medium');
+  const ln = C.buildLine(C.defaultCtrl()), mk = autoPlan(ln), b = mk.findIndex(m => m.type === 'brake');
+  const r = C.simulate(ln, mk.map((m, i) => i === b ? { ...m, s: m.s + 25, val: m.val * 1.1 } : m), true), F = r.frames, nf = 6;
+  assert.equal(r.spins, 1, 'braking 25 m late into turn 1 spins the car');
+  const wrap = a => { a = ((a * 180 / Math.PI) % 360 + 540) % 360 - 180; return Math.abs(a); };
+  let far = 0, worst = 0, spinEnd = 0, prevSt = 0;
+  for (let k = 1; k < F.length / nf; k++) {
+    const x = F[k * nf], y = F[k * nf + 1], st = F[k * nf + 4];
+    const dl = C.nearestOnLine(ln, x, y).d; far = Math.max(far, dl);
+    const tr = Math.atan2(y - F[(k - 1) * nf + 1], x - F[(k - 1) * nf]), dh = wrap(F[k * nf + 2] - tr);
+    // (frames are every other step, so the frame that reaches the 30 m edge of the run-off mixes moving and stopped)
+    if (st < 3 && dl < 29 && Math.hypot(x - F[(k - 1) * nf], y - F[(k - 1) * nf + 1]) > 0.05) worst = Math.max(worst, dh);
+    if (prevSt === 4 && st !== 4) spinEnd = wrap(F[k * nf + 2] - F[(k - 1) * nf + 2]);
+    prevSt = st;
+  }
+  assert.ok(far > 20, `a spinning car slides straight on rather than round the bend (${far.toFixed(1)} m out)`);
+  assert.ok(worst < 3, `off the slide the car points the way it travels (worst ${worst.toFixed(1)}°)`);
+  assert.ok(spinEnd < 10, `the spin ends without snapping round (${spinEnd.toFixed(1)}°)`);
+  assert.ok(r.rejoin.some(x => x), 'the plan marks the stretch back to the line as rejoining');
+  for (const t of ['ardena', 'kestrel']) for (const car of ['formula', 'gt', 'hatch']) {
+    C.setTrack(t); C.setCar(car); C.setAero('medium');
+    const l = C.buildLine(C.defaultCtrl()), q = C.simulate(l, autoPlan(l).map(m => m.type === 'brake' ? { ...m, val: m.val * 1.05 } : m), false);
+    if (q.grassT === 0) assert.ok(!q.rejoin.some(x => x), `${t} ${car}: a slide that stays on the track is not rejoining`);
+  }
+});

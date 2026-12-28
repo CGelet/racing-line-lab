@@ -419,7 +419,7 @@ const CORE = (() => {
   // st: 0 throttle, 1 braking, 2 holding, 3 sliding, 4 spun. Offset d from the line changes the path:
   // curvature k/(1 - k d) and distance (1 - k d) per metre of line.
   function newCar(ln, s0, d0) {
-    return { ln, s: s0, v: 0, d: d0 || 0, vd: 0, st: 0, thr: 1, target: 0, spin: 0, spinYaw: 0, sliding: false, hint: -1,
+    return { ln, s: s0, v: 0, d: d0 || 0, vd: 0, st: 0, thr: 1, target: 0, spin: 0, spinYaw: 0, sliding: false, rejoin: false, hint: -1,
       slides: 0, spins: 0, slideT: 0, grassT: 0, slideAt: [], spinAt: [], lastUse: 0, off: 0, px: 0, py: 0, h: 0, k: 0, i: 0,
       dTarget: null, latRate: 2.5, contact: 0 };
   }
@@ -435,7 +435,8 @@ const CORE = (() => {
     if (spun) {
       // Spinning: no grip left to follow the bend, so relative to it the car keeps going the way it was travelling
       // (drifting outward at v²k) while the tyres scrub at sliding grip.
-      c.spin -= DT; c.spinYaw += DT * 7;
+      // drawn only: two turns that slow to a stop, ending pointing the way it started, so the car doesn't snap round
+      c.spin -= DT; { const f = Math.max(0, c.spin) / 2.2; c.spinYaw = 4 * DM.PI * (1 - f * f); }
       aLong = -CAR.smu * g; use = 1.5; c.vd += -Math.sign(keff) * dem * DT; c.vd = Math.max(-v, Math.min(v, c.vd));
       c.sliding = true; c.slideT += DT;
       if (c.spin <= 0) { c.sliding = false; c.spinYaw = 0; }
@@ -452,6 +453,7 @@ const CORE = (() => {
       // further over the limit (slip angle from about 9° to 30°). The plan's brake and throttle still act, sharing that
       // grip: braking slows harder but turns less; throttle pushes the car wider.
       const sinA = Math.max(0.15, Math.min(0.5, 0.15 + (ov - 1)));
+      c.slipA = DM.atan(sinA / Math.sqrt(1 - sinA * sinA));
       let latG = gS * Math.sqrt(1 - sinA * sinA), aS = -gS * sinA;
       if (c.st === 1) { latG = gS * 0.6; aS = -Math.min(CAR.brakeMax, gS * 0.8); if (v <= c.target) c.st = 2; }
       else if (c.st === 0 && c.thr > 0.3) { latG *= 1 - 0.3 * c.thr; aS += Math.min(drive(v) * c.thr, gS * 0.3); }
@@ -504,18 +506,27 @@ const CORE = (() => {
         if (Math.abs(c.d) < 0.02 && Math.abs(c.vd) < 0.05) { c.d = 0; c.vd = 0; }
       }
     }
+    const dBefore = c.d;
     c.d = Math.max(-DRIFT_MAX, Math.min(DRIFT_MAX, c.d + c.vd * DT));
     // grass and gravel soak up an outward drift progressively, so a car that runs off slows its sideways run instead of
     // meeting a wall; the outer limit is a last resort
-    if (off && c.d * c.vd > 0) c.vd *= DM.exp(-RUNOFF * DT);
+    if (off && c.d * c.vd > 0 && !spun) c.vd *= DM.exp(-RUNOFF * DT);
     if (Math.abs(c.d) >= DRIFT_MAX && c.d * c.vd > 0) c.vd = 0;
     { const kd = P.k * c.d; if (kd > 0.65) { c.d = 0.65 / P.k; c.vd = 0; } }   // inside a tight bend: stop short of its centre
+    const vdMove = (c.d - dBefore) / DT;
     const aNet = aLong - dragA(v) * dF - extraA(off, v);
     if (off) c.grassT += DT;
+    // rejoining (shown on the plan, no effect on the car): after a spin or a trip past the kerb, until back on the line
+    if (off || c.spin > 0) c.rejoin = true; else if (c.rejoin && !c.sliding && Math.abs(c.d) < 0.3) c.rejoin = false;
     c.lastUse = use;
-    c.h = DM.atan2(P.ty, P.tx) - Math.sign(keff || 1) * (c.spinYaw + Math.min(0.9, Math.abs(c.vd) * 0.08) * (c.sliding ? 1 : 0.4));
+    // Where the car points (drawn only): the way it is travelling, sideways drift included, so a car heading back to the
+    // line turns toward it. A sliding car's nose points into the bend by its slip angle; a spinning car turns round.
+    c.h = DM.atan2(P.ty, P.tx) + DM.atan2(vdMove, Math.sqrt(Math.max(1e-6, v * v - vdMove * vdMove)))
+      + (spun ? -Math.sign(keff || 1) * c.spinYaw : c.sliding ? Math.sign(keff || 1) * c.slipA : 0);
     const v2 = Math.max(c.spin > 0 ? 0.3 : 1, v + aNet * DT);
     if (mods && mods.hardCap != null) c.v = Math.min(v2, Math.max(0.3, mods.hardCap)); else c.v = v2;
+    // a spinning car slides straight on: the scrub slows its whole motion, sideways part included
+    if (spun && v > 0.3) c.vd *= c.v / v;
     // the car's speed is its whole speed: sideways drift comes out of it, so running wide costs progress along the line
     const vm = (v + c.v) * 0.5, ds = Math.sqrt(Math.max(0, vm * vm - c.vd * c.vd)) * DT / denom;
     c.s += ds;
@@ -528,7 +539,7 @@ const CORE = (() => {
   // markers: [{s, type:'brake'|'throttle', val}] (val km/h or %).
   function simulate(ln, markers, record, opt = {}) {
     const n = ln.n, L = ln.L, mk = markers.slice().sort((a, b) => a.s - b.s);
-    const usage = new Float32Array(n), speed = new Float32Array(n), state = new Uint8Array(n);
+    const usage = new Float32Array(n), speed = new Float32Array(n), state = new Uint8Array(n), rejoin = new Uint8Array(n);
     const frames = record ? [] : null;
     const c = newCar(ln, 0, 0); c.v = opt.startV || 0;
     let t = 0, mi = 0, step = 0;
@@ -539,16 +550,16 @@ const CORE = (() => {
       stepCar(c, null);
       const i = c.i, st = stateOf(c);
       if (c.lastUse > usage[i]) usage[i] = c.lastUse;
-      speed[i] = c.v; state[i] = st;
+      speed[i] = c.v; state[i] = st; rejoin[i] = c.rejoin && st < 3 ? 1 : 0;
       if (record && (step & 1) === 0) frames.push(c.px, c.py, c.h, c.v, st, c.off);
       while (splits.length < splitS.length && c.s >= splitS[splits.length]) splits.push(t + DT * (splitS[splits.length] - s0) / Math.max(1e-9, c.s - s0));
       if (c.s >= L) { t += DT * (L - s0) / (c.s - s0); break; }
       t += DT; step++;
     }
-    for (let i = 1; i < n; i++) if (speed[i] === 0) { speed[i] = speed[i - 1]; state[i] = state[i - 1]; }
+    for (let i = 1; i < n; i++) if (speed[i] === 0) { speed[i] = speed[i - 1]; state[i] = state[i - 1]; rejoin[i] = rejoin[i - 1]; }
     // limits: track limits. The planned line leaves the track somewhere (past the kerbs), so the lap doesn't count.
     // A car that only slides wide onto the grass is fine: the lost grip already costs it time.
-    return { time: t, splits, dnf: c.s < L, limits: ln.offCount > 0, usage, speed, state, frames, slides: c.slides, slideT: c.slideT, grassT: c.grassT, slideAt: c.slideAt, spins: c.spins, spinAt: c.spinAt };
+    return { time: t, splits, dnf: c.s < L, limits: ln.offCount > 0, usage, speed, state, rejoin, frames, slides: c.slides, slideT: c.slideT, grassT: c.grassT, slideAt: c.slideAt, spins: c.spins, spinAt: c.spinAt };
   }
 
   // ---------- race: player plan vs AI drivers ----------

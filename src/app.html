@@ -223,6 +223,9 @@ claude-share{--claude-radius:10px}
         <li>A big slide can carry the car onto the grass, where it slows, instead of stopping at an invisible wall.</li>
         <li>Each car has its own feel at the limit: the hot hatch and GT3 are more forgiving, the Formula car stays sharp.</li>
         <li>Potential now accounts for each car's grip at the limit.</li>
+        <li>A spinning car now slides straight on instead of following the bend.</li>
+        <li>The car points where it's going as it heads back to your line, and a spin no longer snaps round at the end.</li>
+        <li>On the plan, grey-blue shows where the car is rejoining after a spin or a trip onto the grass.</li>
         <li>Leaderboards for the permanent tracks and personal bests start fresh for the new physics. Daily #5 keeps its final board.</li>
         <li>A page with the full history of updates.</li>
       </ul></section>
@@ -684,7 +687,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
       <summary><span class="hic" style="--c:#ff4040">◎</span>Physics</summary>
       <ul>
         <li><b>One grip budget</b>Braking, accelerating and turning all share it. Brake hard into a bend and there is less left for turning.</li>
-        <li><b>At the limit</b>On the speed trace, green has grip to spare, yellow is close and orange is right at the limit: the fastest way through.</li>
+        <li><b>At the limit</b>On the speed trace, green has grip to spare, yellow is close and orange is right at the limit: the fastest way through. Grey-blue is rejoining after a spin or a trip onto the grass.</li>
         <li><b>Slides and spins</b>Ask for more grip than the tyres have and the car slides. A sliding tyre grips less, so the car runs wide past the corner and has to steer its way back to your line. Far over, it spins and keeps going. The hatch and GT3 are more forgiving than the Formula car. Braking in time is the reliable way to be fast.</li>
       </ul>
     </details>
@@ -742,7 +745,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const KEY = 'racing-line-lab-v1';
 const PHYS = 7;
 const cv = $('cv'), ctx = cv.getContext('2d'), tr = $('trace');
-const COL = { grn: '#2fd07a', yel: '#ffd400', org: '#ff9a1f', red: '#ff4040', mag: '#ff4fd8' };
+const COL = { grn: '#2fd07a', yel: '#ffd400', org: '#ff9a1f', red: '#ff4040', mag: '#ff4fd8', rej: '#7f93a8' };
 const STATES = ['Throttle', 'Braking', 'Holding', 'Sliding', 'Spin'];
 const SCOL = ['#2fd07a', '#ff4040', '#ffd400', '#ff4040', '#ff4fd8'];
 const ZMAX = 8, VM = 260;
@@ -1188,8 +1191,8 @@ function drawWorld(c) {
 }
 
 // ---------- line, markers, cars ----------
-function useColor(u, st) {
-  if (st === 4) return COL.mag; if (st === 3) return COL.red;
+function useColor(u, st, rj) {
+  if (st === 4) return COL.mag; if (st === 3) return COL.red; if (rj) return COL.rej;
   return u < 0.75 ? COL.grn : u < 0.97 ? COL.yel : COL.org;
 }
 function buildLinePaths() {
@@ -1197,10 +1200,10 @@ function buildLinePaths() {
   for (let i = 0; i <= n; i++) { const j = i % n; i ? all.lineTo(line.x[j], line.y[j]) : all.moveTo(line.x[j], line.y[j]); }
   let i = 0;
   while (i < n) {
-    const col = useColor(plan.usage[i], plan.state[i]); let j = i;
+    const col = useColor(plan.usage[i], plan.state[i], plan.rejoin[i]); let j = i;
     const p = cols[col] || (cols[col] = new Path2D());
     p.moveTo(line.x[i], line.y[i]);
-    while (j < n && useColor(plan.usage[j], plan.state[j]) === col) { j++; p.lineTo(line.x[j % n], line.y[j % n]); }
+    while (j < n && useColor(plan.usage[j], plan.state[j], plan.rejoin[j]) === col) { j++; p.lineTo(line.x[j % n], line.y[j % n]); }
     i = j;
   }
   for (let a = 0; a < n; a++) if (line.off[a]) {
@@ -1289,7 +1292,7 @@ function drawTags() {
 function drawProbe() {
   const i = posAt(probe.s), x = wx(line.x[i]), y = wy(line.y[i]), v = kmh(plan.speed[i]), lim = limitAt(i) * 3.6;
   ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
-  ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = useColor(plan.usage[i], plan.state[i]); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = useColor(plan.usage[i], plan.state[i], plan.rejoin[i]); ctx.fill();
   pill(x, y - 22, `${v} km/h${lim < 400 ? ' · limit ' + Math.round(lim) : ''}`, 'rgba(10,12,15,.92)', '#fff', 12);
 }
 const MCOL = { corner: '#ff4040', thr: '#3aa0ff', pass: '#a46bff' }, MLET = { corner: 'B', thr: 'T', pass: 'P' };
@@ -1417,7 +1420,7 @@ function plot(canvas, s0, s1, o) {
   if (o.target != null) { c.setLineDash([5, 3]); c.strokeStyle = 'rgba(255,212,0,.85)'; c.lineWidth = 1.2; const y = Y(o.target / 3.6); c.beginPath(); c.moveTo(X(o.zone[0]), y); c.lineTo(X(o.zone[1]), y); c.stroke(); c.setLineDash([]); }
   c.lineWidth = 2.6; c.lineCap = 'round';
   for (let i = i0; i < i1 - st; i += st) {
-    c.strokeStyle = useColor(plan.usage[i], plan.state[i]);
+    c.strokeStyle = useColor(plan.usage[i], plan.state[i], plan.rejoin[i]);
     c.beginPath(); c.moveTo(X(i * line.ds), Y(plan.speed[i])); c.lineTo(X((i + st) * line.ds), Y(plan.speed[i + st])); c.stroke();
   }
   const cur = run && run.kind === 'tt' ? run.s : probe ? probe.s : null;
