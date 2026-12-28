@@ -18,15 +18,13 @@
 <p>Releases are dated by when they reached <code>main</code> (Eastern time). PR numbers are on <code>CGelet/racing-line-lab</code>; #10 and #11 were never merged.</p>
 
 <h2 id="v7">Dec 28 2026: physics version 7, steering back to the line</h2>
-<div class="summary">
-<b>At a glance</b>
+<p><b>At a glance</b></p>
 <ul>
 <li><b>Shipped:</b> PR #41 (<code>claude/physics-7</code>), merged on Dec 28 after Colton's review, once Daily #6 had opened. Daily #5 closed on physics 6 and keeps its final board.</li>
 <li><b>Core hash:</b> <code>75a3d869c7b1</code> (was <code>a6e6bd400f4a</code>). <code>PHYS</code> 6 → 7.</li>
 <li><b>Restore point:</b> branch <code>claude/restore-physics-6</code> at <code>d9ee7ed</code>; old board runs in table <code>runs_physics6</code>. See <a href="#v7-rollback">rollback</a>.</li>
 <li><b>Effect:</b> in a search for the fastest lap on Daily #5, removing the slides from the fastest sliding lap now costs 0.01–0.2 s on every car and setting (it cost 0.9–1.6 s on physics 6, and in four of six setups the slides couldn't be removed at all). Clean Pro laps are 0.1–0.6 s slower, braked laps about 0.3 s. A spin now carries the car straight on and costs about 2.5 s more than before, so laps that spin (most no-marker laps) are much slower.</li>
 </ul>
-</div>
 
 <h3 id="v7-why">Why: the trip back to the line was free</h3>
 <p>Physics 6 stopped slides from braking the car, but running wide still paid. After a slide two things happened at no cost:</p>
@@ -230,15 +228,13 @@ insert into runs overriding system value select * from runs_physics6;</code></pr
 <p>Branch <code>claude/restore-physics-6</code> marks the last physics 6 commit.</p>
 
 <h2 id="v6">Dec 27 2026: physics version 6, realistic slides</h2>
-<div class="summary">
-<b>At a glance</b>
+<p><b>At a glance</b></p>
 <ul>
 <li><b>Shipped:</b> PR #39 (<code>claude/realistic-slides</code>, merge <code>3c843a0</code>), released straight away rather than at midnight. Followed by PR #40 (<code>claude/changelog-html</code>, merge <code>d9ee7ed</code>): this changelog as HTML too, linked from the physics docs.</li>
 <li><b>Core hash:</b> <code>a6e6bd400f4a</code> (was the PR #38 core). <code>PHYS</code> 5 → 6.</li>
 <li><b>Restore point:</b> branch <code>claude/restore-physics-5</code> at <code>57d40ed</code>; old board runs in table <code>runs_physics5</code>. See <a href="#v6-rollback">rollback</a>.</li>
 <li><b>Effect:</b> braking beats a no-marker lap by 4–6 s on average; the hardest braking in the fastest laps found is about 4–6 g (was up to 16 g of slide "braking").</li>
 </ul>
-</div>
 
 <h3 id="v6-why">Why: a slide was a magic brake</h3>
 <p>The Dec 25 slide model (PR #27) added an uncapped excess term to the slide deceleration:</p>
@@ -350,8 +346,7 @@ insert into runs overriding system value select * from runs_physics5;</code></pr
 <p>Branch <code>claude/restore-physics-5</code> marks the last old-physics commit for reference and diffs.</p>
 
 <h2 id="dec-26-2026">Dec 26 2026: line history, fullscreen fixes and a mobile tidy-up</h2>
-<div class="summary">
-<b>At a glance</b>
+<p><b>At a glance</b></p>
 <ul>
 <li><b>Shipped:</b> PR #38 (<code>claude/line-history</code>, merge <code>57d40ed</code>). No core change.</li>
 <li><b>Line history:</b> every lap run is saved in the browser with its time, car and downforce. Lines can be named and starred, loaded back (undoable), sorted and filtered. Up to 50 per track; starred lines and the fastest per car are kept. Entries carry <code>ver: PHYS</code>, and a time from older physics shows as "older physics" and is replaced on the next run.</li>
@@ -359,15 +354,12 @@ insert into runs overriding system value select * from runs_physics5;</code></pr
 <li><b>Header fix:</b> the Best time showed as a solid purple box because the PRO badge shared its class. Renamed; Best is purple text, grey before a first lap.</li>
 <li><b>Tools row:</b> Undo, History and a menu (clear markers, reset line, speed labels). Map buttons stack on the right on phones too.</li>
 </ul>
-</div>
 
 <h2 id="dec-25-2026">Dec 25 2026: replays, link previews, medals kept secret, physics docs, security</h2>
-<div class="summary">
-<b>At a glance</b>
+<p><b>At a glance</b></p>
 <ul>
 <li><b>Shipped:</b> PRs #27–#37. Physics changed once (PR #27, <code>PHYS</code> 4 → 5).</li>
 </ul>
-</div>
 
 <h3 id="dec-25-2026-slides">Slides cost speed (PR #27, <code>5b3f4b5</code>, physics version 5)</h3>
 <p>A car over the grip limit used to keep most of its speed and follow its line, so the fastest searched laps cornered at up to 3.4 × grip. The cornering force the tyres couldn't give (<code>ex = demand − grip</code>) now scrubbed 8 × that in speed:</p>
@@ -411,12 +403,10 @@ insert into runs overriding system value select * from runs_physics5;</code></pr
 <p>Leaderboard replays default to a follow camera that zooms in on the car sprite (brake lights when braking), with a fading trail coloured by what the car is doing and a small whole-track map. A button switches to the whole-track view with the plan's markers. Both draw track edges, a chequered start line, the planned line, a speed and status readout, the lap clock and progress. Pause and 1×/2×/4× speed; only the newest replay animates; a negative first frame no longer breaks the camera.</p>
 
 <h2 id="dec-24-2026">Dec 24 2026: track limits and random tracks</h2>
-<div class="summary">
-<b>At a glance</b>
+<p><b>At a glance</b></p>
 <ul>
 <li><b>Shipped:</b> PR #25 (track limits, a core change) and PR #26 (random track, no core change).</li>
 </ul>
-</div>
 
 <h3 id="dec-24-2026-track">Track limits (PR #25, <code>fc0930c</code>)</h3>
 <p>A search for the physically fastest lap found 3.5 s on Ardena by planning the line across the grass, where the game only lowered grip. The core now flags <code>limits</code> (the planned line goes past the kerbs: <code>buildLine</code> counts <code>offCount</code>) and:</p>
@@ -431,12 +421,10 @@ insert into runs overriding system value select * from runs_physics5;</code></pr
 <p>A Random row in the setup panel with the track's seed and a "New track" button. The track comes from <code>C.dailyTrack</code> with a random 32-bit seed; its pro line (medal targets) is worked out once per seed on the device and cached. The seed goes into challenge codes (<code>rs</code>), so a friend loading the code gets the same circuit. Random tracks have no leaderboard.</p>
 
 <h2 id="dec-23-2026">Dec 23 2026: daily tracks, leaderboards, determinism and the midnight release</h2>
-<div class="summary">
-<b>At a glance</b>
+<p><b>At a glance</b></p>
 <ul>
 <li><b>Shipped:</b> PRs #4–#9 and #12–#24, the biggest day: the daily track, cross-browser determinism, the leaderboard backend and screens, Pro ghosts, and the midnight release workflow.</li>
 </ul>
-</div>
 
 <h3 id="dec-23-2026-daily">Daily track, sectors and the intro (PR #4, <code>b2cf9a6</code>; PR #5, <code>a722154</code>)</h3>
 <ul>
@@ -489,12 +477,10 @@ insert into runs overriding system value select * from runs_physics5;</code></pr
 <p><code>tools/pro-ghost.js</code> turns a daily's pro line into a drivable plan for each car and downforce (corner markers at the braking zones, backed off until clean, then each corner raised while it gets faster). <code>publish-days.js</code> stores them in <code>days.ghosts</code>. The <code>pro_board</code> view shows a Pro row's time while the daily is open and its code only after it closes. Migration <code>20261224010000_pro_ghosts.sql</code>. Re-encoding an already decoded plan rounded the start handle twice (0.00004 s); a new test caught it.</p>
 
 <h2 id="dec-22-2026">Dec 22 2026: exact curvature and a visual refresh</h2>
-<div class="summary">
-<b>At a glance</b>
+<p><b>At a glance</b></p>
 <ul>
 <li><b>Shipped:</b> PR #2 (<code>143ffc0</code>, physics version 4) and PR #3 (<code>2f619c2</code>).</li>
 </ul>
-</div>
 
 <h3 id="dec-22-2026-exact">Exact curvature (PR #2)</h3>
 <p>Audit findings: Catmull-Rom is only C1, so curvature jumped at every handle (a straight into a 30 m corner swung between 20 and 95 m radius). The 3-point circle and 7 m average hid the spikes but flattened real corner peaks (apexes up to about 40 km/h too fast, laps 1–2.4 s optimistic), made lap time depend on sample spacing (0.5–0.9 s between 1 m and 0.25 m), and read a line folding back on itself as a 50 m bend. A handle dropped on its neighbour kinked the line in about 45% of cases. Sliding cars could drift sideways at twice their speed and cross the centre of a tight bend. Races compared cars by centreline offset, so a pass could deadlock for a whole race.</p>
@@ -509,12 +495,10 @@ insert into runs overriding system value select * from runs_physics5;</code></pr
 <p>Follow, Chase and Whole-track cameras for runs (Chase falls back to Follow with reduced motion); rotation-aware transforms and cars drawn between recorded frames so they glide when zoomed; a minimap; a live gap to your best or a friend's ghost; a fading trail; modernised styling (glass HUD, segmented controls, gradient Run button). New e2e test for the camera modes.</p>
 
 <h2 id="dec-21-2026">Dec 21 2026: initial import</h2>
-<div class="summary">
-<b>At a glance</b>
+<p><b>At a glance</b></p>
 <ul>
 <li><b>Shipped:</b> PR #1 (<code>417d3d8</code>): the project as uploaded. Physics core, single-file app, Node and Playwright tests, tools, docs, homelab deploy files (removed Dec 25), and the CI and GitHub Pages workflows. On import: 17/17 unit tests and 10 Playwright tests passed (2 skipped by design on the phone viewport).</li>
 </ul>
-</div>
 
 </main>
 </body>

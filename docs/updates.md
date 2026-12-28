@@ -11,7 +11,9 @@ What's changed in Racing Line Lab, newest first. The latest changes also show in
 - A spinning car slides straight on instead of following the bend, and the car points where it's going as it rejoins.
 - On the plan, light blue shows where the car is rejoining after a spin or a trip onto the grass.
 
-![](img/updates-spin.svg "A spin from above: the slide in red, the spin in pink, straight on onto the grass, then light blue back to your line.")
+![](img/updates-steer-back.svg "**Back to your line** Run wide and the car steers its way back. The grass slows it instead of a wall.")
+![](img/updates-spin.svg "**Spins carry on** A spinning car slides straight on, then rejoins.")
+![](img/updates-plan-colours.svg "**Light blue: rejoining** Your plan shows where the car is finding its way back.")
 - Leaderboards for the permanent tracks and personal bests start fresh for the new physics. Daily #5 keeps its final board.
 - A page with the full history of updates.
 

@@ -1,8 +1,8 @@
-// Draws the diagrams in the update logs from real simulation runs, so they show what the game actually does.
+// Draws the internal changelog's diagrams from real simulation runs, so they show what the game actually does.
+// (The player log's tiles, docs/img/updates-*.svg, are drawn by hand in the style of the game's intro.)
 //   docs/img/v7-spin-path.svg   internal: a GT3 spin at T1 of Daily #5, physics 6 vs 7, seen from above
 //   docs/img/v7-return.svg      internal: distance from the line after a slide, physics 6 vs 7
 //   docs/img/v7-grip.svg        internal: grip left past the limit, per car
-//   docs/img/updates-spin.svg   player log: how a spin and the way back show up (no physics detail)
 // Physics 6 is read from git (commit d9ee7ed, the last physics 6 main). Run: node tools/figures.js
 // The SVGs take their colours from CSS variables with fallbacks, so they follow the page's light or dark theme when
 // inlined by tools/changelog.js and still read on GitHub, where they are shown as images.
@@ -133,36 +133,7 @@ function gripPlot() {
   return svg(W, H, 'Line chart of grip kept past the limit: Formula holds full grip to 3% over and falls to 80%; GT3 to 5% then 85%; hot hatch to 7% then 85%', body);
 }
 
-// player-facing: a spin and the way back, coloured as the plan shows them
-function playerSpin() {
-  const b = spinRun(P7), F = b.r.frames, nf = 6, ln = b.ln, T = b.track;
-  const pts = []; let rej = false;
-  for (let k = 0; k < F.length / nf; k++) {
-    const t = k / 60; if (t < 8.4 || t > 17.5) continue;
-    const x = F[k * nf], y = F[k * nf + 1], st = F[k * nf + 4], off = F[k * nf + 5], d = lineDist(ln, x, y).d;
-    if (st === 4 || off) rej = true; else if (rej && st < 3 && d < 0.3) rej = false;
-    pts.push([x, y, st === 4 ? 'spin' : st === 3 ? 'slide' : rej ? 'rej' : 'ok']);
-  }
-  let x0 = Math.min(...pts.map(p => p[0])) - 30, x1 = Math.max(...pts.map(p => p[0])) + 30, y0 = Math.min(...pts.map(p => p[1])) - 30, y1 = Math.max(...pts.map(p => p[1])) + 30;
-  const W = 720, sc = (W - 40) / (x1 - x0), H = Math.round((y1 - y0) * sc + 40);
-  const X = x => 20 + (x - x0) * sc, Y = y => 20 + (y - y0) * sc, inWin = (x, y) => x > x0 && x < x1 && y > y0 && y < y1;
-  const col = { ok: '#2fd07a', slide: '#ff4040', spin: '#ff4fd8', rej: '#38c9e8' }, lab = { slide: 'Slide', spin: 'Spin', rej: 'Rejoining' };
-  let body = `<rect width="${W}" height="${H}" rx="14" fill="#1f4a29"/>\n`;
-  const seg = (xs, ys, n) => { const out = []; let cur = []; for (let i = 0; i <= n; i++) { const j = i % n; if (inWin(xs[j], ys[j])) cur.push([X(xs[j]), Y(ys[j])]); else if (cur.length) { out.push(cur); cur = []; } } if (cur.length) out.push(cur); return out; };
-  body += seg(T.x, T.y, T.n).map(p => poly(p, `stroke:#b9bec6;stroke-width:${f1((T.W + 3) * sc + 4)};stroke-linejoin:round`)).join('\n');
-  body += '\n' + seg(T.x, T.y, T.n).map(p => poly(p, `stroke:#2a2e35;stroke-width:${f1((T.W + 3) * sc)};stroke-linejoin:round`)).join('\n');
-  body += '\n' + seg(ln.x, ln.y, ln.n).map(p => poly(p, 'stroke:#ffffff;stroke-width:1.6;stroke-dasharray:6 5;opacity:.7')).join('\n');
-  // the car's path, one polyline per colour run, with a label at the middle of each named run
-  let i = 0; const labels = [];
-  while (i < pts.length) { let j = i; while (j + 1 < pts.length && pts[j + 1][2] === pts[i][2]) j++; const run = pts.slice(i, Math.min(pts.length, j + 2));
-    body += '\n' + poly(run.map(p => [X(p[0]), Y(p[1])]), `stroke:${col[pts[i][2]]};stroke-width:4;stroke-linecap:round;stroke-linejoin:round`);
-    if (lab[pts[i][2]] && j - i > 3) { const m = pts[Math.floor((i + j) / 2)]; labels.push([X(m[0]), Y(m[1]), lab[pts[i][2]], col[pts[i][2]]]); }
-    i = j + 1; }
-  for (const [x, y, s, c] of labels) body += `\n<rect x="${f1(x + 10)}" y="${f1(y - 12)}" width="${s.length * 7.6 + 14}" height="22" rx="6" fill="#0e1118" opacity=".85"/>` + `<circle cx="${f1(x + 19)}" cy="${f1(y - 1)}" r="4" fill="${c}"/>` + text(x + 28, y + 3.5, s, { style: 'fill:#eef1f4', size: 13 });
-  return svg(W, H, 'A car spins at a corner: the slide is red, the spin is pink, it carries straight on onto the grass, and the way back to the line is light blue', body);
-}
-
 const out = path.join(root, 'docs', 'img');
 fs.mkdirSync(out, { recursive: true });
-const files = { 'v7-spin-path.svg': spinPath(), 'v7-return.svg': returnPlot(), 'v7-grip.svg': gripPlot(), 'updates-spin.svg': playerSpin() };
+const files = { 'v7-spin-path.svg': spinPath(), 'v7-return.svg': returnPlot(), 'v7-grip.svg': gripPlot() };
 for (const [f, s] of Object.entries(files)) { fs.writeFileSync(path.join(out, f), s); console.log('wrote docs/img/' + f); }

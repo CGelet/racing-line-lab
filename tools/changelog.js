@@ -4,7 +4,8 @@
 // Run: node tools/changelog.js        (tests/changelog.test.js fails if either HTML file is out of date)
 // The Markdown is a small subset: # / ## / ### headings, paragraphs, - and 1. lists (with code blocks indented
 // under an item), | tables |, > notes, ``` code blocks, **bold**, *italic*, `code`, [links](url), and figures:
-// a paragraph that is only ![alt](img/name.svg "caption") inlines docs/img/name.svg (drawn by tools/figures.js).
+// a paragraph that is only ![alt](img/name.svg "caption") inlines docs/img/name.svg; several such lines in a row make
+// a row of tiles.
 // A "**At a glance**" paragraph followed by a list becomes a summary box. Release headings get short ids:
 // "physics version N" -> vN, otherwise the date (dec-26-2026); ### headings get <release id>-<first word>.
 const fs = require('fs');
@@ -96,15 +97,15 @@ function convert(md) {
     }
     const p = []; while (i < lines.length && !isBlockStart(lines[i])) p.push(lines[i++].trim());
     const text = p.join(' ');
-    // ![alt](img/file.svg "caption") on its own: the SVG is inlined (pages stay self-contained), with the caption below
-    const fig = /^!\[([^\]]*)\]\(([^)\s]+\.svg)(?: "([^"]*)")?\)$/.exec(text);
-    if (fig) {
-      const svg = fs.readFileSync(path.join(root, 'docs', fig[2]), 'utf8').replace(/<\?xml[^>]*>\s*/, '').trim();
-      body += `<figure class="fig">${svg}${fig[3] ? `<figcaption>${inline(fig[3])}</figcaption>` : ''}</figure>\n`; continue;
-    }
-    if (/^\*\*At a glance\*\*$/.test(text) && i < lines.length) {
-      while (lines[i].trim() === '') i++;
-      body += `<div class="summary">\n<b>At a glance</b>\n${list()}\n</div>\n`; continue;
+    // ![alt](img/file.svg "caption") on its own: the SVG is inlined (pages stay self-contained), with the caption below.
+    // Several on consecutive lines become a row of tiles.
+    const figRe = /^!\[([^\]]*)\]\(([^)\s]+\.svg)(?: "([^"]*)")?\)$/, figs = p.map(l => figRe.exec(l));
+    if (figs.every(Boolean)) {
+      const html = figs.map(f => {
+        const svg = fs.readFileSync(path.join(root, 'docs', f[2]), 'utf8').replace(/<\?xml[^>]*>\s*/, '').trim();
+        return `<figure class="fig">${svg}${f[3] ? `<figcaption>${inline(f[3])}</figcaption>` : ''}</figure>`;
+      }).join('\n');
+      body += figs.length > 1 ? `<div class="tiles">\n${html}\n</div>\n` : html + '\n'; continue;
     }
     body += `<p>${inline(text)}</p>\n`;
   }
@@ -168,7 +169,9 @@ li{margin:4px 0}
 p{margin:6px 0}
 code{font:14px ui-monospace,monospace;background:#0e1118;padding:1px 4px;border-radius:4px}
 footer{color:var(--mute);font-size:13px;margin-top:26px}
-.fig{margin:12px 0 6px}.fig svg{display:block;width:100%;max-width:480px;height:auto;border-radius:12px;margin:0 auto}.fig figcaption{color:var(--mute);font-size:14px;margin-top:6px}
+.fig{margin:12px 0 6px}.fig svg{display:block;width:100%;height:auto;border-radius:10px}.fig figcaption{color:var(--mute);font-size:13px;line-height:1.35;margin-top:8px}.fig figcaption b{display:block;color:var(--txt);font-size:15px;margin-bottom:2px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 6px}.tiles .fig{margin:0;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:10px 10px 12px}
+@media(max-width:600px){.tiles{grid-template-columns:1fr}.tiles .fig{display:grid;grid-template-columns:44% 1fr;gap:12px;align-items:center}.tiles figcaption{margin:0}}
 </style>
 </head>
 <body>
