@@ -223,9 +223,8 @@ claude-share{--claude-radius:10px}
         <li>A big slide can carry the car onto the grass, where it slows, instead of stopping at an invisible wall.</li>
         <li>Each car has its own feel at the limit: the hot hatch and GT3 are more forgiving, the Formula car stays sharp.</li>
         <li>Potential now accounts for each car's grip at the limit.</li>
-        <li>A spinning car now slides straight on instead of following the bend.</li>
-        <li>The car points where it's going as it heads back to your line, and a spin no longer snaps round at the end.</li>
-        <li>On the plan, grey-blue shows where the car is rejoining after a spin or a trip onto the grass.</li>
+        <li>A spinning car slides straight on instead of following the bend, and the car points where it's going as it rejoins.</li>
+        <li>On the plan, light blue shows where the car is rejoining after a spin or a trip onto the grass.</li>
         <li>Leaderboards for the permanent tracks and personal bests start fresh for the new physics. Daily #5 keeps its final board.</li>
         <li>A page with the full history of updates.</li>
       </ul></section>
@@ -657,6 +656,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
       <span><i style="background:var(--org)"></i>At limit</span>
       <span><i style="background:var(--red)"></i>Sliding</span>
       <span><i style="background:var(--mag)"></i>Spin</span>
+      <span><i style="background:#38c9e8"></i>Rejoining</span>
     </div>
     <p class="tip">Drag across the trace to read the speed anywhere on the lap.</p>
   </div>
@@ -687,7 +687,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:40px;margin:0}
       <summary><span class="hic" style="--c:#ff4040">◎</span>Physics</summary>
       <ul>
         <li><b>One grip budget</b>Braking, accelerating and turning all share it. Brake hard into a bend and there is less left for turning.</li>
-        <li><b>At the limit</b>On the speed trace, green has grip to spare, yellow is close and orange is right at the limit: the fastest way through. Grey-blue is rejoining after a spin or a trip onto the grass.</li>
+        <li><b>At the limit</b>On the speed trace, green has grip to spare, yellow is close and orange is right at the limit: the fastest way through. Light blue is rejoining after a spin or a trip onto the grass.</li>
         <li><b>Slides and spins</b>Ask for more grip than the tyres have and the car slides. A sliding tyre grips less, so the car runs wide past the corner and has to steer its way back to your line. Far over, it spins and keeps going. The hatch and GT3 are more forgiving than the Formula car. Braking in time is the reliable way to be fast.</li>
       </ul>
     </details>
@@ -745,7 +745,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const KEY = 'racing-line-lab-v1';
 const PHYS = 7;
 const cv = $('cv'), ctx = cv.getContext('2d'), tr = $('trace');
-const COL = { grn: '#2fd07a', yel: '#ffd400', org: '#ff9a1f', red: '#ff4040', mag: '#ff4fd8', rej: '#7f93a8' };
+const COL = { grn: '#2fd07a', yel: '#ffd400', org: '#ff9a1f', red: '#ff4040', mag: '#ff4fd8', rej: '#38c9e8' };
 const STATES = ['Throttle', 'Braking', 'Holding', 'Sliding', 'Spin'];
 const SCOL = ['#2fd07a', '#ff4040', '#ffd400', '#ff4040', '#ff4fd8'];
 const ZMAX = 8, VM = 260;

@@ -9,7 +9,7 @@ Releases are dated by when they reached `main` (Eastern time). PR numbers are on
 **At a glance**
 
 - **Shipped:** PR #41 (`claude/physics-7`), merged on Dec 28 after Colton's review, once Daily #6 had opened. Daily #5 closed on physics 6 and keeps its final board.
-- **Core hash:** `522263806a00` (was `a6e6bd400f4a`). `PHYS` 6 → 7.
+- **Core hash:** `a68036f472bf` (was `a6e6bd400f4a`). `PHYS` 6 → 7.
 - **Restore point:** branch `claude/restore-physics-6` at `d9ee7ed`; old board runs in table `runs_physics6`. See [rollback](#v7-rollback).
 - **Effect:** in a search for the fastest lap on Daily #5, removing the slides from the fastest sliding lap now costs 0.01–0.2 s on every car and setting (it cost 0.9–1.6 s on physics 6, and in four of six setups the slides couldn't be removed at all). Clean Pro laps are 0.1–0.6 s slower, braked laps about 0.3 s. A spin now carries the car straight on and costs about 2.5 s more than before, so laps that spin (most no-marker laps) are much slower.
 
@@ -106,7 +106,7 @@ Colton tested a build with a GT3 spin at T1 of Daily #5 and spotted three things
 
 - **The spinning car followed the bend.** It drifted out to about 11 m, then the run-off damping stopped its outward motion while its forward motion carried on, so it slid round the corner parallel to the line. Now the run-off damping doesn't apply during a spin, and the spin's scrub slows the whole motion, sideways part included, so the car carries straight on. In the test spin it ends about 30 m out (the run-off limit) instead of 11 m, and the spin costs 5.8 s instead of 3.1 s.
 - **The car looked like it crabbed sideways back to the line.** The drawn heading was the line's direction minus a slide yaw based on `|vd|`, signed by the bend, not by which way the car was moving. Coming back it pointed up to 43° away from where it was going. It now points along its actual travel (sideways movement included); a sliding car points into the bend by its slip angle; a spinning car turns round. At the end of a spin the heading snapped from about 145° to straight; the spin now does two turns that slow to a stop, ending pointing forward. Drawing only: `c.h` feeds nothing else.
-- **The return was orange for a long way.** That was accurate (the return uses all the grip left, so usage is about 1 until the car is back on its line), but the legend says orange is "the fastest way through". After a spin or a trip past the kerb, the plan now shows the stretch back to the line in grey-blue ("rejoining"). A slide that stays on the track isn't marked: in 183 overcooked-braking slides across 3 tracks and all cars, the median went 0.5 m wide and was back within 0.03 s.
+- **The return was orange for a long way.** That was accurate (the return uses all the grip left, so usage is about 1 until the car is back on its line), but the legend says orange is "the fastest way through". After a spin or a trip past the kerb, the plan now shows the stretch back to the line in light blue ("rejoining"). A slide that stays on the track isn't marked: in 183 overcooked-braking slides across 3 tracks and all cars, the median went 0.5 m wide and was back within 0.03 s.
 
 ```
 // spin: drawn yaw, two turns slowing to a stop (was spinYaw += 7·DT, reset to 0 at the end)
@@ -134,6 +134,7 @@ Versus physics 6, Pro laps rebuilt for each physics, Daily #5:
 | GT3 low / medium / high | +0.5 / +0.4 / +0.2 s | +0.3 s | +1.0 / +0.5 / +2.1 s |
 | Hatch low / medium / high | +0.6 / +0.6 / +0.4 s | +0.3–0.4 s | +2.0 / +2.0 / +1.9 s |
 
+- The no-marker column was measured before the straight-on spin change. With it, no-marker laps that spin lose a further 2–18 s (Ardena, Coastline and Kestrel, every car and setting; Coastline least, Kestrel most); laps without spins are unchanged.
 - Braking still beats no markers everywhere it did (Coastline in the Formula car is still the exception).
 - The player's Daily #5 laps: the two clean ones are unchanged (35.832, 35.512 s); the sliding ones are 0.13–0.44 s slower (latest 34.502 → 34.947 s, about 0.2 s of it at T6).
 - A plan driven in the wrong car (Formula braking points in the hatch) can be about 0.5 s *faster* than on physics 6: slides end sooner at 85% grip, so a lap that is already about 10 s off its Potential loses less. It isn't a way to be fast.
@@ -145,7 +146,7 @@ Versus physics 6, Pro laps rebuilt for each physics, Daily #5:
 - **Potential** in the game is now `C.potential(line)`. The speed trace's "Ideal" curve and everything else that uses `ideal()` (AI drivers, the line optimiser, the Pro line tools) are unchanged.
 - **Pro ghosts and medals:** `tools/publish-days.js` redoes ghosts and medal times for days stored with a different core hash, as for physics 6. Daily pro lines (`src/daily-pro.js`) are kept.
 - **Submissions:** pages still on the old core get a 409 ("The game was updated. Reload the page and run your lap again.").
-- **Rejoin colour:** `useColor` takes `plan.rejoin[i]` and draws grey-blue (`#7f93a8`) there; the How it works legend mentions it.
+- **Rejoin colour:** `useColor` takes `plan.rejoin[i]` and draws light blue (`#38c9e8`) there; the How it works legend mentions it.
 - **Text:** the Physics card's "Slides and spins" now says the car has to steer back to the line and that the hatch and GT3 are more forgiving. "What's new" has a Dec 28 entry.
 - **Update logs:** `docs/updates.md` is the full player-facing log, built into `src/updates.html` and served at `/updates.html` (linked from "What's new"). This changelog was backfilled with every release since Dec 21. Both HTML files are generated by `tools/changelog.js`.
 

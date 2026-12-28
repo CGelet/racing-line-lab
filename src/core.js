@@ -419,7 +419,7 @@ const CORE = (() => {
   // st: 0 throttle, 1 braking, 2 holding, 3 sliding, 4 spun. Offset d from the line changes the path:
   // curvature k/(1 - k d) and distance (1 - k d) per metre of line.
   function newCar(ln, s0, d0) {
-    return { ln, s: s0, v: 0, d: d0 || 0, vd: 0, st: 0, thr: 1, target: 0, spin: 0, spinYaw: 0, sliding: false, rejoin: false, hint: -1,
+    return { ln, s: s0, v: 0, d: d0 || 0, vd: 0, st: 0, thr: 1, target: 0, spin: 0, spinYaw: 0, slipA: 0, sliding: false, rejoin: false, hint: -1,
       slides: 0, spins: 0, slideT: 0, grassT: 0, slideAt: [], spinAt: [], lastUse: 0, off: 0, px: 0, py: 0, h: 0, k: 0, i: 0,
       dTarget: null, latRate: 2.5, contact: 0 };
   }
@@ -513,7 +513,8 @@ const CORE = (() => {
     if (off && c.d * c.vd > 0 && !spun) c.vd *= DM.exp(-RUNOFF * DT);
     if (Math.abs(c.d) >= DRIFT_MAX && c.d * c.vd > 0) c.vd = 0;
     { const kd = P.k * c.d; if (kd > 0.65) { c.d = 0.65 / P.k; c.vd = 0; } }   // inside a tight bend: stop short of its centre
-    const vdMove = (c.d - dBefore) / DT;
+    // (the inside-of-bend stop can move d in one step; keep the drawn angle short of sideways)
+    const vdMove = Math.max(-0.95 * v, Math.min(0.95 * v, (c.d - dBefore) / DT));
     const aNet = aLong - dragA(v) * dF - extraA(off, v);
     if (off) c.grassT += DT;
     // rejoining (shown on the plan, no effect on the car): after a spin or a trip past the kerb, until back on the line
