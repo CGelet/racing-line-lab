@@ -157,9 +157,11 @@ function player(md) {
 body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#1a2030 0,transparent 60%),var(--bg);color:var(--txt);font:16px/1.6 Inter,system-ui,sans-serif}
 main{max-width:720px;margin:0 auto;padding:28px 18px 60px}
 a{color:var(--acc)}
-.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.top a{color:var(--mute);text-decoration:none;font-size:14px}
-.top a:hover{color:var(--txt)}
+.top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;margin:-28px -18px 18px;padding:12px 18px;background:rgba(14,17,24,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.back{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:#ffd400;color:#111;font-weight:600;font-size:14px;text-decoration:none}
+.back:hover{filter:brightness(1.08)}
+.back:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.end{text-align:center;margin:24px 0 0}
 h1{font:700 34px/1.15 'Titillium Web',Inter,sans-serif;margin:0 0 6px}
 .lede{color:var(--mute);margin:0 0 26px}
 h2{font:700 20px/1.3 'Titillium Web',Inter,sans-serif;margin:0 0 8px;color:var(--acc)}
@@ -177,10 +179,11 @@ footer{color:var(--mute);font-size:13px;margin-top:26px}
 <body>
 <!-- Generated from docs/updates.md by tools/changelog.js. Edit the Markdown, then run: node tools/changelog.js -->
 <main>
-<div class="top"><a href="./">← Back to the game</a></div>
+<div class="top"><a class="back" href="./">← Back to the game</a></div>
 <h1>${inline(d.title)}</h1>
 <p class="lede">${d.lede}</p>
 ${d.body.split(/\n(?=<h2 )/).filter(s => s.trim()).map(s => s.trim().startsWith('<h2') ? `<section>\n${s.trim()}\n</section>` : s.trim()).join('\n')}
+<p class="end"><a class="back" href="./">← Back to the game</a></p>
 <footer>Racing Line Lab · <a href="./">playracingline.com</a></footer>
 </main>
 </body>
