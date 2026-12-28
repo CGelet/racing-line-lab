@@ -21,7 +21,7 @@
 <b>At a glance</b>
 <ul>
 <li><b>Shipped:</b> PR #41 (<code>claude/physics-7</code>), merged on Dec 28 after Colton's review, once Daily #6 had opened. Daily #5 closed on physics 6 and keeps its final board.</li>
-<li><b>Core hash:</b> <code>a68036f472bf</code> (was <code>a6e6bd400f4a</code>). <code>PHYS</code> 6 → 7.</li>
+<li><b>Core hash:</b> <code>75a3d869c7b1</code> (was <code>a6e6bd400f4a</code>). <code>PHYS</code> 6 → 7.</li>
 <li><b>Restore point:</b> branch <code>claude/restore-physics-6</code> at <code>d9ee7ed</code>; old board runs in table <code>runs_physics6</code>. See <a href="#v7-rollback">rollback</a>.</li>
 <li><b>Effect:</b> in a search for the fastest lap on Daily #5, removing the slides from the fastest sliding lap now costs 0.01–0.2 s on every car and setting (it cost 0.9–1.6 s on physics 6, and in four of six setups the slides couldn't be removed at all). Clean Pro laps are 0.1–0.6 s slower, braked laps about 0.3 s. A spin now carries the car straight on and costs about 2.5 s more than before, so laps that spin (most no-marker laps) are much slower.</li>
 </ul>
@@ -91,7 +91,7 @@ cap  = max(off ? 0.3g : 0.1g, min(free, g − dem))
 vt   = −sign(d)·sqrt(2·cap·|d|)                  // bang-bang: arrive on the line with no sideways speed
 aLat = clamp((vt − vd)/DT, −cap, cap);  vd += aLat·DT
 avail = sqrt(g² − min(g, dem + |aLat|)²)         // the return shares the friction circle
-use   = max(use, hypot(dem + |aLat|, tyre)/g)
+use is unchanged: the return isn't counted (see the rejoin colour section below)
 passing (dTarget) keeps its old rules: vd decays, d moves at latRate
 
 // after the d update
@@ -123,6 +123,7 @@ h = atan2(ty, tx) + atan2(vdMove, sqrt(v² − vdMove²)) + (spun ? −sign(k)·
 if (off || spin &gt; 0) rejoin = true; else if (rejoin &amp;&amp; !sliding &amp;&amp; |d| &lt; 0.3) rejoin = false
 simulate() returns rejoin[i] = rejoin &amp;&amp; state &lt; 3</code></pre>
 <p>The rejoin flag is a separate array rather than a new state number: many places read <code>state &gt;= 3</code> as "sliding" (smoke, corner messages), and braking lights read state 1.</p>
+<p>After the first PR build Colton noticed a stretch that was green on physics 6 turning orange on physics 7 while he was accelerating on his line. A small slide just before had left the car 0.2–1.2 m wide; the return filled whatever grip the engine left, so engine plus return always came to 100% and the trace showed orange for 15–50 m (about 92% of each return, in a test on Daily #6 with braking 8% too late). The return is now left out of <code>use</code>. Lap times are identical (the return's physics is unchanged); a gentler return for small offsets, which would fix the cause, is in the physics backlog.</p>
 
 <h3 id="v7-measured">Measured effect</h3>
 <p>Versus physics 6, Pro laps rebuilt for each physics, Daily #5:</p>

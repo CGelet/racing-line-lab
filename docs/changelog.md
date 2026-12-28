@@ -9,7 +9,7 @@ Releases are dated by when they reached `main` (Eastern time). PR numbers are on
 **At a glance**
 
 - **Shipped:** PR #41 (`claude/physics-7`), merged on Dec 28 after Colton's review, once Daily #6 had opened. Daily #5 closed on physics 6 and keeps its final board.
-- **Core hash:** `a68036f472bf` (was `a6e6bd400f4a`). `PHYS` 6 → 7.
+- **Core hash:** `75a3d869c7b1` (was `a6e6bd400f4a`). `PHYS` 6 → 7.
 - **Restore point:** branch `claude/restore-physics-6` at `d9ee7ed`; old board runs in table `runs_physics6`. See [rollback](#v7-rollback).
 - **Effect:** in a search for the fastest lap on Daily #5, removing the slides from the fastest sliding lap now costs 0.01–0.2 s on every car and setting (it cost 0.9–1.6 s on physics 6, and in four of six setups the slides couldn't be removed at all). Clean Pro laps are 0.1–0.6 s slower, braked laps about 0.3 s. A spin now carries the car straight on and costs about 2.5 s more than before, so laps that spin (most no-marker laps) are much slower.
 
@@ -85,7 +85,7 @@ cap  = max(off ? 0.3g : 0.1g, min(free, g − dem))
 vt   = −sign(d)·sqrt(2·cap·|d|)                  // bang-bang: arrive on the line with no sideways speed
 aLat = clamp((vt − vd)/DT, −cap, cap);  vd += aLat·DT
 avail = sqrt(g² − min(g, dem + |aLat|)²)         // the return shares the friction circle
-use   = max(use, hypot(dem + |aLat|, tyre)/g)
+use is unchanged: the return isn't counted (see the rejoin colour section below)
 passing (dTarget) keeps its old rules: vd decays, d moves at latRate
 
 // after the d update
@@ -123,6 +123,8 @@ simulate() returns rejoin[i] = rejoin && state < 3
 ```
 
 The rejoin flag is a separate array rather than a new state number: many places read `state >= 3` as "sliding" (smoke, corner messages), and braking lights read state 1.
+
+After the first PR build Colton noticed a stretch that was green on physics 6 turning orange on physics 7 while he was accelerating on his line. A small slide just before had left the car 0.2–1.2 m wide; the return filled whatever grip the engine left, so engine plus return always came to 100% and the trace showed orange for 15–50 m (about 92% of each return, in a test on Daily #6 with braking 8% too late). The return is now left out of `use`. Lap times are identical (the return's physics is unchanged); a gentler return for small offsets, which would fix the cause, is in the physics backlog.
 
 ### Measured effect
 

@@ -496,7 +496,7 @@ const CORE = (() => {
       const tyre = Math.max(-avail, Math.min(avail, cmd));
       aLong = tyre - scrub;
       use = Math.max(ov, DM.hypot(lat, tyre) / g);
-      if (aC) use = Math.max(use, DM.hypot(dem + aC, tyre) / g);
+      // (the steer-back isn't counted in use: the trace shows the grip the plan asks for, not the automatic correction)
       if (c.dTarget != null) {             // deliberate move across the track (passing)
         c.vd *= DM.exp(-2 * DT);
         const dd = c.dTarget - c.d, step = c.latRate * DT;
