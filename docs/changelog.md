@@ -25,7 +25,7 @@ Core changes without a version bump: bit-identical maths in every browser (PR #8
 
 **At a glance**
 
-- **Shipped:** PR (`claude/colour-help`). No physics change: core hash and `PHYS` unchanged.
+- **Shipped:** PR #44 (`claude/colour-help`). No physics change: core hash and `PHYS` unchanged.
 - **Why:** players asked what the light blue on the plan was. The colour was only named in the speed trace legend (plain text under the trace) and one line in How it works; nothing on the map said what it meant, and "Rejoining" is racing jargon.
 
 ### What changed in `src/app.html`
