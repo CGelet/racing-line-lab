@@ -21,6 +21,25 @@ Core changes without a version bump: bit-identical maths in every browser (PR #8
 
 **Which version punished sliding?** Physics 5 was the first to make a slide cost speed, but its cost grew with the overload, so it rewarded overcooking corners. Physics 6 is the one that made sliding slower than braking. Physics 7 took away the free trip back to the line, which was what still made running wide pay for the GT3 and the hatch. On the Daily #6 fastest-lap search, a sliding lap beat the best slide-free one by 1.6 s (GT3) and 1.85 s (hatch) on physics 6 and by nothing on physics 7. The Formula car's 0.4 s from a brief overload in a kink was the same on both.
 
+## Dec 28 2026: colour help on the speed trace
+
+**At a glance**
+
+- **Shipped:** PR #44 (`claude/colour-help`). No physics change: core hash and `PHYS` unchanged.
+- **Why:** players asked what the light blue on the plan was. The colour was only named in the speed trace legend (plain text under the trace) and one line in How it works; nothing on the map said what it meant, and "Rejoining" is racing jargon.
+
+### What changed in `src/app.html`
+
+- **Legend as buttons:** each entry under the speed trace is a pill button (`data-cl`). The tip under it says to tap one.
+- **Colour help dialog** (`#cl`, same modal pattern as What's new): a row of the same pills, an animated tile in the intro style and two sentences. Tiles are built in JS (`CLS`) from shared pieces: the corner from the update-log tiles with the colour being explained at full strength and the rest dimmed, a grip circle (dot = grip asked for, ring = grip available; inside for grip to spare, near the ring for near limit, on it for at limit, outside and the ring turns red for sliding), and a speed-trace panel for Corner limit (the speed meets the dashed limit at the apex) and Ideal (the gap between the grey ideal and your speed is shaded as time to find).
+- **Readouts name the state:** `stateName(i)` adds "Spin", "Sliding" or "Back to line" to the trace readout (`#probeTxt`, mirrored in full screen) and the map probe pill.
+- **One-time tip** (`#hintRj`): the first plan that shows light blue says what it is, with "Show me" (opens the dialog on Back to line) and ×. Stored as `S.hinted['~rejoin']`; it waits while the new-player braking tip is up and hides during runs.
+- **Rename:** the legend, How it works and the Sliding doc say "Back to line" instead of "Rejoining". The Ideal swatch is a lighter grey (`#8a929c`) so it reads on the pill background; the trace line itself is unchanged.
+
+### Tests
+
+- New Playwright test: the light-blue tip follows the braking tip on the default plan, "Show me" opens the dialog on Back to line, Esc closes it, legend pills open the dialog, the pills inside switch the tile and mark the pressed one, and the tip stays dismissed after a reload.
+
 ## Dec 28 2026: physics version 7, steering back to the line
 
 **At a glance**

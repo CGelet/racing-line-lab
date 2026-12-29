@@ -14,7 +14,7 @@
 <h1>Internal changelog</h1>
 <p class="lede">Every release of Racing Line Lab, newest first, with the technical detail and how to undo it. This file is the source: <code>docs/changelog.html</code> is generated from it by <code>tools/changelog.js</code> (a test fails if they drift apart). The player-facing log is <code>docs/updates.md</code>, published on the site as <code>/updates.html</code> and summarised in the in-game "What's new" dialog; it says what changed for players but not how the physics works.</p>
 
-<nav class="scroll" aria-label="Releases"><a href="#physics-versions">Physics versions</a><a href="#v7">Dec 28 2026</a><a href="#v6">Dec 27 2026</a><a href="#dec-26-2026">Dec 26 2026</a><a href="#dec-25-2026">Dec 25 2026</a><a href="#dec-24-2026">Dec 24 2026</a><a href="#dec-23-2026">Dec 23 2026</a><a href="#dec-22-2026">Dec 22 2026</a><a href="#dec-21-2026">Dec 21 2026</a></nav>
+<nav class="scroll" aria-label="Releases"><a href="#physics-versions">Physics versions</a><a href="#dec-28-2026">Dec 28 2026</a><a href="#v7">Dec 28 2026</a><a href="#v6">Dec 27 2026</a><a href="#dec-26-2026">Dec 26 2026</a><a href="#dec-25-2026">Dec 25 2026</a><a href="#dec-24-2026">Dec 24 2026</a><a href="#dec-23-2026">Dec 23 2026</a><a href="#dec-22-2026">Dec 22 2026</a><a href="#dec-21-2026">Dec 21 2026</a></nav>
 <p>Releases are dated by when they reached <code>main</code> (Eastern time). PR numbers are on <code>CGelet/racing-line-lab</code>; #10 and #11 were never merged.</p>
 
 <h2 id="physics-versions">Physics versions</h2>
@@ -32,6 +32,27 @@
 </table></div>
 <p>Core changes without a version bump: bit-identical maths in every browser (PR #8, Dec 23, 8:32 pm, <code>d2c40f1bfaa2</code>; no lap changed), shared plan scoring (PR #14, 9:01 pm, <code>b03c13901435</code>; the game drives the rounded plan its code gives back), secret daily seeds (PR #15, 9:04 pm, <code>64f0abc57c25</code>) and track limits (PR #25, Dec 24, 12:31 am, <code>d1e1a671176a</code>; a lap planned across the grass doesn't count). Each changed the core hash, so the Supabase functions were redeployed and old pages had to reload before posting.</p>
 <p><b>Which version punished sliding?</b> Physics 5 was the first to make a slide cost speed, but its cost grew with the overload, so it rewarded overcooking corners. Physics 6 is the one that made sliding slower than braking. Physics 7 took away the free trip back to the line, which was what still made running wide pay for the GT3 and the hatch. On the Daily #6 fastest-lap search, a sliding lap beat the best slide-free one by 1.6 s (GT3) and 1.85 s (hatch) on physics 6 and by nothing on physics 7. The Formula car's 0.4 s from a brief overload in a kink was the same on both.</p>
+
+<h2 id="dec-28-2026">Dec 28 2026: colour help on the speed trace</h2>
+<p><b>At a glance</b></p>
+<ul>
+<li><b>Shipped:</b> PR #44 (<code>claude/colour-help</code>). No physics change: core hash and <code>PHYS</code> unchanged.</li>
+<li><b>Why:</b> players asked what the light blue on the plan was. The colour was only named in the speed trace legend (plain text under the trace) and one line in How it works; nothing on the map said what it meant, and "Rejoining" is racing jargon.</li>
+</ul>
+
+<h3 id="dec-28-2026-what">What changed in <code>src/app.html</code></h3>
+<ul>
+<li><b>Legend as buttons:</b> each entry under the speed trace is a pill button (<code>data-cl</code>). The tip under it says to tap one.</li>
+<li><b>Colour help dialog</b> (<code>#cl</code>, same modal pattern as What's new): a row of the same pills, an animated tile in the intro style and two sentences. Tiles are built in JS (<code>CLS</code>) from shared pieces: the corner from the update-log tiles with the colour being explained at full strength and the rest dimmed, a grip circle (dot = grip asked for, ring = grip available; inside for grip to spare, near the ring for near limit, on it for at limit, outside and the ring turns red for sliding), and a speed-trace panel for Corner limit (the speed meets the dashed limit at the apex) and Ideal (the gap between the grey ideal and your speed is shaded as time to find).</li>
+<li><b>Readouts name the state:</b> <code>stateName(i)</code> adds "Spin", "Sliding" or "Back to line" to the trace readout (<code>#probeTxt</code>, mirrored in full screen) and the map probe pill.</li>
+<li><b>One-time tip</b> (<code>#hintRj</code>): the first plan that shows light blue says what it is, with "Show me" (opens the dialog on Back to line) and ×. Stored as <code>S.hinted['~rejoin']</code>; it waits while the new-player braking tip is up and hides during runs.</li>
+<li><b>Rename:</b> the legend, How it works and the Sliding doc say "Back to line" instead of "Rejoining". The Ideal swatch is a lighter grey (<code>#8a929c</code>) so it reads on the pill background; the trace line itself is unchanged.</li>
+</ul>
+
+<h3 id="dec-28-2026-tests">Tests</h3>
+<ul>
+<li>New Playwright test: the light-blue tip follows the braking tip on the default plan, "Show me" opens the dialog on Back to line, Esc closes it, legend pills open the dialog, the pills inside switch the tile and mark the pressed one, and the tip stays dismissed after a reload.</li>
+</ul>
 
 <h2 id="v7">Dec 28 2026: physics version 7, steering back to the line</h2>
 <p><b>At a glance</b></p>

@@ -16,6 +16,8 @@ When the physics changes enough that old times can't be compared, the version go
 
 ## Dec 28, 2026
 
+- Tap a colour under the speed trace to see a short animation of what it means.
+- Light blue is now called "Back to line", and dragging across the trace names it, along with slides and spins.
 - After running wide, the car now steers its way back to your line instead of floating back for free.
 - A big slide can carry the car onto the grass, where it slows, instead of stopping at an invisible wall.
 - Each car has its own feel at the limit: the hot hatch and GT3 are more forgiving, the Formula car stays sharp.
